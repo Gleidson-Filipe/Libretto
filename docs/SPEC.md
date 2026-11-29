@@ -6,6 +6,8 @@
 
 Libretto é um app desktop que ajuda um **criador solo** a ir de uma ideia até um roteiro pronto para gravar, com foco principal em **YouTube** (long-form e Shorts) e suporte a TikTok, Instagram Reels e Facebook.
 
+Por enquanto, o app é de uso pessoal do autor. Distribuir para outros criadores é uma possibilidade futura, ainda não decidida. A voz da interface é **sóbria e editorial**.
+
 O diferencial não é "gerar texto com IA". É gerar roteiros que **soam como escritos por um humano**:
 
 - O ponto de partida é o **perfil do canal**: nicho, gostos, assuntos e idioma.
@@ -340,8 +342,18 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 
 ### 4.14 Interface
 - **P0** Interface em **PT-BR**
-- **P0** Tema escuro
-- **P1** Tema claro e atalhos de teclado
+- **P0** Tema escuro e tema claro, equilibrados (nenhum é derivado do outro)
+- **P1** Atalhos de teclado
+
+**Direção visual (decidida em 2026-11-29):**
+- **Layout de browser minimalista.** Barra lateral esquerda com as **etapas** do pipeline, como as abas verticais de um navegador. Cada etapa abre a sua função. Na parte de cima ficam **guias contextuais**, que mudam conforme a função (ex.: em Assunto: Explorar tema · Mapear nicho · Dobra de nicho · Banco de vídeos · …).
+- **Clean e progressivo.** Cada ação mostra só o necessário. O que não serve para o momento fica escondido: painéis, filtros e opções avançadas aparecem sob demanda.
+- **Estilo: neumorfismo.** Superfícies e controles em relevo suave, para fugir do visual padrão. Cuidados: o texto e os estados (foco, selecionado, desabilitado) não dependem só da sombra e precisam de contraste suficiente. O efeito também precisa funcionar no tema escuro (P0).
+- **Referência de conceito** (imagem enviada pelo usuário, não é para copiar):
+  - **Paleta quase monocromática** de cinzas, que conversa com o logo (#171817 / #f0f0ee). A cor aparece só para sinalizar estado: crescimento, alerta, outlier.
+  - **Navegação em dois níveis:** um trilho estreito e escuro de ícones, contrastando com os painéis claros, mais um painel secundário que pode ser recolhido. Proposta para o Libretto: o trilho mostra as etapas e o painel mostra o conteúdo da etapa (listas, banco de ideias, fontes).
+  - **Item selecionado em relevo:** uma "pílula" elevada, enquanto o resto fica plano. Isso usa o neumorfismo com moderação, só onde há foco.
+  - **Detalhes:** contadores em selos discretos, abas com sublinhado suave, bordas finas ou tracejadas para áreas vazias e números grandes como destaque nos dados.
 
 ### 4.15 Fora do MVP (descartável por agora)
 - Teleprompter
@@ -357,6 +369,7 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 - Modelos locais (Ollama/LM Studio)
 
 ## 5. Requisitos não funcionais
+- **Programa nativo de Windows:** instalador (.msi ou .exe), ícone na área de trabalho e no menu Iniciar, e janela própria, sem navegador. A interface é renderizada pelo WebView2 do Windows.
 - **Leve:** instalador com menos de 30 MB e app ocioso usando menos de 200 MB de RAM
 - **Local-first:** os dados ficam na máquina, e o app abre e edita roteiros sem internet
 - **Responsivo:** streaming e possibilidade de cancelar em qualquer agente, sem a interface travar
