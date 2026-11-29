@@ -1,0 +1,497 @@
+# Spec: Libretto
+
+> Status: **rascunho v3 para revisão** · Fase 1 (Specify) · 2026-11-29
+
+## 1. Objetivo
+
+Libretto é um app desktop que ajuda um **criador solo** a ir de uma ideia até um roteiro pronto para gravar, com foco principal em **YouTube** (long-form e Shorts) e suporte a TikTok, Instagram Reels e Facebook.
+
+O diferencial não é "gerar texto com IA". É gerar roteiros que **soam como escritos por um humano**:
+
+- O ponto de partida é o **perfil do canal**: nicho, gostos, assuntos e idioma.
+- A etapa de **assunto** é tratada como crítica, porque um assunto ruim faz o vídeo não ser visto.
+- A IA faz uma **pesquisa extensa** no idioma do canal, com o inglês como apoio.
+- O criador pode, **se quiser**, escrever a própria opinião. Sem ela, o roteiro segue como narração neutra, no estilo de documentário.
+- A escrita segue **frameworks de grandes escritores**, escolhidos conforme o propósito do vídeo: Eugene Schwartz num vídeo de vendas, Tolkien ou George R. R. Martin numa narrativa épica, e assim por diante.
+- Uma **equipe de agentes** revisa o roteiro: história, hooks, fatos e traços de IA.
+- O criador ajusta tudo num **editor** com comentários direcionados à IA e com um modo de tradução para conferir o texto.
+
+### Sucesso, em uma frase
+
+O criador consegue sair de "qual vídeo eu faço?" para "roteiro que eu leria em voz alta sem vergonha" em uma única sessão, sem sair do app.
+
+## 2. Fluxo principal (pipeline)
+
+```
+Perfil do canal (uma vez) → Assunto (tema, o que funciona, ângulo, título) → Pesquisa (só se necessária) → Briefing → Opinião (opcional) → Geração + Revisão por agentes → Editor → Exportar / Mapa mental narrado
+```
+
+Tudo o que define **o que** o vídeo vai ser (tema, o que está funcionando, raio-x de comentários, ângulo e título) acontece **antes** do roteiro.
+
+| Etapa | O que acontece | Saída |
+|---|---|---|
+| **Perfil do canal** | Feito uma vez por canal: nicho, gostos, assuntos recorrentes, público, idioma e plataformas | Contexto aplicado a todos os projetos desse canal |
+| **Assunto** | Descobrir, avaliar e lapidar o assunto a partir de outliers, mais o raio-x dos comentários. **Etapa crítica** (ver §4.3) | Assunto, ângulo e insights do público |
+| **Pesquisa** | Um agente de triagem decide **se** é preciso pesquisar e com que profundidade. Se for, o pesquisador consulta as fontes no idioma do canal e em inglês e sintetiza | Notas de pesquisa com fontes citadas, ou nenhuma, se não houver necessidade |
+| **Briefing** | Pontos principais, ângulos, dados, controvérsias e perguntas | Briefing em que o usuário mantém, descarta ou destaca cada ponto |
+| **Opinião** | **Opcional.** O criador escreve o que pensa sobre o tema | Se houver: o roteiro sai na voz do criador. Se não houver: narração no estilo documentário |
+| **Geração + Revisão** | O roteirista escreve usando o framework do propósito do vídeo, e os agentes revisores conferem e corrigem | Roteiro estruturado e revisado |
+| **Editor** | Edição manual, ações de IA, comentários em trechos e modo de tradução | Roteiro final |
+| **Exportar** | Copiar ou salvar o roteiro em arquivo | Arquivo ou área de transferência |
+
+Cada etapa pode ser **revisitada**. Por exemplo, se o criador muda a opinião, gera o roteiro de novo sem refazer a pesquisa.
+
+## 3. Modos de roteiro
+
+| Modo | Plataformas | Duração | Forma |
+|---|---|---|---|
+| **Short** | YouTube Shorts, TikTok, Reels, Facebook | 15–90 s (ajustável) | Hook nos primeiros 1–3 s, um único ponto, loop ou CTA |
+| **Long-form** | YouTube | 3–60 min (ajustável) | Hook, intro, blocos com re-hooks, clímax e CTA. Sem opinião, vira narração de documentário |
+| **Guia em tópicos** | Qualquer | — | **Não é um roteiro corrido.** O agente pesquisa e traz os pontos principais em tópicos, o criador itera sobre eles, e a partir dos tópicos finais se gera a **apresentação / mapa mental** (ver §4.11), que o criador conduz na tela enquanto narra de improviso |
+
+- A duração alvo é convertida em uma contagem de palavras com base em um **ritmo de fala configurável por idioma**.
+- O editor mostra o tempo estimado por seção e o total, recalculando enquanto você edita.
+
+## 4. Escopo
+
+Legenda: **P0** = sem isso não há MVP · **P1** = entra no MVP se o prazo permitir · **Fora** = descartável por agora.
+
+### 4.1 Perfil do canal
+- **P0** Onboarding do canal: nicho, gostos, assuntos, público-alvo, plataformas e **idioma do canal**
+- **P0** Todo projeto pertence a um canal e herda o contexto dele
+- **P1** Vários canais por usuário (por exemplo, um em inglês e outro em polonês)
+- **P1** Perfil de voz: aprender o estilo do criador a partir de roteiros e textos antigos
+
+### 4.2 Idiomas
+- **P0** **O idioma do roteiro é o idioma do canal**, qualquer que seja (inglês, português, polonês…)
+- **P0** A pesquisa usa o idioma do canal como **principal** e o **inglês como secundário**. Fontes no idioma local trazem as particularidades culturais do país, e o inglês amplia a cobertura.
+- **P0** A interface do app fica em **PT-BR**
+- **P0** **Modo de tradução:** ver o roteiro traduzido para PT-BR lado a lado com o original, só para conferência. O texto que vale continua sendo o original.
+- **P1** Traduzir também o briefing e as notas de pesquisa
+
+### 4.3 Assunto (etapa crítica)
+Baseado no método de Daniel Faraday ("This YouTube Idea System Is INSANE", X, nov/2026). A ideia central: **não inventar do zero e não copiar sem entender**. As ideias vêm de evidência de demanda, ou seja, de vídeos que performaram muito acima da média do próprio canal.
+
+**Conceito-chave: Âncora + Aposta**
+- **Âncora:** o assunto que o público **já** quer. Teste: tire tudo o que é único do vídeo. O espectador ainda se importaria com o assunto?
+- **Aposta:** o que torna o **seu** vídeo diferente. Teste: ela muda algo significativo? Trocar o título por "O GUIA DEFINITIVO de…" não é uma aposta.
+- Exemplo: "Passei 50 horas enterrado vivo". A âncora é o desafio de sobrevivência e a aposta são as 50 horas debaixo da terra.
+
+- "A âncora dá ao público um motivo para se **importar**. A aposta dá um motivo para escolher o **seu** vídeo."
+- Cada vídeo analisado também tem uma **tensão**, a pergunta que ele cria no espectador ("Ele aguenta?"), e um **movimento**, o tipo de jogada que ele usa ("um grande resultado numa idade surpreendentemente jovem").
+
+**Formas de começar (P0)**
+
+| Modo | Como funciona |
+|---|---|
+| **Explorar um tema** | O usuário escolhe um tema (por exemplo, "produtividade"), e o agente vai ao YouTube ver o que está funcionando nos últimos tempos dentro dele |
+| **Mapear o nicho** | Varredura ampla do nicho do canal inteiro, com territórios e ângulos (passos 1 a 4 abaixo) |
+| **Dobra de nicho** | Pegar uma ideia que funcionou **em outro nicho** e adaptá-la para o seu (passos 5 e 6 abaixo) |
+| **Assunto pronto** | O usuário já sabe o assunto, e a IA só avalia a âncora, a aposta e as quatro verificações |
+
+Todos os modos terminam no mesmo lugar: uma ideia escolhida, com título, antes de qualquer roteiro.
+
+**Fluxo da etapa**
+
+**1. Gerar as buscas (P0).** A partir do perfil do canal, um agente gera as buscas seguindo este roteiro:
+1. Entender o nicho e o público: quem assiste, o que importa para essa pessoa e sobre o que **o criador pode falar com credibilidade**.
+2. Dividir o nicho em **6 a 10 territórios de busca**, para que o tópico mais óbvio não domine.
+3. Buscar na **linguagem dos vídeos que já existem**, com 2 a 5 palavras ("hábitos de pessoas de sucesso", não "otimização de estilo de vida de alta performance").
+4. Atacar cada território por vários **ângulos**: tópico, resultado, dor, contrário, pessoal, transformação, mecanismo e identidade.
+5. Expandir para **3 a 5 nichos vizinhos**, onde estão alguns dos outliers mais fáceis de transferir.
+6. Equilibrar buscas amplas e específicas, **preferindo as amplas** e usando as específicas para cobrir lacunas.
+
+Todas as buscas ficam **no idioma do canal**, combinando com o nível de consciência do público: o problema que ele já reconhece, não soluções que ele nem conhece. O usuário vê as buscas agrupadas por território, cada uma com a etiqueta do ângulo, e pode editá-las antes de rodar.
+
+**2. Caçar outliers (P0).** As buscas rodam no YouTube, por meio das ferramentas de coleta (ver §6.3). Para cada vídeo, o app calcula o **multiplicador de outlier**: as views do vídeo divididas pela mediana de views dos vídeos recentes do canal. Por exemplo, um canal com média de 10 mil views e um vídeo com 300 mil dá **30×**.
+- Filtros padrão, iguais aos do autor: **multiplicador de 5× a 500×**, **publicado nos últimos 6 meses** e **mais de 10 mil views**. Todos são ajustáveis.
+- Os Shorts são separados dos vídeos longos, conforme o modo do projeto.
+- Cada vídeo recebe a etiqueta **"mesmo nicho"** ou **"nicho vizinho"**.
+- Vídeos duplicados e indisponíveis são descartados, e um filtro por título remove o ruído (por exemplo, "storytelling" que traz canais de histórias de terror).
+- O resultado é um **banco de vídeos** do canal, que cresce a cada nova coleta.
+
+**3. Classificar (P0).** Para cada outlier, a IA lê o título, a thumbnail e, quando houver, a transcrição. Com isso ela registra:
+- **Âncora** e **aposta**
+- **Tensão**, a pergunta que o vídeo cria
+- **Movimento**, o padrão de jogada
+- **Ingrediente**, o tipo de força que a âncora ou a aposta usa:
+  - **Tópico:** um assunto
+  - **Promessa:** um resultado
+  - **Zeitgeist:** um momento cultural
+  - **Mecanismo:** um método ou sistema
+  - **Originalidade**, **valor**, **densidade** e **formato**, que se aplicam às apostas
+
+**4. Mapa do nicho (P0).** O app mostra duas tabelas, uma de **Âncoras** e outra de **Apostas**, que agrupam os vídeos por semelhança. As colunas são:
+
+| Coluna | Significado |
+|---|---|
+| Grupo | Nome do agrupamento (por exemplo, "Começar um negócio") |
+| Ingrediente | Tópico, Promessa, Zeitgeist ou Mecanismo |
+| Vídeos | Quantos vídeos caem no grupo |
+| Canais | De **quantos canais diferentes** eles vêm. Vários canais indicam demanda real, e não sorte de um vídeo só |
+| Outliers | Quantos dos vídeos são outliers (por exemplo, 10 de 15) |
+| Fracassos | Quantos ficaram abaixo da média |
+| Mediana | O multiplicador mediano do grupo |
+| Lift | O desempenho do grupo comparado com o banco todo |
+| Score | Uma nota que combina tudo isso e serve para ordenar a tabela |
+| Lacuna | Se o **canal do usuário** já usa essa âncora ou aposta nos últimos 15 vídeos longos. Se não usa, é uma **lacuna comprovada** |
+
+- Clicar num grupo mostra a descrição dele, a situação do canal do usuário e os vídeos que se destacaram, cada um com âncora, aposta, tensão e movimento.
+- **Oportunidade:** o app destaca as âncoras com muitos outliers em que poucos criadores usaram uma determinada aposta.
+
+**5. Banco de inspiração (P0).** É uma coleção de outliers salvos pelo usuário. Podem vir do banco de vídeos ou de qualquer link do YouTube, inclusive de nichos totalmente diferentes, e ficam salvos ao longo do tempo.
+
+**6. Dobra de nicho / tradução de inspiração (P0).** Para cada inspiração escolhida:
+1. A IA entende **por que alguém clicaria**, analisando o título, a thumbnail e a transcrição.
+2. Ela transforma a ideia num **template reutilizável**, por exemplo "Vale a pena o [PRODUTO PREMIUM] de [PREÇO]?".
+3. Ela troca as variáveis por **âncoras da tabela do nicho**, **preservando a curiosidade** original. Trocar um produto caríssimo por um comum destrói o apelo.
+4. Ela gera **muitas** ideias, cada uma com o template, a âncora e a aposta à vista.
+
+O autor dá como referência de proporção, sem que seja um número fixo: de 100 ideias, cerca de 20 merecem consideração e cerca de 5 são empolgantes. **Ideação boa exige volume.**
+
+**7. Lapidar (P0).** Cada ideia passa por **quatro verificações**, que aparecem como selos:
+- **Específica, não genérica:** o que eu aprendo aqui que não está nos outros cem vídeos?
+- **Eu assistiria de verdade:** o "teste da ressaca". Domingo de manhã, cansado na cama, eu ainda clicaria? Separa ideias que parecem **intelectualmente** interessantes das que criam curiosidade **genuína**.
+- **O valor é óbvio:** é o jeito mais simples de comunicar a promessa? Dá para entender sem pensar?
+- **É novo para este público:** a promessa já foi ouvida cem vezes?
+
+Quando uma ideia reprova, a IA sugere uma **jogada de revisão**, como "estreitar a habilidade" ou "dar nome ao método". O app mostra o antes e o depois, com os selos de cada versão.
+
+**Escada de sofisticação.** Para a quarta verificação, o app situa o nicho num destes degraus:
+
+```
+Resultado cru → Resultado com restrição → Mecanismo com nome → Corrida de mecanismos → Colapso da promessa → Nova promessa
+```
+
+Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o método X" → "copiei a estratégia do Hormozi" → o público já viu de tudo → "Como conseguir clientes pelo YouTube (sem mais views)". A regra é deixar a ideia **um degrau** mais interessante do que o público está acostumado, nem repetida nem complicada demais. (É a mesma lógica dos níveis de sofisticação de mercado de Eugene Schwartz.)
+
+**Raio-x de comentários (P0).** Faz parte da escolha do assunto, antes do roteiro. O usuário seleciona vídeos do YouTube no banco de vídeos ou no banco de inspiração, como no artigo. As ferramentas de coleta integradas (ver §6.3) baixam os comentários, e um agente analisa e organiza o que encontra:
+
+| O que o raio-x extrai | Para que serve |
+|---|---|
+| **Perguntas recorrentes** | Novos títulos e seções que respondem a elas |
+| **Desejos e "faz um vídeo sobre…"** | Ideias pedidas pelo próprio público |
+| **Objeções e discordâncias** | Ângulos contrários e pontos que o roteiro precisa enfrentar |
+| **Dores e histórias pessoais** | Exemplos reais e ganchos emocionais |
+| **Críticas ao vídeo** ("faltou falar de…", "enrolou demais") | O que o seu vídeo deve fazer diferente, ou seja, apostas melhores |
+| **Linguagem do público** | Palavras e expressões que o público usa, para títulos e para o roteiro |
+| **Momentos citados** (timestamps comentados) | Quais partes do vídeo prenderam mais |
+
+- Cada item do raio-x mostra quantas vezes aparece e traz exemplos de comentários reais, com link.
+- Os achados geram **novos títulos e novos ângulos** para o mesmo assunto, e alimentam a tradução de inspiração e a lapidação.
+- O raio-x fica **salvo no projeto** e entra no **briefing** e na **escrita do roteiro**: perguntas a responder, objeções a enfrentar e a linguagem do público.
+- Há um limite configurável de comentários por vídeo (por padrão, os 300 mais relevantes), e os resultados ficam em cache.
+- **P1** Raio-x de comentários do **próprio canal** do usuário, para descobrir o que o público dele pede.
+
+**8. Escolher (P0).** O usuário escolhe uma ideia: âncora, aposta, tensão e título provisório. Ela segue para a Pesquisa, e as outras ficam no **banco de ideias** do canal.
+
+**Também**
+- **P0** O perfil do canal inclui o **link do canal do YouTube** do usuário, que é usado para calcular a coluna Lacuna
+- **P0** Exportar as tabelas e o banco de ideias (CSV)
+- **P1** Análise de thumbnails de referência (por que funcionou e qual o apelo), adaptando o apelo e não o design
+- **P1** Expandir a busca de outliers para TikTok e Reels, se houver uma fonte gratuita viável
+- **Coleta:** a busca, as estatísticas e os comentários usam ferramentas de coleta do YouTube (§6.3). A coleta é feita com **cache local**, de forma incremental e respeitando limites de taxa.
+
+### 4.4 Projeto e biblioteca
+- **P0** Criar, abrir, renomear e excluir projetos, com um projeto por vídeo
+- **P0** Salvamento local automático
+- **P1** Busca e filtros por canal, plataforma, modo e data
+- **P1** Duplicar um projeto (reaproveitar a pesquisa em outro formato, por exemplo transformar um long-form em Shorts)
+
+### 4.5 Pesquisa
+- **P0** **Triagem antes de pesquisar:** antes de chamar qualquer API de pesquisa, um agente de triagem avalia o assunto e decide entre três níveis:
+  - **Nenhuma:** o assunto é direto e já está coberto pelo que o criador (opinião), o raio-x e a etapa de Assunto trouxeram
+  - **Leve:** um ou dois fatos a confirmar, com uma ou duas fontes
+  - **Profunda:** um tema que depende de dados, estudos ou acontecimentos
+
+  **Ter opinião não impede a pesquisa.** Quando o criador escreve uma opinião, a triagem avalia se há algo que **complemente** essa visão: dados que a sustentem, contrapontos que valha enfrentar, um exemplo concreto. Se houver, pesquisa. Se não houver, o roteiro segue só com a opinião.
+
+  A triagem diz **quais** fontes pretende usar e **por quê**, e estima o custo em cota. O usuário pode aceitar, trocar o nível ou pular a pesquisa. **Nenhuma API de pesquisa é chamada sem passar pela triagem.**
+- **P0** Durante a escrita, se o roteirista precisar de um dado que não está no briefing, ele **pede** uma pesquisa pontual, que passa de novo pela triagem, em vez de chamar as fontes por conta própria
+- **P0** Agente pesquisador que consulta várias APIs gratuitas (ver §6.3), no idioma do canal e em inglês
+- **P0** **Roteamento por propósito:** o agente escolhe as fontes conforme o tema. Um tema de saúde ou de comportamento usa as bases acadêmicas e biomédicas, um acontecimento recente usa as de notícias, um assunto histórico usa os arquivos e livros, e assim por diante. O usuário pode ligar ou desligar fontes por projeto.
+- **P0** Só fontes **gratuitas ou com cota gratuita**. Cada fonte é opcional: o app funciona com as que estiverem configuradas e mostra a cota usada de cada uma.
+- **P0** O raio-x de comentários do projeto, quando existir, entra como fonte do briefing
+- **P1** Dados e estatísticas (World Bank, Our World in Data) viram tabelas prontas para citar no roteiro
+- **P0** Síntese com **fontes citadas** e com link
+- **P0** O usuário pode adicionar fontes próprias (URL ou texto colado)
+- **P1** Analisar transcrições de vídeos do YouTube sobre o tema
+
+### 4.6 Briefing e opinião
+- **P0** Briefing estruturado: pontos principais, dados, ângulos, controvérsias e perguntas
+- **P0** Marcar cada ponto como manter, descartar ou destacar
+- **P0** Caixa de opinião **opcional**:
+  - **Preenchida:** o roteiro é escrito a partir da visão do criador, em primeira pessoa e com posição clara
+  - **Vazia:** narração neutra, no estilo documentário (long-form) ou informativo (short)
+- **P1** Perguntas provocativas da IA para ajudar o criador a formar a opinião
+
+### 4.7 Frameworks de escrita
+- **P0** Biblioteca de **frameworks de escrita** baseados na estrutura e no método de grandes escritores. Cada framework serve a um **propósito**:
+
+| Propósito do vídeo | Referências (exemplos) |
+|---|---|
+| Vendas / persuasão | Eugene Schwartz (níveis de consciência), copywriters clássicos |
+| Narrativa épica / storytelling | Tolkien, George R. R. Martin, a jornada do herói |
+| Documentário / explicativo | Estrutura de não ficção narrativa |
+| Retenção / hooks | Técnicas de retenção do YouTube e do marketing digital |
+
+  A lista final de escritores e frameworks será refinada com o usuário.
+- **P0** O **propósito do vídeo** é definido no projeto e escolhe o framework, que o usuário pode trocar manualmente
+- **P0** Os frameworks ficam em arquivos de skill (Markdown) que os agentes consultam
+- **Pendente:** o usuário pode indicar skills prontas para instalar como base
+- **P1** O usuário pode criar e editar os próprios frameworks
+- **P1** Combinar frameworks (por exemplo, a estrutura de Schwartz com um hook narrativo)
+
+### 4.8 Agentes
+Toda a criação acontece **em etapas**, e o usuário avança de uma para a outra.
+- **Em conjunto (automático):** na etapa de **escrita do roteiro**, o roteirista e os revisores de roteiro, de história/assunto, de hooks e anti-IA trabalham juntos, com idas e voltas, até o roteiro estar bem montado. Só então o roteiro é entregue ao usuário.
+- **Sob demanda:** depois de entregue, o usuário pede revisões quando quiser, chamando um agente específico para o roteiro todo ou para um trecho.
+
+Os agentes são:
+
+| Agente | Papel |
+|---|---|
+| **Estrategista de assunto** | Gera as buscas, classifica outliers (âncora, aposta, tensão, movimento), traduz inspirações e lapida ideias |
+| **Analista de comentários** | Faz o raio-x de comentários |
+| **Triagem** | Decide se é preciso pesquisar, com que profundidade e em quais fontes. É a única porta de entrada para as APIs de pesquisa |
+| **Pesquisador** | Escolhe as fontes por propósito, busca, lê e sintetiza a pesquisa e monta o briefing |
+| **Roteirista** | Escreve o roteiro usando o framework do propósito, o perfil do canal, o briefing e a opinião |
+| **Revisor de roteiro** | Confere a coerência geral, o modo, a duração e se segue o briefing (pontos descartados não aparecem) |
+| **Revisor de história/assunto** | Confere a construção da narrativa ou do argumento: arco, ritmo e progressão |
+| **Revisor de hooks** | Avalia o hook inicial e os re-hooks de retenção, e propõe alternativas |
+| **Revisor anti-IA** | Detecta traços de texto de IA e os **reescreve usando o estilo do framework ativo** |
+| **Designer de apresentação** | Transforma os tópicos do modo Guia numa apresentação ou mapa mental: estrutura, layout, estilo visual e ordem de revelação. Ajusta partes sob comentário |
+| **Checador de fatos** (P1) | Confere as afirmações do roteiro contra as fontes da pesquisa |
+
+- **P0** O usuário vê o progresso de cada agente: o que fez, o que mudou e por quê
+- **P0** O usuário pode rodar um revisor isoladamente, no roteiro todo ou num trecho
+- **P1** Escolher qual provedor e modelo cada agente usa
+
+### 4.9 Anti-traços de IA
+- **P0** Lista de padrões **editável**, por exemplo:
+  - "Não é sobre X, é sobre Y"
+  - Listas de três itens usadas como tique
+  - Aberturas genéricas ("No mundo de hoje…", "Você já se perguntou…?")
+  - Travessões em excesso, conclusões moralistas e excesso de "incrível" ou "fascinante"
+  - Frases de efeito vazias e simetria artificial
+- **P0** As listas de padrões são **por idioma**, porque cada idioma tem os próprios vícios
+- **P0** O revisor anti-IA usa essa lista e substitui os trechos seguindo o framework ativo
+- **P1** Destacar no editor os trechos suspeitos antes de reescrever
+
+### 4.10 Editor de roteiro
+- **P0** Editor de texto rico, dividido em seções
+- **P0** Selecionar um trecho e escolher uma ação: reescrever, encurtar, expandir, deixar mais casual ou mais sério, ou rodar um revisor
+- **P0** **Comentário em trecho:** o criador seleciona uma frase ou parágrafo, escreve o que pensa sobre ela, e a IA reescreve o trecho seguindo o comentário. Funciona como a caixa de opinião, só que depois do texto pronto.
+- **P0** Ver a sugestão da IA como **diff** e aceitar ou rejeitar
+- **P0** Edição manual livre
+- **P0** Desfazer e refazer
+- **P0** Modo de tradução lado a lado (ver §4.2)
+- **P1** Histórico de versões do roteiro
+- **P1** Marcações sem ação, para revisar depois
+
+### 4.11 Guia em tópicos → Apresentação / mapa mental
+Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como roteiro corrido e não geram apresentação.
+
+**Fluxo**
+1. **Pesquisa e pontos principais:** depois da triagem, o agente pesquisa e entrega os pontos principais em **tópicos** hierárquicos (capítulos, tópicos e subtópicos, com dados e fontes).
+2. **Iteração nos tópicos (P0):** o criador edita, reordena, aprofunda, corta e comenta os tópicos, e pode pedir mais pesquisa sobre um deles. É o mesmo ciclo de "comentar e a IA ajusta" do editor de roteiro.
+3. **Apresentação / mapa mental (P0):** a partir dos tópicos finais, gera-se uma apresentação visual que o criador conduz na tela enquanto narra e grava o vídeo.
+
+**Duas formas de criar (P0)**
+- **Do zero, à mão:** um editor de canvas livre em que o criador monta tudo sozinho: blocos, conectores, textos, formas, imagens, cores, fontes e fundo, posicionados onde quiser.
+- **Com o agente de apresentação:** um agente especializado em design monta a apresentação a partir dos tópicos, escolhendo a estrutura, o layout, o estilo visual e a ordem de revelação. Depois o criador ajusta à mão ou pede alterações por comentário ("deixa este bloco mais dramático", "muda o tema para algo mais sóbrio").
+- As duas formas podem se misturar: o agente gera, o criador edita, e o agente refaz só uma parte.
+
+**Sem estilo fixo.** As referências enviadas (o canal Yohann) servem para mostrar o **conceito**, e não um visual a seguir. Não há palavras, formas, cores ou tipos de bloco obrigatórios. Cada apresentação pode ter uma identidade própria, desenhada para aquele vídeo.
+
+**O que o editor precisa oferecer (P0)**
+- Canvas infinito com elementos livres: caixas de texto, formas, cartões e ícones
+- **Desenho à mão livre**
+- **Mídia:** imagens, **GIFs** e **vídeos**, arrastados ou colados
+- **Ligar blocos** com conectores ou linhas de estilo editável
+- **Anotações** sobre qualquer elemento
+- Estilo totalmente editável por elemento e por apresentação: cores, tipografia, bordas, sombras, texturas e fundos
+- **Sem visual de "quadro branco" padrão.** O canvas segue o tema da apresentação ou do app: escuro por padrão, e claro só se o tema for claro. Nenhum elemento da biblioteca de canvas pode impor a própria aparência.
+- O agente de apresentação também pode **criar elementos novos** (não só usar os existentes), e pode usar **skills** de design para isso
+- Agrupar elementos em **etapas de revelação**, que definem o que aparece a cada passo e em que ordem
+- Dividir em **capítulos** ou seções, opcionalmente
+- Salvar estilos, elementos e apresentações como **modelos reutilizáveis** (P1)
+
+**Modo apresentação (P0)**
+- Tela cheia em 16:9, sem nenhum elemento da interface do app, pronta para captura de tela
+- Avanço pelo teclado (→ ou espaço avança, ← volta), como num PowerPoint
+- A câmera acompanha cada etapa, com transições e animações de entrada configuráveis
+- Indicadores opcionais e configuráveis: progresso, capítulo atual e navegação por capítulo
+- **P1** Notas do narrador numa segunda janela ou monitor
+- **P1** Exportar como página HTML independente ou como imagens
+
+### 4.12 Exportar
+- **P0** Copiar para a área de transferência
+- **P0** Exportar em Markdown e TXT
+- **P1** Exportar em PDF e DOCX
+
+### 4.13 Provedores de IA
+- **P0** Abstração de provedor com três implementações:
+  - **Claude Code CLI**, que usa a assinatura do usuário rodando o `claude` local
+  - **Gemini CLI**, que usa o `gemini` local
+  - **OpenRouter**, via API com chave do usuário
+- **P0** Tela de configuração: detectar se cada CLI está instalada e autenticada, cadastrar a chave e escolher o modelo padrão
+- **P0** Chaves guardadas no **cofre de credenciais do SO** (Windows Credential Manager)
+
+### 4.14 Interface
+- **P0** Interface em **PT-BR**
+- **P0** Tema escuro
+- **P1** Tema claro e atalhos de teclado
+
+### 4.15 Fora do MVP (descartável por agora)
+- Teleprompter
+- Apresentação gerada a partir de roteiros Long-form ou Short (só o modo Guia gera apresentação)
+- Mapa de clusters (gráfico de dispersão) no Assunto
+- Publicar direto nas redes sociais
+- Contas, login, sincronização na nuvem e backend próprio
+- Colaboração e equipes
+- Geração de áudio (TTS), vídeo ou thumbnails
+- Analytics de canal
+- Versão mobile ou web
+- Interface em outros idiomas
+- Modelos locais (Ollama/LM Studio)
+
+## 5. Requisitos não funcionais
+- **Leve:** instalador com menos de 30 MB e app ocioso usando menos de 200 MB de RAM
+- **Local-first:** os dados ficam na máquina, e o app abre e edita roteiros sem internet
+- **Responsivo:** streaming e possibilidade de cancelar em qualquer agente, sem a interface travar
+- **Resiliente:** se uma fonte ou provedor falhar, o app avisa com clareza e segue com o resto
+- **Privacidade:** nada sai da máquina além das chamadas aos provedores e APIs escolhidos
+
+## 6. Arquitetura proposta
+
+### 6.1 Stack
+- **Tauri 2** (núcleo em Rust) + **React + TypeScript**, com Vite
+- **SQLite** para canais, projetos, pesquisas e roteiros
+- **keyring** (crate Rust) para guardar as credenciais
+- Editor de texto rico: **TipTap** ou **Lexical** (a decidir)
+- Apresentação / mapa mental: canvas livre a decidir. As candidatas são **tldraw** (canvas livre completo, com desenho, mídia e conectores, e que permite trocar toda a interface e criar formas customizadas) e **React Flow** (nós e conectores). **Requisito:** a aparência padrão de quadro branco tem que ser **totalmente substituída** pelos temas do Libretto. Se não der para fazer isso de forma limpa, descartamos a biblioteca. Também é preciso suportar imagens, GIFs e vídeo e permitir criar elementos customizados. Animações com **Motion**. O formato salvo é um documento JSON (elementos, estilos, etapas) que tanto o editor quanto o agente leem e escrevem.
+
+### 6.2 Provedores e agentes (Rust)
+- Um trait `AiProvider` com `stream_completion(request) -> Stream<Chunk>`
+- **CLIs:** o app executa `claude` ou `gemini` como subprocesso em modo não interativo, com saída em streaming
+- **OpenRouter:** HTTP compatível com o formato OpenAI, com SSE
+- **Orquestrador de agentes:** cada agente é um prompt de sistema somado às skills e frameworks relevantes. O orquestrador roda a sequência e reenvia ao roteirista quando um revisor reprova, com limite de iterações.
+
+### 6.3 Fontes de pesquisa
+Todas são gratuitas ou têm cota gratuita. Cada fonte é implementada como um **conector** independente, com um trait `ResearchSource` em Rust, e declara se precisa de chave, qual é a cota e para que tipo de tema serve. Os limites foram informados pelo usuário (nov/2026) e precisam ser revalidados na implementação.
+
+**YouTube: coleta para o Assunto e o raio-x**
+
+Coleta de dados públicos do YouTube: buscas, estatísticas de vídeos e canais, comentários e transcrições.
+| Ferramenta | Uso | Gratuidade | Prioridade |
+|---|---|---|---|
+| **yt-dlp** (embutido como sidecar) | Metadados, views, lista de vídeos do canal, **comentários** e legendas/transcrições | Grátis, open source, sem chave | P0 |
+| **YouTube Data API v3** | Busca e estatísticas de forma oficial e estável, como alternativa ou complemento | Cota diária gratuita, com chave | P0 (opcional) |
+| Extrator de transcrições (por exemplo, youtube-transcript) | Transcrições para classificar outliers | Grátis | P1 |
+
+- As ferramentas de coleta podem quebrar quando o YouTube muda. Por isso ficam atrás de um trait `YouTubeSource`, com fallback para a API oficial, e precisam de atualização fácil (o yt-dlp se atualiza sozinho).
+- A coleta não oficial vai contra os termos de uso do YouTube. Para um app pessoal e local, o risco é baixo, mas fica registrado.
+
+**Busca web para agentes**
+| Fonte | Uso | Gratuidade | Prioridade |
+|---|---|---|---|
+| **Tavily** | Busca otimizada para agentes, trechos relevantes, extração de páginas | 1.000 créditos/mês | P0 |
+| **Exa** | Busca **semântica** (pelo significado) e páginas semelhantes a uma referência | US$ 10/mês em créditos | P0 |
+| **Firecrawl** | Ler páginas em Markdown, percorrer e mapear sites | 1.000 créditos/mês | P0 |
+| **Serper** | Resultados do Google, notícias, imagens e vídeos | 2.500 consultas iniciais (não renova) | P1 |
+| **SearXNG** | Metabuscador sem cota | Grátis, mas exige hospedagem própria | P1 |
+
+**Acadêmica e científica**
+| Fonte | Uso | Gratuidade | Prioridade |
+|---|---|---|---|
+| **OpenAlex** | Grafo acadêmico amplo, trabalhos mais citados, acesso aberto | US$ 1/dia de uso, com chave | P0 |
+| **Semantic Scholar** | Resumos, citações e trabalhos relacionados a um artigo | Gratuita (chave opcional) | P0 |
+| **Europe PMC** | Biomédica, saúde, cérebro e comportamento, com textos completos | Gratuita, sem chave | P0 |
+| **Crossref** | Verificar referências, DOI e publicação original | Gratuita, sem cadastro | P0, usada pelo checador de fatos |
+| **PubMed (NCBI)** | Estudos médicos | 3 req/s sem chave, 10 com chave | P1 |
+
+**Notícias e dados**
+| Fonte | Uso | Gratuidade | Prioridade |
+|---|---|---|---|
+| **GDELT** | Notícias de vários países, eventos, pessoas e organizações | Gratuita | P0 |
+| **World Bank Open Data** | Mais de 16 mil indicadores e séries históricas | Gratuita, sem chave | P1 |
+| **Our World in Data** | Dados de saúde, economia, clima e sociedade (CSV/JSON) | Gratuita | P1 |
+| **USGS** | Terremotos e fenômenos naturais | Gratuita | P1 |
+
+**Livros, documentos e conhecimento**
+| Fonte | Uso | Gratuidade | Prioridade |
+|---|---|---|---|
+| **Wikipedia** | Visão geral e referências, em várias línguas | Gratuita | P0 |
+| **Wikidata** | Fatos estruturados: datas, pessoas, lugares e relações | Gratuita | P0 |
+| **Internet Archive** | Livros, documentos e arquivos históricos | Gratuita | P1 |
+| **Open Library** | Livros, autores e assuntos | Gratuita, com limites | P1 |
+| **Google Books** | Livros e trechos disponíveis | Gratuita, com cotas | P1 |
+
+**Roteamento (exemplos).** O roteamento só é aplicado depois que a triagem decide que a pesquisa é necessária (§4.5).
+- Saúde, comportamento ou cérebro → Europe PMC, Semantic Scholar e OpenAlex, mais a busca web
+- Acontecimento recente → GDELT, Tavily e Exa
+- Economia ou sociedade → World Bank, Our World in Data e OpenAlex
+- História ou biografia → Wikipedia, Wikidata, Internet Archive e Open Library
+- Qualquer tema → Tavily ou Exa para a visão geral, e Firecrawl para ler as páginas a fundo
+
+### 6.4 Estrutura do projeto (proposta)
+```
+src/                 → Frontend React (TS)
+  features/          → channel/, topic/, research/, briefing/, script/, editor/, mindmap/, settings/
+  components/        → UI compartilhada
+  lib/               → Utilitários, cliente IPC do Tauri
+src-tauri/           → Núcleo Rust
+  src/providers/     → claude_cli, gemini_cli, openrouter
+  src/agents/        → Orquestrador e definições dos agentes
+  src/research/      → Fontes de pesquisa
+  src/db/            → SQLite e migrations
+skills/
+  frameworks/        → Frameworks de escrita por propósito
+  agents/            → Prompts dos agentes
+  ai-patterns/       → Padrões anti-IA por idioma
+docs/                → SPEC, decisões (ADRs)
+```
+
+### 6.5 Comandos (quando o projeto existir)
+```
+Dev:    npm run tauri dev
+Build:  npm run tauri build
+Test:   npm test            (Vitest)
+        cargo test          (em src-tauri/)
+Lint:   npm run lint && cargo clippy -- -D warnings
+```
+
+## 7. Estratégia de testes
+- **Rust:** testes unitários para os provedores e o orquestrador de agentes (com streams simulados), para as fontes de pesquisa e para o cálculo de duração
+- **Frontend:** Vitest + Testing Library no editor (seleção → comentário ou ação → diff → aceitar)
+- **Anti-IA:** um conjunto fixo de frases "com vício" e "limpas" por idioma, medindo a detecção e os falsos positivos
+- **E2E (P1):** o fluxo completo com um provedor simulado
+
+## 8. Limites (para quem implementa)
+- **Sempre:** guardar as chaves no cofre do SO, citar as fontes da pesquisa, permitir cancelar, mostrar o que cada agente mudou
+- **Perguntar antes:** adicionar dependências pesadas, trocar a stack, adicionar um provedor ou uma API paga, instalar skills de terceiros
+- **Nunca:** commitar chaves, enviar dados do usuário a serviços que ele não escolheu
+
+## 9. Critérios de sucesso do MVP
+1. A partir do perfil do canal, a etapa de Assunto gera buscas por território e ângulo, encontra outliers com o multiplicador calculado, monta as tabelas de Âncoras e Apostas (com canais, mediana e lacuna) e entrega pelo menos 20 ideias que passaram pelas quatro verificações
+2. "Explorar tema" com "produtividade" traz os outliers recentes desse tema, e a "dobra de nicho" transforma um vídeo de outro nicho em ideias para o canal
+3. O raio-x de comentários de 3 vídeos selecionados entrega perguntas, objeções e linguagem do público com exemplos reais, gera novos ângulos e aparece no briefing
+4. Quando a opinião do criador já cobre um assunto direto, a triagem decide **não pesquisar**, e nenhuma API de pesquisa é chamada. Quando a opinião se beneficia de dados ou contrapontos, a triagem pesquisa só o que complementa. Num tema de saúde, ela escolhe fontes acadêmicas (Europe PMC, Semantic Scholar ou OpenAlex). Em todos os casos, a decisão vem justificada.
+5. Um canal configurado em polonês gera a pesquisa em polonês e inglês e o roteiro em polonês, e o modo de tradução mostra o texto em PT-BR
+6. Quando há pesquisa num Long-form de 10 min, ela cita **pelo menos 3 fontes diferentes**
+7. Os pontos descartados no briefing **não aparecem** no roteiro
+8. Sem opinião, o Long-form sai como narração de documentário. Com opinião, o roteiro **reflete a posição** do criador (verificação manual com 5 temas)
+9. Num vídeo de vendas, o roteiro segue visivelmente a estrutura do framework de Schwartz
+10. A duração estimada fica a **±15%** do alvo (Short de 30 s e Long de 10 min)
+11. Depois do revisor anti-IA, o roteiro não contém nenhum padrão da lista ativa daquele idioma
+12. Comentar num trecho reescreve **só aquele trecho**, seguindo o comentário, com diff para aceitar ou rejeitar
+13. O usuário vê o que cada agente revisor mudou
+14. No modo Guia, os tópicos podem ser editados e comentados até a versão final. A partir deles: (a) o agente gera uma apresentação com estilo próprio, que o criador ajusta à mão e por comentário; (b) o criador consegue montar outra apresentação do zero, sem o agente. Em tela cheia, ambas avançam etapa a etapa pelo teclado, com a câmera acompanhando.
+15. Funciona com Claude Code CLI, Gemini CLI e OpenRouter
+16. Fechar e reabrir o app preserva canais, projetos e mapas
+
+## 10. Questões em aberto
+1. **Frameworks de escrita:** lista final de escritores e propósitos, e quais skills prontas instalar (§4.7)
+2. **Fontes de pesquisa:** a divisão entre P0 e P1 da §6.3 está boa?
+3. **Editor de texto:** TipTap ou Lexical? E o canvas da apresentação: tldraw ou React Flow? (decisões técnicas, podem ficar comigo)
