@@ -6,35 +6,50 @@
 ## O que é
 Programa desktop para Windows, instalado e aberto pelo ícone, em janela própria (Tauri 2 + Rust + React/TS + SQLite), para um **criador solo** criar roteiros com IA para YouTube (principalmente), TikTok, Reels e Facebook. Interface em PT-BR. O roteiro sai no idioma do canal.
 
-Pipeline em **etapas**: Perfil do canal → Assunto (outliers, âncora/aposta, raio-x de comentários, dobra de nicho, título) → Triagem de pesquisa → Pesquisa → Briefing → Opinião (opcional) → Roteiro (agentes em conjunto) → Editor → Exportar. No modo **Guia em tópicos**, a saída final é uma apresentação ou mapa mental conduzido pelo teclado.
+Fluxo: **Perfil** → **Descobrir** (no nível do perfil: outliers, mapa do nicho, ideias, raio-x, dobra de nicho) → **Projeto**, com três etapas: **Ideia → Pesquisa → Roteiro** (mais **Apresentação** só no modo Guia em tópicos).
 
 ## Status
-- **Fase:** 1, Specify. A spec está em iteração e o usuário vai refinar ao longo do caminho ("há coisas que só vou saber mais pra frente").
-- **Próximos passos (roteiro de design):**
-  1. Direção visual **definida** (ver Decisões). O `PRODUCT.md` já foi criado pelo `/impeccable init` em 2026-11-29. **Próximo:** criar o `DESIGN.md` (tokens, tipografia, cores, temas claro e escuro, neumorfismo), que nasce junto com a primeira superfície (o shell do app) pelo fluxo new-work do impeccable. O logo é um wordmark "libretto" monocromático (#171817 sobre #f0f0ee) em que o "tt" forma um livro aberto.
-  2. Inventário de telas e fluxo de navegação (lista proposta abaixo), aprovado pelo usuário.
-  3. **Próximo passo imediato: desenhar o shell do app**, a estrutura fixa de todas as telas: trilho de etapas à esquerda, painel secundário recolhível, guias contextuais no topo e área de conteúdo, mais o visual base (cores dos dois temas, tipografia, relevo neumórfico, espaçamentos). Isso é feito pelo fluxo new-work do `/impeccable` e gera o `DESIGN.md`. O usuário aprovou começar (2026-11-29). Ainda falta decidir se o desenho vai direto para o **pen.dev** (MCP `pencil`) ou se antes passa por um protótipo HTML para validar os temas. Depois vêm as telas por prioridade: Assunto, Editor de roteiro e Editor de apresentação.
-  4. Revisar e iterar com o usuário, e depois partir para a Fase 2 (plano técnico e tarefas).
-- **Inventário de telas proposto:** Onboarding do canal · Início (projetos) · Novo projeto · Assunto (explorar tema / mapear nicho / dobra de nicho, banco de vídeos, tabelas âncora/aposta, raio-x de comentários, lapidação de ideias, banco de ideias) · Triagem + Pesquisa · Briefing + Opinião · Geração (agentes em progresso) · Editor de roteiro · Guia em tópicos · Editor de apresentação + modo apresentação · Configurações (provedores, chaves, fontes e cotas, frameworks, padrões anti-IA).
-- Ainda não há código.
-- O repositório tem apenas `Libretto logo.svg`, `README.md`, `docs/SPEC.md`, `PRODUCT.md` e este arquivo.
-- **Usuário:** por enquanto só o próprio autor. Distribuir para outros criadores fica para o futuro. **Voz da interface:** sóbria e editorial.
+- **Fase:** 1, Specify + design. A spec segue em iteração ("há coisas que só vou saber mais pra frente").
+- **Todo o design é decidido no pen.dev** (MCP `pencil`), sem protótipo HTML, antes de virar código. Arquivo: `LibrettoDesign.pen`, na raiz. Contrato de direção: `.impeccable/surfaces/design-libretto-pen.md`. `PRODUCT.md` criado pelo `/impeccable init`.
+- **Fase atual da conversa:** o usuário define **o que vai em cada lugar** da interface, item por item, vendo as telas desenhadas e apontando mudanças.
+- **Telas no pen (todas no tema claro, dados fictícios):**
+  - Linha y=0: `Shell / Assunto — claro` e `— escuro` (v1 original, já superada pelo fluxo atual).
+  - Linha y=1000: `Projetos — claro`, `Descobrir — claro`, `Projeto / Ideia — claro`.
+  - Linha y=2000: `Projetos — claro (50 roteiros)` (**aprovada**) e as telas do Descobrir: Outliers sem tema / resultados / nicho todo, Mapa do nicho (âncoras) / formatos, Ideias, Raio-x, Dobra de nicho (**em validação**).
+  - Linha y=3000: `Projeto / Editor de roteiro — claro` (o usuário gostou no geral) e `Projeto / Roteiro — antes de escrever`.
+- **Próximo passo combinado:** desenhar a etapa **Pesquisa** (triagem, fontes, briefing com manter/descartar/destacar) e a tela dos **agentes escrevendo** (progresso e o que cada um mudou). Depois: Guia em tópicos e Editor de apresentação, Perfis/onboarding, Ajustes.
+- **Pendente para depois:** variantes do tema escuro das telas novas; revisão final do impeccable e geração do `DESIGN.md` após a aprovação visual; pesquisa de APIs para TikTok, Instagram e Facebook quando for necessária.
+- O usuário acha difícil entender todas as funções do Descobrir só com telas estáticas. Na Fase 2, começar por uma moldura clicável com dados de exemplo.
+- Ainda não há código. Ferramentas na máquina: ffmpeg, Python e **yt-dlp** (instalado em 2026-11-30, usado para ler transcrições de vídeos de referência que o usuário manda).
+- **Usuário:** por enquanto só o próprio autor. **Voz da interface:** sóbria e editorial.
 
 ## Decisões já tomadas (não reabrir sem o usuário pedir)
+**Produto e fluxo**
 - **Provedores de IA:** Claude Code CLI, Gemini CLI e OpenRouter. As chaves ficam no cofre do sistema operacional.
-- **Opinião** é opcional. Sem ela, o Long-form sai como narração de documentário. Ter opinião **não impede** a pesquisa: a triagem decide se algo a complementa.
-- **Triagem** é a única porta de entrada para as APIs de pesquisa. Nada é chamado sem necessidade.
-- **Assunto** segue o método de Daniel Faraday (âncora/aposta, outliers 5–500×, últimos 6 meses, mais de 10 mil views, 4 verificações, escada de sofisticação). Os detalhes estão na SPEC §4.3.
-- **Coleta do YouTube:** por scraping (yt-dlp e similares). A API oficial é opcional.
+- **Perfis (SPEC §4.1):** 1 perfil = 1 conta em 1 rede, vários perfis desde o MVP. Long-form e Guia só no YouTube; TikTok, Reels e Facebook só Short. Nicho manda, gostos (opcionais) só ajudam a achar ângulos. O agente de perfil só lê o perfil.
+- **Projetos (SPEC §4.4):** situações só **Em andamento** e **Feito**. Projetos é a "casa": tecla separada acima do trilho, mesma cor. Em escala: Em andamento com linhas completas (4 + "Mostrar mais"), Feito compacto, agrupado por mês.
+- **Descobrir** fica no nível do perfil, mas é feito **a cada roteiro**. "Novo projeto" leva ao Descobrir; dali sai "Transformar em projeto" (ou atalhos: ideia pronta do banco, "Já tenho o assunto").
+- **Guias do Descobrir:** Outliers · Mapa do nicho · Ideias · Raio-x. Campo vazio = **"Buscar no nicho todo"**, que mostra os outliers direto, por território. Sem o seletor "Começar por". Dobra de nicho é ação sobre um vídeo salvo. O banco de ideias em tela cheia fica na guia Ideias; o painel lateral é só atalho.
+- **Método de Assunto:** Daniel Faraday (âncora/aposta, outliers 5–500×, últimos 6 meses, >10 mil views, 4 verificações, escada de sofisticação) + **tema/ângulo/formato de Diego Alex** (youtube.com/watch?v=PmGb89ei-Pk). Por isso: **Formato** (estrutura + fórmula do título + padrão da thumb) na classificação e na ficha; tabela de **Formatos** no Mapa (em alta / estável / saturando); dobra de nicho com **dois modos** (trocar as variáveis / trocar o ângulo, com personagem de autoridade); cada ideia do banco com **três thumbnails de referência** (formato, âncora, aposta). SPEC §4.3.
+- **Etapas do projeto:** só **Ideia → Pesquisa → Roteiro** (+ Apresentação no Guia). A **opinião** (opcional) fica na ficha da Ideia, porque a triagem precisa dela; o **briefing** fica dentro de Pesquisa; o **editor** é a etapa Roteiro; **Exportar** é um botão.
+- **Duração:** **Livre** ou **Com tempo** (alvo aproximado), escolhida **depois da pesquisa** na tela "Antes de escrever". O agente avisa quando o alvo não combina com o material (ex.: pesquisa pesada + 3 min) e oferece alternativas. O editor só mostra alvo e estimativa.
+- **Hook:** no máximo ~10 s, salvo cena de alta carga emocional.
+- **Tudo o que a IA gera é editável à mão**, principalmente títulos ("Editar" ao lado de "Ver alternativas").
+- **Opinião** opcional: sem ela, o Long-form sai como narração de documentário. Ter opinião não impede a pesquisa.
+- **Triagem** é a única porta de entrada para as APIs de pesquisa.
+- **Coleta do YouTube:** scraping (yt-dlp e similares); API oficial opcional. TikTok, Instagram e Facebook ficam para depois (pesquisar APIs gratuitas ou com cota renovável, SPEC §10.4).
 - **Pesquisa:** só APIs gratuitas ou com cota gratuita, roteadas por propósito (SPEC §6.3).
-- **Frameworks de escrita** por propósito do vídeo (Schwartz para vendas, Tolkien e G. R. R. Martin para épico etc.). O usuário vai mandar skills para instalar.
-- **Agentes:** trabalham em conjunto na escrita do roteiro. Fora disso, as revisões são **sob demanda**.
-- **Editor:** tem comentário em trecho (a IA reescreve só aquele trecho), diff e modo de tradução para PT-BR.
-- **Apresentação:** só no modo Guia em tópicos. Tem canvas livre (desenho, imagem, GIF, vídeo, ligações, anotações, cores) e pode ser feita do zero ou pelo agente designer, que pode usar skills. **Sem estilo fixo e sem visual de quadro branco padrão.** As referências do canal Yohann são só conceito.
-- **Direção visual:** layout de browser minimalista (etapas na barra lateral esquerda, guias contextuais no topo conforme a função). Visual clean, que mostra só o necessário em cada ação e esconde o resto. Estilo neumórfico, com contraste garantido. Temas claro e escuro, ambos P0 e equilibrados. Referência de conceito: cinzas quase monocromáticos, trilho escuro de ícones mais painel secundário recolhível, relevo só no item em foco e cor só para estado. Ver SPEC §4.14.
+- **Frameworks de escrita** por propósito do vídeo. O usuário vai mandar skills para instalar.
+- **Agentes:** trabalham em conjunto na escrita do roteiro; fora disso, revisões sob demanda.
+- **Editor (SPEC §4.10):** seções com tempo, barra ao selecionar trecho (Comentar · Reescrever · Encurtar · Expandir · Tom · Revisor), diff no próprio texto com Aceitar/Rejeitar, comentários e pendências dos revisores na margem. Guia "Tradução PT-BR" só quando o perfil não é em português.
+- **Apresentação:** só no modo Guia. Canvas livre, feito do zero ou pelo agente designer. Sem estilo fixo e sem visual de quadro branco padrão.
 - **Fora do MVP:** teleprompter, mapa de clusters, publicação nas redes, nuvem e contas, TTS e vídeo, mobile.
+
+**Visual**
+- Layout de browser minimalista: trilho escuro de etapas à esquerda, painel secundário recolhível, guias contextuais no topo. Visual clean, que mostra só o necessário. Neumorfismo com contraste garantido: relevo para o que é clicável ou está em foco, rebaixado para áreas de trabalho, etapa ativa "pressionada". Cor só para estado (verde evidência, âmbar atenção). Fontes Geist (UI) e Geist Mono (só números). Temas claro e escuro, ambos P0. SPEC §4.14.
 
 ## Como trabalhar com o usuário
 - Responder em **PT-BR**.
-- O usuário prefere iterar: proponha, registre na SPEC e deixe espaço para ajustes futuros.
-- Imagens e links de referência mostram **conceitos**, não visuais a copiar literalmente.
+- O usuário prefere iterar: proponha, **desenhe no pen** para ele ver, registre na SPEC e deixe espaço para ajustes.
+- Imagens e links de referência mostram **conceitos**, não visuais a copiar. Use o próprio julgamento para equilibrar; não pergunte o que a referência não pede.
+- Commits só quando ele pedir.

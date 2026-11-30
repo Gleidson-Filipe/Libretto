@@ -32,7 +32,7 @@ Tudo o que define **o que** o vídeo vai ser (tema, o que está funcionando, rai
 
 | Etapa | O que acontece | Saída |
 |---|---|---|
-| **Perfil do canal** | Feito uma vez por canal: nicho, gostos, assuntos recorrentes, público, idioma e plataformas | Contexto aplicado a todos os projetos desse canal |
+| **Perfil** | Feito uma vez por conta (1 perfil = 1 rede): nicho, formato de conteúdo, gostos (opcional), público e idioma. Ver §4.1 | Contexto aplicado a todos os projetos desse perfil, e formatos liberados conforme a rede |
 | **Assunto** | Descobrir, avaliar e lapidar o assunto a partir de outliers, mais o raio-x dos comentários. **Etapa crítica** (ver §4.3) | Assunto, ângulo e insights do público |
 | **Pesquisa** | Um agente de triagem decide **se** é preciso pesquisar e com que profundidade. Se for, o pesquisador consulta as fontes no idioma do canal e em inglês e sintetiza | Notas de pesquisa com fontes citadas, ou nenhuma, se não houver necessidade |
 | **Briefing** | Pontos principais, ângulos, dados, controvérsias e perguntas | Briefing em que o usuário mantém, descarta ou destaca cada ponto |
@@ -48,8 +48,8 @@ Cada etapa pode ser **revisitada**. Por exemplo, se o criador muda a opinião, g
 | Modo | Plataformas | Duração | Forma |
 |---|---|---|---|
 | **Short** | YouTube Shorts, TikTok, Reels, Facebook | 15–90 s (ajustável) | Hook nos primeiros 1–3 s, um único ponto, loop ou CTA |
-| **Long-form** | YouTube | 3–60 min (ajustável) | Hook, intro, blocos com re-hooks, clímax e CTA. Sem opinião, vira narração de documentário |
-| **Guia em tópicos** | Qualquer | — | **Não é um roteiro corrido.** O agente pesquisa e traz os pontos principais em tópicos, o criador itera sobre eles, e a partir dos tópicos finais se gera a **apresentação / mapa mental** (ver §4.11), que o criador conduz na tela enquanto narra de improviso |
+| **Long-form** | Só YouTube | 3–60 min (ajustável) | Hook, intro, blocos com re-hooks, clímax e CTA. Sem opinião, vira narração de documentário |
+| **Guia em tópicos** | Só YouTube | — | **Não é um roteiro corrido.** O agente pesquisa e traz os pontos principais em tópicos, o criador itera sobre eles, e a partir dos tópicos finais se gera a **apresentação / mapa mental** (ver §4.11), que o criador conduz na tela enquanto narra de improviso |
 
 - A duração alvo é convertida em uma contagem de palavras com base em um **ritmo de fala configurável por idioma**.
 - O editor mostra o tempo estimado por seção e o total, recalculando enquanto você edita.
@@ -58,10 +58,30 @@ Cada etapa pode ser **revisitada**. Por exemplo, se o criador muda a opinião, g
 
 Legenda: **P0** = sem isso não há MVP · **P1** = entra no MVP se o prazo permitir · **Fora** = descartável por agora.
 
-### 4.1 Perfil do canal
-- **P0** Onboarding do canal: nicho, gostos, assuntos, público-alvo, plataformas e **idioma do canal**
-- **P0** Todo projeto pertence a um canal e herda o contexto dele
-- **P1** Vários canais por usuário (por exemplo, um em inglês e outro em polonês)
+### 4.1 Perfis (decidido em 2026-11-29)
+O **perfil** é a entidade central do app. Todo projeto pertence a um perfil, e os agentes o consultam para personalizar a busca de assuntos, a pesquisa e a escrita.
+
+- **P0** **1 perfil = 1 conta em 1 rede.** Se o mesmo canal estiver no YouTube e no TikTok, são dois perfis. Dá para criar um perfil a partir de outro, copiando a descrição.
+- **P0** **Vários perfis** desde o MVP, numa tela própria de gerenciamento. O seletor de perfil no topo do painel lateral troca o perfil ativo e dá acesso a essa tela.
+- **P0** **Campos do perfil**, preenchidos pelo usuário em um formulário estruturado:
+  - Nome e **rede**: YouTube, TikTok, Instagram (Reels) ou Facebook
+  - Link da conta (no YouTube, é usado na coluna Lacuna, §4.3)
+  - **Idioma** do perfil, que é o idioma do roteiro e da pesquisa principal
+  - **Nicho**, que é o fator principal e obrigatório
+  - **Formato de conteúdo / estilo de apresentação**: talking head, narração faceless, UGC, influencer de IA etc. Muda como o roteiro é escrito.
+  - Público-alvo
+  - **Gostos e posições pessoais**, opcional. Exemplo: libertário, bitcoin, economia.
+  - Assuntos recorrentes e o que evitar, opcional
+- **P0** **A rede define os formatos liberados:**
+
+  | Rede | Formatos |
+  |---|---|
+  | YouTube | Long-form, Short e Guia em tópicos |
+  | TikTok, Instagram (Reels), Facebook | Só Short |
+
+  O Facebook aceita vídeo longo, mas o consumo ali é majoritariamente curto, então fica só com Short. O Guia em tópicos exigiria uma adaptação para vertical, que não é viável agora.
+- **P0** **Nicho manda; gostos ajudam.** Na busca de assuntos, o nicho é sempre o território principal. Os gostos, quando existem, servem para achar ângulos, ideias e conexões que deixem o roteiro mais autêntico, como na dobra de nicho. Eles **nunca** desviam o perfil do nicho.
+- **P0** **Agente de perfil:** é um ajudante, não um entrevistador. Ele não preenche o perfil. Ele lê o perfil e entrega aos outros agentes (estrategista de assunto, pesquisador, roteirista) o contexto certo para cada tarefa.
 - **P1** Perfil de voz: aprender o estilo do criador a partir de roteiros e textos antigos
 
 ### 4.2 Idiomas
@@ -116,6 +136,7 @@ Todas as buscas ficam **no idioma do canal**, combinando com o nível de consci�
 - **Âncora** e **aposta**
 - **Tensão**, a pergunta que o vídeo cria
 - **Movimento**, o padrão de jogada
+- **Formato**, a "roupa" do vídeo: estrutura (documentário narrado, aula de quadro, lista de 7 itens, relato em primeira pessoa…), **fórmula do título** (ex.: "Se você [situação], provavelmente tem estas [número] características raras ([pensador])") e **padrão da thumbnail**. Referência: método tema/ângulo/formato de Diego Alex, que complementa o de Faraday (tema = âncora; ângulo = aposta + tensão, "o que a pessoa pensa ao ver o título"; formato = "format copied"). "O que satura não é o nicho, é o formato."
 - **Ingrediente**, o tipo de força que a âncora ou a aposta usa:
   - **Tópico:** um assunto
   - **Promessa:** um resultado
@@ -140,10 +161,15 @@ Todas as buscas ficam **no idioma do canal**, combinando com o nível de consci�
 
 - Clicar num grupo mostra a descrição dele, a situação do canal do usuário e os vídeos que se destacaram, cada um com âncora, aposta, tensão e movimento.
 - **Oportunidade:** o app destaca as âncoras com muitos outliers em que poucos criadores usaram uma determinada aposta.
+- **Terceira tabela, Formatos (P0):** agrupa os outliers pela roupa (estrutura + fórmula do título + padrão de thumbnail), com vídeos, canais, mediana e uma situação: **em alta**, **estável** ou **saturando** (muitos vídeos recentes com multiplicador caindo). Mostra quais roupas estão funcionando e quais já cansaram.
 
 **5. Banco de inspiração (P0).** É uma coleção de outliers salvos pelo usuário. Podem vir do banco de vídeos ou de qualquer link do YouTube, inclusive de nichos totalmente diferentes, e ficam salvos ao longo do tempo.
 
-**6. Dobra de nicho / tradução de inspiração (P0).** Para cada inspiração escolhida:
+**6. Dobra de nicho / tradução de inspiração (P0).** Tem **dois modos**, escolhidos ao dobrar um vídeo salvo:
+- **Trocar as variáveis:** mantém a fórmula e o ângulo e troca só as variáveis (ex.: "A nova invenção do [país] pode tornar [objeto que você tem em casa] obsoleto" → Japão/ar-condicionado, Coreia do Sul/máquina de lavar). É o passo a passo abaixo.
+- **Trocar o ângulo:** mantém o tema validado e gera ângulos novos: ciência explica, mito ou verdade, autoridade responde, relato em primeira pessoa, alerta, elogio a quem assiste, explicação psicológica e **personagem de autoridade** de outro campo (ex.: um físico explicando um tema de saúde). Cada ângulo vem com "o que a pessoa pensa" ao ver o título, porque o clique vem de a pessoa se imaginar no título.
+
+Passo a passo do modo "Trocar as variáveis", para cada inspiração escolhida:
 1. A IA entende **por que alguém clicaria**, analisando o título, a thumbnail e a transcrição.
 2. Ela transforma a ideia num **template reutilizável**, por exemplo "Vale a pena o [PRODUTO PREMIUM] de [PREÇO]?".
 3. Ela troca as variáveis por **âncoras da tabela do nicho**, **preservando a curiosidade** original. Trocar um produto caríssimo por um comum destrói o apelo.
@@ -195,6 +221,25 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
 - **Coleta:** a busca, as estatísticas e os comentários usam ferramentas de coleta do YouTube (§6.3). A coleta é feita com **cache local**, de forma incremental e respeitando limites de taxa.
 
 ### 4.4 Projeto e biblioteca
+**Dois níveis (proposta de 2026-11-29, em validação visual no pen.dev):**
+- **Descobrir** (nível do perfil): é o trabalho de assunto da §4.3 (coletar outliers, mapa do nicho, raio-x, gerar e lapidar ideias). É feito **a cada roteiro** (cada vídeo pede pesquisa e título próprios), mas fica no nível do perfil porque não exige projeto e as ideias que sobram ficam guardadas. Resultado: o **banco de ideias** do perfil.
+- **Guias do Descobrir (proposta de 2026-11-29, em validação visual):**
+  - **Outliers:** com o campo vazio, o botão principal vira **"Buscar no nicho todo"**: o agente monta as buscas a partir do perfil (territórios + nichos vizinhos; os gostos entram como ângulos), roda todas e mostra **direto** os outliers, com filtro por território e o território de cada vídeo (pedido do usuário: "coloca a ferramenta pra pesquisar e ela busca tudo que tá dando certo e me mostra"). As buscas podem ser vistas e editadas, mas isso é opcional. Mostra também a última varredura. Com um tema digitado, a busca fica restrita ao tema. Alternância "Busca atual / Salvos" para ver todos os vídeos salvos. O seletor "Começar por" foi eliminado.
+  - **Dobra de nicho** deixa de ser modo inicial e vira ação sobre um vídeo salvo (junto com "Raio-x").
+  - **Mapa do nicho:** tabelas de Âncoras / Apostas (grupo, ingrediente, vídeos, canais, outliers, mediana, lift, situação do seu canal com "Lacuna"), com o grupo selecionado mostrando descrição e as ações "Ver outliers" e "Gerar ideias com este grupo".
+  - **Ideias:** o banco de ideias em tela cheia (**três thumbnails de referência por ideia, como no sistema do Faraday: formato, âncora e aposta, cada uma com o seu multiplicador**, ideia com origem, âncora, aposta, 4 verificações como pontos, situação Nova/Lapidada/Em projeto), filtros, "Gerar ideias", "Lapidar" e "Transformar em projeto".
+  - **Raio-x:** vídeos analisados no topo, categorias à esquerda (perguntas, pedidos, objeções, dores, críticas, linguagem, momentos) e achados com contagem e citações reais com link; "Raio-x atual / Anteriores".
+  - O painel lateral (banco de ideias e vídeos salvos) é só acesso rápido, com "Ver tudo".
+- **Projeto** (um vídeo = um roteiro): nasce de uma ideia ("Transformar em projeto") ou de "Já tenho o assunto". A primeira etapa é a **ficha da ideia** (âncora, aposta, tensão, movimento, formato, título, 4 verificações e raio-x ligado), e depois vêm Pesquisa e Roteiro.
+- **Etapas do projeto no trilho (decisão de 2026-11-30): só três, Ideia → Pesquisa → Roteiro** (mais **Apresentação**, só no modo Guia). O pipeline continua o mesmo por dentro, mas agrupado:
+  - **Ideia:** a ficha da ideia mais a caixa **Sua opinião (opcional)**. A opinião fica aqui porque a triagem precisa dela para decidir o quanto pesquisar.
+  - **Pesquisa:** triagem → fontes → **briefing** (manter, descartar, destacar). O briefing é o resultado da pesquisa, não uma etapa à parte.
+  - **Roteiro:** antes de escrever, framework e propósito; depois, os agentes trabalhando em conjunto; por fim, o **editor**, que é a mesma etapa.
+  - **Exportar** deixa de ser etapa e vira um botão no Roteiro (e na Apresentação).
+- **Tela Projetos:** mostra os projetos do perfil ativo, por situação: **Em andamento** ou **Feito** (simples, sem "gravado" ou "publicado"). Cada projeto mostra título, formato, etapa atual, duração estimada e última edição. **"Novo projeto" leva ao Descobrir** (decisão de 2026-11-30), porque cada roteiro começa por lá; dali o projeto nasce com "Transformar em projeto". Atalhos na mesma tela: usar uma ideia já pronta do banco ou "Já tenho o assunto". O formato é escolhido na criação, filtrado pela rede do perfil.
+  - **Em escala (dezenas de projetos):** "Em andamento" fica no topo com linhas completas (etapa e progresso), mostrando os 4 mais recentes e um "Mostrar mais N". "Feito" vira lista compacta de uma linha (título, formato, duração, data), agrupada por mês. O mês atual vem aberto e os anteriores recolhidos, com contagem ("Agosto e anteriores" junta o resto). A lista rola com virtualização. O filtro do painel (situação e formato) e a busca reduzem a lista. Aprovado pelo usuário em 2026-11-29 (frame `Projetos — claro (50 roteiros)`), podendo ser refinado depois.
+- **Trilho:** **Projetos é a "casa"** e fica numa tecla separada, acima do trilho, com a mesma cor (decisão do usuário, 2026-11-29). Descobrir abre o trilho e fica sempre visível. As etapas do projeto só aparecem com um projeto aberto, e Ajustes fica embaixo.
+
 - **P0** Criar, abrir, renomear e excluir projetos, com um projeto por vídeo
 - **P0** Salvamento local automático
 - **P1** Busca e filtros por canal, plataforma, modo e data
@@ -253,6 +298,7 @@ Os agentes são:
 
 | Agente | Papel |
 |---|---|
+| **Agente de perfil** | Lê o perfil ativo (nicho, rede, formato, gostos, público) e entrega o contexto certo aos outros agentes. Não preenche nem altera o perfil |
 | **Estrategista de assunto** | Gera as buscas, classifica outliers (âncora, aposta, tensão, movimento), traduz inspirações e lapida ideias |
 | **Analista de comentários** | Faz o raio-x de comentários |
 | **Triagem** | Decide se é preciso pesquisar, com que profundidade e em quais fontes. É a única porta de entrada para as APIs de pesquisa |
@@ -290,6 +336,21 @@ Os agentes são:
 - **P0** Modo de tradução lado a lado (ver §4.2)
 - **P1** Histórico de versões do roteiro
 - **P1** Marcações sem ação, para revisar depois
+- **P0** **Duração em dois modos** (decisão de 2026-11-30), escolhidos **depois da pesquisa**, na tela **"Antes de escrever"**, que abre a etapa Roteiro (junto com propósito e framework, e um resumo do que o roteirista vai usar). Só ali já se sabe quanto material existe:
+  - **Livre:** a IA vai até onde o assunto se sustenta com coerência, sem alvo.
+  - **Com tempo:** o criador define um alvo aproximado (atalhos de 1, 3, 8, 12 e 20 min, ou outro valor), e a IA resume ou amplia conforme a necessidade. Não precisa ser exato.
+  - **O agente intervém** quando o alvo não combina com o material. Ex.: pesquisa profunda e 6 pontos mantidos no briefing com alvo de 3 min geram o aviso "3 min é pouco para este material", com o mínimo coerente estimado e as opções **usar ~9 min**, **manter 3 min só com os pontos destacados** ou **transformar em Short**. O mesmo vale no sentido contrário (alvo longo demais para pouco material).
+  - O editor mostra só um indicador (alvo e duração estimada). Se ficar longe do alvo, o revisor de roteiro aponta onde cortar ou expandir.
+  - No Short, o alvo é em segundos e respeita o limite da rede.
+- **P0** **Tudo o que a IA gera é editável à mão** (pedido do usuário, 2026-11-30): títulos (ficha da ideia, banco de ideias, ideias geradas na dobra), âncora, aposta, tensão, briefing e roteiro. Onde houver um título, há a ação **Editar** ao lado de "Ver alternativas".
+- **P0** **Hook curto:** por padrão, o hook tem **no máximo ~10 segundos**. Hooks mais longos só se justificam quando são uma cena com carga alta de emoção (dopamina, tensão), e o revisor de hooks avisa quando o hook passa disso sem esse motivo.
+- **Layout (proposta de 2026-11-30, em validação visual, frame `Projeto / Editor de roteiro — claro`):**
+  - **Painel:** bloco do projeto, **Seções** com o tempo de início de cada uma (clicar leva até ela) e **Pendências dos revisores** (anti-IA, hooks, seus comentários), além de "Rodar um revisor…".
+  - **Topo:** guias **Roteiro · Alterações dos agentes · Fontes** (a guia **Tradução PT-BR** só aparece quando o idioma do perfil não é português), contagem de palavras e tempo falado estimado, desfazer/refazer e "Seguir para Exportar".
+  - **Documento** rebaixado, com largura de leitura confortável e seções numeradas com o tempo. Ao selecionar um trecho, aparece uma barra em relevo: **Comentar · Reescrever · Encurtar · Expandir · Tom · Revisor**.
+  - **Diff no próprio texto:** o trecho antigo aparece apagado com "−", o novo em verde com "+", e os botões Aceitar / Rejeitar, com a origem ("Reescrito a partir do seu comentário").
+  - **Margem direita:** seus comentários (com a resposta do agente) e as pendências dos revisores. O anti-IA marca o trecho com uma barra âmbar, nomeia o padrão encontrado e propõe a troca (Aplicar / Ignorar).
+  - **Fontes** aparecem como etiquetas discretas no fim do parágrafo que as usa.
 
 ### 4.11 Guia em tópicos → Apresentação / mapa mental
 Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como roteiro corrido e não geram apresentação.
@@ -502,9 +563,11 @@ Lint:   npm run lint && cargo clippy -- -D warnings
 13. O usuário vê o que cada agente revisor mudou
 14. No modo Guia, os tópicos podem ser editados e comentados até a versão final. A partir deles: (a) o agente gera uma apresentação com estilo próprio, que o criador ajusta à mão e por comentário; (b) o criador consegue montar outra apresentação do zero, sem o agente. Em tela cheia, ambas avançam etapa a etapa pelo teclado, com a câmera acompanhando.
 15. Funciona com Claude Code CLI, Gemini CLI e OpenRouter
-16. Fechar e reabrir o app preserva canais, projetos e mapas
+16. Fechar e reabrir o app preserva perfis, projetos e mapas
+17. Num perfil de TikTok, só o formato Short aparece. Num perfil de YouTube, aparecem Long-form, Short e Guia em tópicos.
 
 ## 10. Questões em aberto
 1. **Frameworks de escrita:** lista final de escritores e propósitos, e quais skills prontas instalar (§4.7)
 2. **Fontes de pesquisa:** a divisão entre P0 e P1 da §6.3 está boa?
 3. **Editor de texto:** TipTap ou Lexical? E o canvas da apresentação: tldraw ou React Flow? (decisões técnicas, podem ficar comigo)
+4. **Assunto fora do YouTube:** o método de outliers (§4.3) usa dados do YouTube. Num perfil de TikTok ou Reels, a busca de outliers usa YouTube Shorts como referência, ou precisa de coleta própria dessas redes? **Encaminhamento:** existem APIs para TikTok, Instagram e Facebook. Quando chegar a hora, fazer uma pesquisa aprofundada (fóruns, repositórios, X) sobre as alternativas viáveis. **Requisito:** API gratuita ou com cota gratuita **renovável**. Não é prioridade agora; será tratada conforme a necessidade.
