@@ -12,18 +12,33 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
 - **Fase:** 1, Specify + design. A spec segue em iteração ("há coisas que só vou saber mais pra frente").
 - **Todo o design é decidido no pen.dev** (MCP `pencil`), sem protótipo HTML, antes de virar código. Arquivo: `LibrettoDesign.pen`, na raiz. Contrato de direção: `.impeccable/surfaces/design-libretto-pen.md`. `PRODUCT.md` criado pelo `/impeccable init`.
 - **Fase atual da conversa:** o usuário define **o que vai em cada lugar** da interface, item por item, vendo as telas desenhadas e apontando mudanças.
-- **Onde paramos (2026-12-01):** o **fluxo principal inteiro está desenhado e passou pela revisão do usuário, tela por tela**: Projetos → Descobrir (Outliers › Grupo › Título › Ficha) → Briefing → Pesquisa (Triagem › Fontes › Achados) → Antes de escrever → Editor. Todos os textos de exemplo usam o mesmo projeto fictício: **"Parei de responder o chefe às 22h e meu trabalho melhorou"** (canal Mente em Foco, Long-form, modo falado, ~9 min).
-- **Telas no pen** (tema claro, dados fictícios), em três linhas na ordem do fluxo, cada uma com um rótulo grande:
+- **Onde paramos (2026-12-02):** desenhados e revisados pelo usuário, tela por tela: o **fluxo principal** (Projetos → Descobrir → Briefing → Pesquisa → Antes de escrever → Editor), o **caminho Guia** (Tópicos + janela de apresentação, com variações) e **Ajustes** inteiro. Os textos de exemplo usam o mesmo projeto fictício: **"Parei de responder o chefe às 22h e meu trabalho melhorou"** (canal Mente em Foco, Long-form, modo falado, ~9 min).
+- **Telas no pen** (tema claro, dados fictícios), em cinco linhas na ordem do fluxo, cada uma com um rótulo grande:
   - **1 · Início** (y=160): `Projetos — claro (50 roteiros)`.
-  - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção de vídeos + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → Raio-x e Dobra de nicho (**formato antigo, a ajustar**) → telas de apoio: Mapa do nicho, Mapa — formatos e Ideias (a ajustar ao funil).
-  - **3 · Projeto** (y=2680): `Projeto / Briefing` (tela mais alta: 1340 px) → `Projeto / Pesquisa — triagem` → `— fontes` → `— achados` → `Projeto / Roteiro — antes de escrever` → `Projeto / Editor de roteiro — claro`.
-  - **Página "Arquivo"** do pen: as telas superadas (Shell v1, `Projetos — claro` antigo, `Descobrir — claro` antigo, `Outliers — resultados`, `Projeto / Ideia — claro`). Foram movidas para lá, não apagadas.
+  - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → Raio-x e Dobra de nicho (**formato antigo, a ajustar**) → apoio: Mapa do nicho, Mapa — formatos, Ideias (a ajustar ao funil).
+  - **3 · Projeto** (y=2680): `Projeto / Briefing` (1340 px de altura) → `Projeto / Pesquisa — triagem` → `— fontes` → `— achados` → `Projeto / Roteiro — antes de escrever` → `Projeto / Editor de roteiro — claro`.
+  - **4 · Projeto tipo Guia** (rótulo y=4180, telas y=4340): `Projeto / Guia — tópicos` → `Apresentação — janela própria` → variações: `— capítulo com imagens`, `— capítulo com vídeo`, `— formatos de card`, `— modo Apresentar (gravação)`, `— biblioteca, templates e estilo variável`, `— cena animada controlada (porta)`, `— fundos (padrão, shaders, importar)`.
+  - **5 · Ajustes** (rótulo y=5400, telas y=5560): `Ajustes / Perfis` → `— Perfis — novo perfil` → `— Inteligência artificial` → `— Fontes de pesquisa` → `— Aparência` → `— Atalhos`.
+  - **Página "Arquivo"** do pen: telas superadas (Shell v1, `Projetos — claro` antigo, `Descobrir — claro` antigo, `Outliers — resultados`, `Projeto / Ideia — claro`), movidas, não apagadas.
+- **Guia e apresentação (SPEC §4.11):**
+  - **Trilho:** Briefing → Pesquisa → **Tópicos**. A apresentação **não é etapa**: "Gerar apresentação" abre uma **janela independente** em tela cheia.
+  - **Barras da janela:** em cima, voltar + título · capítulos e etapas · desfazer · painéis em ícone (Biblioteca, Fundo, Estilo, Designer) · Apresentar. Na lateral esquerda, todas as ferramentas. Embaixo à direita, zoom + minimapa (some quando um painel lateral está aberto).
+  - **Gravação:** a tela inteira é gravada (sem quadro 16:9). No modo Apresentar só fica, no topo, a faixa de capítulos com nome e barra de progresso.
+  - **Visual maleável:** cada vídeo tem estilo próprio, sem repetir os últimos 5, para evitar mesmice e problemas no YouTube. Mapa de nós, cartões variados, imagens, vídeo, mockups. **Temas salvos** reaplicáveis ("não repetir" vira só aviso).
+  - **Biblioteca:** ícones, templates e mockups.
+  - **Fundos variáveis:** padrão + shader, granulado, faixas, ASCII, mosaico, vídeo. Entram por importação (.glsl, vídeo, imagem) ou pedido ao designer, valendo para tudo, um capítulo ou a partir de uma etapa.
+  - **Cenas:** **animações controladas, não vídeo.** → avança um passo, ← retrai. O motion é feito com HyperFrames. Depois da cena pode vir uma revelação (palavra, imagem, vídeo, próximo nó).
+- **Ajustes (SPEC §4.1, §6.3):** telas independentes, **sem onboarding encadeado** (o usuário não quer dependência entre perfil e IA).
+  - **Perfis:** lista com Usar este · Editar · Criar a partir deste.
+  - **Novo perfil:** sem territórios e sem frase de dica.
+  - **IA:** provedores + IA por tarefa.
+  - **Fontes de pesquisa:** tabela por grupo, com uso e cota; **Adicionar fonte** é a única entrada, o agente monta o conector a partir da documentação ou de um MCP.
+  - **Aparência:** tema e leitura; "Conforto" foi descartado.
+  - **Atalhos:** editáveis, com suporte a clicker.
 - **Próximos passos (o usuário escolhe a ordem):**
-  1. Guia em tópicos + Editor de apresentação (o caminho do tipo "Guia").
-  2. Perfis e onboarding.
-  3. Ajustes (provedores, chaves, fontes).
-  4. Descobrir: refazer Raio-x e Dobra de nicho como ferramentas da etapa Título; Mapa do nicho como visão de apoio.
-  5. Tema escuro + `DESIGN.md`.
+  1. Descobrir: refazer Raio-x e Dobra de nicho como ferramentas da etapa Título; Mapa do nicho como visão de apoio; Ideias alinhada ao funil.
+  2. Tema escuro das telas + revisão final do impeccable + `DESIGN.md`.
+  3. Fase 2: moldura clicável com dados de exemplo.
 - **Decisões ainda abertas com o usuário:** a lista final de modos de escrita; as skills de escrita que ele vai mandar; as transcrições do grupo (yt-dlp) para ver o que os vídeos já cobriram (sugerido como P0, sem confirmação).
 - **Pendente para depois:** variantes do tema escuro das telas novas; revisão final do impeccable e geração do `DESIGN.md` após a aprovação visual; pesquisa de APIs para TikTok, Instagram e Facebook quando for necessária.
 - O usuário acha difícil entender todas as funções do Descobrir só com telas estáticas. Na Fase 2, começar por uma moldura clicável com dados de exemplo.

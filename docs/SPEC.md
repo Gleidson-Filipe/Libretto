@@ -83,6 +83,48 @@ O **perfil** é a entidade central do app. Todo projeto pertence a um perfil, e 
 - **P0** **Nicho manda; gostos ajudam.** Na busca de assuntos, o nicho é sempre o território principal. Os gostos, quando existem, servem para achar ângulos, ideias e conexões que deixem o roteiro mais autêntico, como na dobra de nicho. Eles **nunca** desviam o perfil do nicho.
 - **P0** **Agente de perfil:** é um ajudante, não um entrevistador. Ele não preenche o perfil. Ele lê o perfil e entrega aos outros agentes (estrategista de assunto, pesquisador, roteirista) o contexto certo para cada tarefa.
 - **P1** Perfil de voz: aprender o estilo do criador a partir de roteiros e textos antigos
+- **Perfis e IA são telas independentes, dentro de Ajustes (decisão do usuário, 2026-12-02).** Não existe um onboarding encadeado (a versão "Conectar a IA → Criar perfil → Começar" foi descartada), porque criava uma dependência entre a tela de perfil e a de IA. **Ajustes** tem um painel de seções: **Perfis · Inteligência artificial · Fontes de pesquisa · Aparência · Atalhos**. Cada seção é uma tela própria.
+  - **Ajustes / Inteligência artificial:** três cartões, um por provedor, cada um com a sua situação detectada:
+    - **Claude Code:** "Instalado e conectado", em verde, com o modelo padrão e o caminho detectado.
+    - **Gemini CLI:** "Instalado, falta entrar", em âmbar, com o comando para rodar no terminal (copiável) e "Já entrei, verificar".
+    - **OpenRouter:** "Não configurado", com o campo da chave, a nota "guardada no cofre do Windows" e o link para criar a chave.
+    
+    Um dos provedores fica marcado como **IA principal**. Abaixo vem **IA por tarefa** (opcional): busca de assuntos e pesquisa, escrita do roteiro e do briefing, revisores, design da apresentação, cada tarefa com o seu seletor e um aviso quando o provedor escolhido não está pronto. Botão: "Verificar de novo".
+  - **Ajustes / Perfis (lista, desenho de 2026-12-02, em validação):** título e o botão **Novo perfil**. Cada perfil aparece num cartão com:
+    - ícone da rede, nome e o selo **ativo** (o perfil ativo tem borda verde);
+    - rede, link e idioma;
+    - nicho e formato de apresentação;
+    - os formatos liberados pela rede;
+    - números (projetos, ideias, temas) e último uso.
+    
+    Ações: **Usar este** (nos perfis inativos), **Editar**, **Criar a partir deste** e um menu com mais opções. Uma nota explica que "Criar a partir deste" copia nicho, público e gostos para outra rede, por exemplo para fazer o perfil de cortes no TikTok a partir do canal do YouTube. A troca rápida continua no seletor no topo do painel lateral.
+  - **Ajustes / Fontes de pesquisa (desenho de 2026-12-02, em validação):** o resumo no topo mostra quantas fontes estão prontas, quantas faltam chave e quantas estão desligadas. Logo abaixo ficam os avisos (ex.: "Serper: restam 190 consultas e elas não renovam. Quando acabarem, a triagem passa a usar Tavily e Exa"). Depois vem uma tabela agrupada como na §6.3 (YouTube · coleta, Busca na web, Acadêmicas, Notícias e dados), com uma linha por fonte:
+    - **situação:** pronta, aviso, falta chave ou desligada;
+    - **para que serve,** em uma linha;
+    - **uso do mês:** barra + texto, em âmbar quando passa de 85%, ou "sem cota";
+    - **chave:** "•••• no cofre", "colar chave", "sem chave" ou "embutido";
+    - **ligada / desligada.**
+    
+    **Fontes próprias (P0, pedido do usuário em 2026-12-02):** quando a API desejada não está na lista, o criador usa **Adicionar fonte**, o botão no topo, que é a **única entrada** para isso (sem campo repetido no fim da tabela, decisão do usuário). Ele cola o link da documentação, e o agente lê a documentação, **monta o conector**, testa uma busca e preenche para que a fonte serve, se precisa de chave e qual é a cota. Também aceita um **servidor MCP**. As fontes criadas assim aparecem no grupo **Suas fontes**, com a etiqueta "conector criado pelo agente" (ex.: IBGE · SIDRA), e passam a valer para a triagem como as outras. Isso conversa com o trait `ResearchSource` (§6.3): o conector gerado implementa o mesmo contrato.
+
+    A triagem só usa as fontes ligadas. O idioma da pesquisa não aparece aqui: é automático, o idioma do perfil como principal e o inglês como apoio. Os pedidos personalizados continuam na triagem de cada projeto.
+  - **Ajustes / Aparência (desenho de 2026-12-02, em validação):** vale só para o app; o visual de cada apresentação fica no painel Estilo dela.
+    - **Tema:** Claro · Escuro · Seguir o sistema, com prévias.
+    - **Leitura:** tamanho do texto (Pequeno · Médio · Grande) e fonte do editor de roteiro e do briefing (Geist · Serifada · Mono).
+    - Não há seção "Conforto" (contraste alto, reduzir animações): o usuário a considerou descartável (2026-12-02). O contraste mínimo continua garantido pelo próprio design (§4.14).
+  - **Ajustes / Atalhos (desenho de 2026-12-02, em validação):** busca de atalhos, **Restaurar padrão** e quatro grupos editáveis (clicar na combinação para trocar; o atalho trocado ganha o selo "alterado"):
+    - **Geral:** Ctrl+K busca e comandos, Ctrl+N novo projeto, Ctrl+B painel, Ctrl+1–3 etapas, Ctrl+, ajustes.
+    - **Editor de roteiro:** Ctrl+M comentar, Ctrl+Enter aceitar, Ctrl+Del rejeitar, Ctrl+Z / Ctrl+Y.
+    - **Apresentação:** → ou Espaço avança etapa ou passo da cena, ← volta, ↓/↑ capítulo, F5 apresentar, Esc sair.
+    - **Canvas:** V/H, T/R/N, C/P, L biblioteca, Shift+1 enquadrar.
+    
+    Na apresentação, um **passador de slides (clicker)** também funciona.
+  - **Ajustes / Perfis — novo perfil:** os campos ficam em quatro cartões:
+    - **Canal:** rede, com a nota dos formatos liberados; nome; idioma; link opcional, usado na Lacuna.
+    - **Como você aparece nos vídeos:** talking head, narração faceless, UGC, influencer de IA, tela + voz, outro.
+    - **Nicho e público:** nicho obrigatório e público-alvo. **Sem territórios sugeridos** (decisão do usuário, 2026-12-02): o que for além do nicho, a pessoa coloca em gostos. Os territórios do "Buscar no nicho todo" continuam existindo no Descobrir, mas o agente os deriva do nicho por conta própria, sem campo no perfil.
+    - **Seu jeito** (opcional): gostos e posições ("tudo o que vai além do nicho entra aqui"), assuntos recorrentes, o que evitar.
+  - **Botões:** Cancelar · **Criar perfil**. Não há frase de apoio ao lado do botão.
 
 ### 4.2 Idiomas
 - **P0** **O idioma do roteiro é o idioma do canal**, qualquer que seja (inglês, português, polonês…)
@@ -385,12 +427,98 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 **Fluxo**
 1. **Pesquisa e pontos principais:** depois da triagem, o agente pesquisa e entrega os pontos principais em **tópicos** hierárquicos (capítulos, tópicos e subtópicos, com dados e fontes).
 2. **Iteração nos tópicos (P0):** o criador edita, reordena, aprofunda, corta e comenta os tópicos, e pode pedir mais pesquisa sobre um deles. É o mesmo ciclo de "comentar e a IA ajusta" do editor de roteiro.
+
+**Tela de Tópicos (desenho de 2026-12-01, em validação).** No fluxo encadeado, o tipo Guia tem as mesmas etapas Briefing e Pesquisa. No lugar de Roteiro entra a etapa **Tópicos**. A apresentação faz parte dela e abre em janela própria. Trilho: Briefing → Pesquisa → Tópicos.
+- **Painel:** lista de tópicos (5, com 14 itens).
+- **Topo:** guias Tópicos · Fontes, contagem e o botão **Gerar apresentação →**.
+- **Centro:** os tópicos numerados, cada um com alça para arrastar. Os itens são **lembretes, não falas prontas** e trazem marcadores por origem: dado dos achados (verde, com etiqueta da fonte), sua experiência do briefing (ícone de pessoa) ou ponto livre. O tópico selecionado mostra as ações Aprofundar · Pesquisar mais · Comentar · Cortar. No fim fica "Adicionar tópico".
+- **Margem:** os seus comentários com a resposta do agente (Aplicar / Ignorar) e os avisos do agente, por exemplo "Ficou de fora: o contraponto… Incluir?". Uma legenda explica os marcadores.
 3. **Apresentação / mapa mental (P0):** a partir dos tópicos finais, gera-se uma apresentação visual que o criador conduz na tela enquanto narra e grava o vídeo.
 
 **Duas formas de criar (P0)**
 - **Do zero, à mão:** um editor de canvas livre em que o criador monta tudo sozinho: blocos, conectores, textos, formas, imagens, cores, fontes e fundo, posicionados onde quiser.
 - **Com o agente de apresentação:** um agente especializado em design monta a apresentação a partir dos tópicos, escolhendo a estrutura, o layout, o estilo visual e a ordem de revelação. Depois o criador ajusta à mão ou pede alterações por comentário ("deixa este bloco mais dramático", "muda o tema para algo mais sóbrio").
 - As duas formas podem se misturar: o agente gera, o criador edita, e o agente refaz só uma parte.
+
+**A apresentação faz parte dos Tópicos e abre em janela própria (decisão de 2026-12-01).** Ela **não é uma etapa do trilho**: o trilho do Guia é Briefing → Pesquisa → Tópicos. Em Tópicos, **Gerar apresentação** abre uma **janela independente**, que pode ocupar o monitor inteiro, porque o criador grava a tela. O motivo é ter o máximo de espaço com o mínimo de interface.
+
+**Janela de apresentação (desenho de 2026-12-01, em validação):**
+- **Janela:** só uma barra de título fina. O resto é canvas escuro e infinito, com os quadros 16:9 de cada capítulo (os **capítulos vêm dos tópicos**).
+- **Elementos:** cada um tem um selo numerado da sua **etapa de revelação**. As **anotações** ficam fora do quadro, porque só o criador vê.
+- **Barra de ferramentas flutuante (topo):** ← Tópicos · selecionar, texto, forma, cartão, conector, desenho à mão, mídia, anotação · **Designer** (abre a conversa com o designer como painel flutuante) · **Estilo** (cores e fontes desta apresentação) · **Apresentar**.
+- **Navegação flutuante (base):** capítulo anterior / próximo ("Cap. 3 de 5 · …") e as etapas do capítulo (Título › Número › Citação › História, +).
+- **Modo Apresentar:** tela cheia, sem nenhuma barra.
+- Não há painéis fixos. Designer e Estilo só aparecem quando são abertos.
+- A versão anterior, com o trilho, o painel de capítulos e a lateral fixa do designer, foi substituída.
+
+**Iteração visual (2026-12-01, a partir de referências do usuário: FigJam, Miro, editores de fluxo com nós e objetos de design industrial).** Os conceitos aproveitados, sem copiar visual:
+- **Mapa de nós em vez de slides.** Cada capítulo é um nó central ligado por **conectores curvos com pontos nas pontas** aos nós de conteúdo: dado, comentário do público, sua história. Os capítulos vizinhos aparecem esmaecidos, ligados ao atual.
+- **Material.** Grafite com **grade de pontos perfurada** e cartões claros e táteis (cabeçalho com ícone + título + "…", linhas internas rebaixadas).
+- **Cor.** **Um único acento laranja**, usado no caminho ativo, nos selos das etapas e no número em destaque.
+- ~~Quadro da gravação 16:9~~: removido em 2026-12-01, porque a tela inteira é gravada. A câmera percorre os nós a cada etapa.
+- **Anotações e ferramentas.** As anotações aparecem como bilhetes fora do quadro, e a barra de ferramentas fica **vertical, flutuando à esquerda**.
+- **Barras flutuantes restantes.** ← Tópicos no canto superior esquerdo. Designer · Estilo · **Apresentar** no superior direito. Navegação de capítulos e etapas embaixo, e zoom.
+- **Ainda vale:** nada de quadro branco padrão. O exemplo é só um estilo possível; cada apresentação pode ter identidade própria.
+
+**Variações desenhadas (2026-12-01, em validação),** para mostrar os tipos de nó em situações diferentes:
+- **Capítulo com imagens (cap. 1):**
+  - foto com legenda e recorte;
+  - foto pequena inclinada, estilo polaroide;
+  - cartão que imita uma notificação de celular;
+  - cartão escuro de "frase do capítulo";
+  - anotação do tipo "mostrar a foto em silêncio por 2 s".
+- **Capítulo com vídeo (cap. 4):**
+  - player com play, linha do tempo com o trecho cortado marcado e opções (Corte 0:12–0:24 · Sem som na gravação · Em loop);
+  - cartão de comparação por país (França 2017 ✓, Portugal 2021 ✓, Brasil em tramitação, em âmbar);
+  - número grande;
+  - cartão de link (o link do criador).
+- **Formatos de card (cap. 2):**
+  - tipografia solta, sem cartão;
+  - Antes × depois em duas colunas, com o "depois" invertido em escuro;
+  - anel de dado (+48,5 min por dia);
+  - linha do tempo de uma noite, com o marco das 23h07 em destaque;
+  - checklist.
+- **Modo Apresentar (gravação):**
+  - sem nenhuma interface: a câmera dá zoom no nó da etapa atual, e o resto fica fora de foco;
+  - o conector ativo fica em laranja;
+  - um **cursor do apresentador** em anel laranja;
+  - uma dica discreta que some em 3 s ("Esc sai · ← → etapas · 2/4").
+
+**Visual maleável, nunca estático (decisão de 2026-12-01).** Cada vídeo sai com um visual próprio, para os vídeos não ficarem todos iguais e para evitar problemas com o YouTube (conteúdo repetitivo).
+- O designer varia cores, fontes, formato dos cartões e layout dos capítulos.
+- O painel **Estilo deste vídeo** mostra as variações geradas e marca as já usadas ("usado nos últimos 3"). Ele tem as chaves **Não repetir o estilo dos últimos 5 vídeos**, **Variar o layout de cada capítulo** e **Variar fontes**, e o botão **Gerar outra variação**.
+- O app guarda o histórico de estilos por perfil.
+- **Temas salvos (decisão de 2026-12-01):** qualquer estilo usado numa apresentação pode ser **salvo como tema**, com cores, fontes, cartões, fundo e animações, para usar depois em outros vídeos. No painel Estilo ficam a seção **Meus temas salvos** e o botão **Salvar este estilo como tema**. Usar um tema salvo é uma escolha consciente do criador: a regra "não repetir os últimos 5" vira só um aviso, não um bloqueio.
+
+**Biblioteca de ícones, templates e mockups (P0).** Fica num painel que abre pela barra de ferramentas.
+- **Ícones:** ícones em círculo, no estilo das marcas e dos apps das referências.
+- **Templates:** fluxo com seções, linha do tempo, antes × depois, comparação, mapa de nós, número gigante, mockups de tela. Basta arrastar para o canvas.
+- **Mockups:** janela de navegador ou app com os três pontos, celular, checkout.
+- O template "fluxo com seções" agrupa os nós em áreas tracejadas com rótulo e valor ("Seção · A mensagem · 23h07"), ligadas por conectores tracejados.
+
+**Cenas animadas interativas e controladas (P0).** O criador pede ao designer uma animação ligada a uma fala. Exemplo: em "porta de entrada", uma porta que se abre e a câmera atravessa.
+- **A cena é dividida em passos:** Fechada › Maçaneta gira › Porta abre › Atravessa. **→ avança um passo e ← volta um passo.** Nada roda sozinho.
+- **Ajustes:** duração por passo, suavização, o que acontece no fim (ex.: entra no próximo capítulo) e a fala a que a cena está ligada.
+- **Conversa com o designer:** ele explica o que fez e tem as ações Manter / Refazer / Desfazer. Também sugere outras cenas para a mesma apresentação (celular vibrando, relógio girando até 23h07…).
+- As cenas são geradas pelo agente designer, que pode usar skills de animação.
+
+**Barras organizadas (decisão de 2026-12-01, a partir de referência do usuário).** As barras flutuantes espalhadas saíram. Agora há duas barras fixas e um canto:
+- **Barra de cima,** que é também a barra da janela:
+  - **à esquerda:** voltar aos tópicos e o título;
+  - **no centro:** navegação de capítulos ("‹ Cap. 3 de 5 · … ›") e as etapas como círculos numerados;
+  - **à direita:** desfazer/refazer, botões de painel em ícone (**Biblioteca, Fundo, Estilo, Designer**; o aberto fica destacado), **Apresentar** e os controles da janela.
+- **Barra lateral esquerda,** com todas as ferramentas de criação: selecionar, mão · texto, forma, nota, conector, desenho · imagem, vídeo, ícone, template · cena animada, anotação.
+- **Canto inferior direito:** zoom (−, %, +, enquadrar) e **minimapa** com a vista atual.
+- O modo Apresentar continua sem nenhuma barra.
+
+**Fundos variáveis (decisão de 2026-12-01).** O fundo também muda. Existe o **padrão do estilo** e uma **biblioteca de fundos**, inclusive animados no estilo **shader**: granulado em degradê, faixas de luz, persianas, brilho, **ASCII**, mosaico e vídeo. Referências do usuário: degradês granulados, faixas de luz verdes e azul-petróleo, brilho azul, mosaico pixelado, cartões de vidro fosco (glassmorphism).
+- **Como entra um fundo:**
+  - escolher na biblioteca;
+  - **importar** um shader (.glsl), um vídeo ou uma imagem;
+  - **pedir ao designer** ("ASCII que se desfaz quando a porta abre").
+- **Onde ele vale:** **Aplicar em** Tudo · Este capítulo · A partir de uma etapa. A etapa em que o fundo muda ganha um ícone na navegação.
+- **Movimento:** Parado · Lento · Segue as etapas. O fundo animado também é controlado pelas etapas na gravação.
+- **Tela no pen:** `Apresentação — fundos (padrão, shaders, importar)`. Capítulo 5 sobre o granulado laranja, com **cartões de vidro fosco** e o painel **Fundo** aberto (guias Biblioteca · Importar · Pedir ao designer).
 
 **Sem estilo fixo.** As referências enviadas (o canal Yohann) servem para mostrar o **conceito**, e não um visual a seguir. Não há palavras, formas, cores ou tipos de bloco obrigatórios. Cada apresentação pode ter uma identidade própria, desenhada para aquele vídeo.
 
@@ -408,10 +536,12 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 - Salvar estilos, elementos e apresentações como **modelos reutilizáveis** (P1)
 
 **Modo apresentação (P0)**
-- Tela cheia em 16:9, sem nenhum elemento da interface do app, pronta para captura de tela
+- **A tela inteira é gravada** (decisão de 2026-12-01). Não existe quadro 16:9 dentro do canvas: os retângulos tracejados "quadro da gravação" saíram das telas.
+- Na hora de apresentar, somem as barras de edição (a de cima, a lateral, zoom e minimapa). **O máximo que fica é uma faixa no topo** com os capítulos numerados, o nome de cada um, o atual em destaque e uma **barra de progresso por capítulo**, que enche conforme o criador avança.
 - Avanço pelo teclado (→ ou espaço avança, ← volta), como num PowerPoint
 - A câmera acompanha cada etapa, com transições e animações de entrada configuráveis
-- Indicadores opcionais e configuráveis: progresso, capítulo atual e navegação por capítulo
+- **Cenas animadas na apresentação ao vivo:** o criador vai passando pelos nós, imagens e slides. Quando chega numa cena (ex.: a porta), cada tecla avança um passo da animação (abrir, atravessar), e **depois da cena pode vir uma revelação**: uma palavra, uma imagem, um vídeo ou o próximo nó. No exemplo, a porta tem 5 passos: Fechada › Maçaneta gira › Porta abre › Atravessa › Revela a palavra "Um horário.", e o seletor "Depois da porta, mostrar" tem as opções Palavra · Imagem · Vídeo · Próximo nó.
+- **Motion das cenas com HyperFrames (correção do usuário, 2026-12-02):** a cena **não vira um vídeo**. É uma **animação controlada**: a seta → toca o passo seguinte e a seta ← faz o passo voltar (retrair), exatamente como numa apresentação. Tecnologias como o **HyperFrames** servem para construir o motion das cenas, que roda dentro da apresentação passo a passo e de forma reversível, nunca como um vídeo corrido.
 - **P1** Notas do narrador numa segunda janela ou monitor
 - **P1** Exportar como página HTML independente ou como imagens
 
@@ -450,7 +580,7 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 - Publicar direto nas redes sociais
 - Contas, login, sincronização na nuvem e backend próprio
 - Colaboração e equipes
-- Geração de áudio (TTS), vídeo ou thumbnails
+- Geração de áudio (TTS), vídeo ou thumbnails (as cenas animadas da apresentação **não** são vídeo: são animações controladas por passo, ver §4.11)
 - Analytics de canal
 - Versão mobile ou web
 - Interface em outros idiomas
