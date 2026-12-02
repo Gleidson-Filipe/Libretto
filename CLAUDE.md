@@ -6,18 +6,25 @@
 ## O que é
 Programa desktop para Windows, instalado e aberto pelo ícone, em janela própria (Tauri 2 + Rust + React/TS + SQLite), para um **criador solo** criar roteiros com IA para YouTube (principalmente), TikTok, Reels e Facebook. Interface em PT-BR. O roteiro sai no idioma do canal.
 
-Fluxo: **Perfil** → **Descobrir** (no nível do perfil: outliers, mapa do nicho, ideias, raio-x, dobra de nicho) → **Projeto**, com três etapas: **Ideia → Pesquisa → Roteiro** (mais **Apresentação** só no modo Guia em tópicos).
+Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir** (funil até o **título vencedor**: outliers → comparar títulos → grupo de vídeos → criar título com raio-x/dobra → ficha + tipo de vídeo) → **Projeto**, com três etapas: **Briefing → Pesquisa → Roteiro** (mais **Apresentação** só no modo Guia em tópicos).
 
 ## Status
 - **Fase:** 1, Specify + design. A spec segue em iteração ("há coisas que só vou saber mais pra frente").
 - **Todo o design é decidido no pen.dev** (MCP `pencil`), sem protótipo HTML, antes de virar código. Arquivo: `LibrettoDesign.pen`, na raiz. Contrato de direção: `.impeccable/surfaces/design-libretto-pen.md`. `PRODUCT.md` criado pelo `/impeccable init`.
 - **Fase atual da conversa:** o usuário define **o que vai em cada lugar** da interface, item por item, vendo as telas desenhadas e apontando mudanças.
-- **Telas no pen (todas no tema claro, dados fictícios):**
-  - Linha y=0: `Shell / Assunto — claro` e `— escuro` (v1 original, já superada pelo fluxo atual).
-  - Linha y=1000: `Projetos — claro`, `Descobrir — claro`, `Projeto / Ideia — claro`.
-  - Linha y=2000: `Projetos — claro (50 roteiros)` (**aprovada**) e as telas do Descobrir: Outliers sem tema / resultados / nicho todo, Mapa do nicho (âncoras) / formatos, Ideias, Raio-x, Dobra de nicho (**em validação**).
-  - Linha y=3000: `Projeto / Editor de roteiro — claro` (o usuário gostou no geral) e `Projeto / Roteiro — antes de escrever`.
-- **Próximo passo combinado:** desenhar a etapa **Pesquisa** (triagem, fontes, briefing com manter/descartar/destacar) e a tela dos **agentes escrevendo** (progresso e o que cada um mudou). Depois: Guia em tópicos e Editor de apresentação, Perfis/onboarding, Ajustes.
+- **Onde paramos (2026-12-01):** o **fluxo principal inteiro está desenhado e passou pela revisão do usuário, tela por tela**: Projetos → Descobrir (Outliers › Grupo › Título › Ficha) → Briefing → Pesquisa (Triagem › Fontes › Achados) → Antes de escrever → Editor. Todos os textos de exemplo usam o mesmo projeto fictício: **"Parei de responder o chefe às 22h e meu trabalho melhorou"** (canal Mente em Foco, Long-form, modo falado, ~9 min).
+- **Telas no pen** (tema claro, dados fictícios), em três linhas na ordem do fluxo, cada uma com um rótulo grande:
+  - **1 · Início** (y=160): `Projetos — claro (50 roteiros)`.
+  - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção de vídeos + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → Raio-x e Dobra de nicho (**formato antigo, a ajustar**) → telas de apoio: Mapa do nicho, Mapa — formatos e Ideias (a ajustar ao funil).
+  - **3 · Projeto** (y=2680): `Projeto / Briefing` (tela mais alta: 1340 px) → `Projeto / Pesquisa — triagem` → `— fontes` → `— achados` → `Projeto / Roteiro — antes de escrever` → `Projeto / Editor de roteiro — claro`.
+  - **Página "Arquivo"** do pen: as telas superadas (Shell v1, `Projetos — claro` antigo, `Descobrir — claro` antigo, `Outliers — resultados`, `Projeto / Ideia — claro`). Foram movidas para lá, não apagadas.
+- **Próximos passos (o usuário escolhe a ordem):**
+  1. Guia em tópicos + Editor de apresentação (o caminho do tipo "Guia").
+  2. Perfis e onboarding.
+  3. Ajustes (provedores, chaves, fontes).
+  4. Descobrir: refazer Raio-x e Dobra de nicho como ferramentas da etapa Título; Mapa do nicho como visão de apoio.
+  5. Tema escuro + `DESIGN.md`.
+- **Decisões ainda abertas com o usuário:** a lista final de modos de escrita; as skills de escrita que ele vai mandar; as transcrições do grupo (yt-dlp) para ver o que os vídeos já cobriram (sugerido como P0, sem confirmação).
 - **Pendente para depois:** variantes do tema escuro das telas novas; revisão final do impeccable e geração do `DESIGN.md` após a aprovação visual; pesquisa de APIs para TikTok, Instagram e Facebook quando for necessária.
 - O usuário acha difícil entender todas as funções do Descobrir só com telas estáticas. Na Fase 2, começar por uma moldura clicável com dados de exemplo.
 - Ainda não há código. Ferramentas na máquina: ffmpeg, Python e **yt-dlp** (instalado em 2026-11-30, usado para ler transcrições de vídeos de referência que o usuário manda).
@@ -28,10 +35,21 @@ Fluxo: **Perfil** → **Descobrir** (no nível do perfil: outliers, mapa do nich
 - **Provedores de IA:** Claude Code CLI, Gemini CLI e OpenRouter. As chaves ficam no cofre do sistema operacional.
 - **Perfis (SPEC §4.1):** 1 perfil = 1 conta em 1 rede, vários perfis desde o MVP. Long-form e Guia só no YouTube; TikTok, Reels e Facebook só Short. Nicho manda, gostos (opcionais) só ajudam a achar ângulos. O agente de perfil só lê o perfil.
 - **Projetos (SPEC §4.4):** situações só **Em andamento** e **Feito**. Projetos é a "casa": tecla separada acima do trilho, mesma cor. Em escala: Em andamento com linhas completas (4 + "Mostrar mais"), Feito compacto, agrupado por mês.
-- **Descobrir** fica no nível do perfil, mas é feito **a cada roteiro**. "Novo projeto" leva ao Descobrir; dali sai "Transformar em projeto" (ou atalhos: ideia pronta do banco, "Já tenho o assunto").
-- **Guias do Descobrir:** Outliers · Mapa do nicho · Ideias · Raio-x. Campo vazio = **"Buscar no nicho todo"**, que mostra os outliers direto, por território. Sem o seletor "Começar por". Dobra de nicho é ação sobre um vídeo salvo. O banco de ideias em tela cheia fica na guia Ideias; o painel lateral é só atalho.
+- **Fluxo encadeado (2026-12-01):** cada tela responde à anterior; nenhuma é independente.
+- **Descobrir** fica no nível do perfil, mas é feito **a cada roteiro**. "Novo projeto" leva ao Descobrir. O projeto nasce na Ficha, com **"Criar projeto"**. Atalhos: ideia salva ("Continuar no título") e "Já tenho o assunto".
+- **Funil do Descobrir:** guias **Outliers › Grupo › Título**, ligadas só por setas, **sem números**. Mapa do nicho e Ideias salvas ficam à direita, como apoio. Campo vazio = **"Buscar no nicho todo"**. **Sem filtro de idioma** ("português + inglês" saiu): aparece o que a pessoa pesquisar ou o que for relevante.
+  - **Outliers:** caixa de seleção por linha + barra "Comparar no Grupo".
+  - **Grupo:** cartões lado a lado com Tema / Ângulo / Formato / Gatilho, Manter / Tirar, "O que os títulos têm em comum", "Criar título com este grupo".
+  - **Título:** raio-x dos comentários do grupo + dobra de nicho → candidatos com origem → leitura do agente (**âncora e aposta**, forças, riscos) → "Montar a ficha".
+  - **Ficha:** título vencedor + **tipo de vídeo** (Short / Long-form / Guia) + âncora, aposta, tensão, movimento, formato + 4 verificações + escada.
+- **Dobra de nicho = um vídeo de OUTRO nicho, completamente diferente, adaptado ao seu.** Nunca usa vídeo do próprio nicho.
+- **Briefing:** completo (frase-síntese + parágrafo por seção, nada de frases soltas), "Sua visão" anexável a cada ponto, opinião + experiências + **modo de escrita** na lateral, **detector de escrita de IA** (marca "não é X, é Y" etc., com Usar sugestão / Reescrever / Manter) e **"Unir minha visão ao briefing"** (junta e enviesa para o lado do criador, sem refazer).
+- **Pesquisa:** guias Triagem › Fontes › Achados. A triagem lê o briefing e liga cada busca a um ponto. Campo **"Observações e pedidos de pesquisa"**: cada pedido vira uma linha "Você". Fontes e achados ficam **agrupados por ponto do briefing**. Botão "Parar e ver os achados".
+- **Antes de escrever:** duração + propósito/framework. O modo de escrita **não** se escolhe de novo, só aparece como item.
+- **Escrita:** só um **loading dentro do editor**; o texto aparece quando termina, e o criador pode usar o resto do programa enquanto isso. Não há tela de acompanhamento dos agentes. Editor com guias **Roteiro · Fontes** (sem "Alterações dos agentes").
 - **Método de Assunto:** Daniel Faraday (âncora/aposta, outliers 5–500×, últimos 6 meses, >10 mil views, 4 verificações, escada de sofisticação) + **tema/ângulo/formato de Diego Alex** (youtube.com/watch?v=PmGb89ei-Pk). Por isso: **Formato** (estrutura + fórmula do título + padrão da thumb) na classificação e na ficha; tabela de **Formatos** no Mapa (em alta / estável / saturando); dobra de nicho com **dois modos** (trocar as variáveis / trocar o ângulo, com personagem de autoridade); cada ideia do banco com **três thumbnails de referência** (formato, âncora, aposta). SPEC §4.3.
-- **Etapas do projeto:** só **Ideia → Pesquisa → Roteiro** (+ Apresentação no Guia). A **opinião** (opcional) fica na ficha da Ideia, porque a triagem precisa dela; o **briefing** fica dentro de Pesquisa; o **editor** é a etapa Roteiro; **Exportar** é um botão.
+- **Etapas do projeto (2026-12-01):** **Briefing → Pesquisa → Roteiro** (+ Apresentação no Guia). O projeto nasce quando o **título vencedor** está pronto no Descobrir, já com o **tipo de vídeo** (Short / Long-form / Guia) e o **grupo de vídeos de referência**. O **Briefing** é a prévia do conteúdo (ideia central, problema, assuntos, argumentos, mensagem: são exemplos, não regra), montada com os dados do grupo e dos comentários **sem copiar** nada, para achar oportunidade. É nele que entram a opinião e as experiências do criador e o **modo de escrita**. A Pesquisa vem depois, aprofunda o conteúdo e tem **pesquisa personalizada**. O **editor** é a etapa Roteiro; **Exportar** é um botão.
+- **Modos de escrita (SPEC §4.7):** independentes do framework. Exemplos: Formal e **Falado para voz de IA** (pausas, hesitações, repetições, autocorreções; o mais humano possível).
 - **Duração:** **Livre** ou **Com tempo** (alvo aproximado), escolhida **depois da pesquisa** na tela "Antes de escrever". O agente avisa quando o alvo não combina com o material (ex.: pesquisa pesada + 3 min) e oferece alternativas. O editor só mostra alvo e estimativa.
 - **Hook:** no máximo ~10 s, salvo cena de alta carga emocional.
 - **Tudo o que a IA gera é editável à mão**, principalmente títulos ("Editar" ao lado de "Ver alternativas").
@@ -51,5 +69,7 @@ Fluxo: **Perfil** → **Descobrir** (no nível do perfil: outliers, mapa do nich
 ## Como trabalhar com o usuário
 - Responder em **PT-BR**.
 - O usuário prefere iterar: proponha, **desenhe no pen** para ele ver, registre na SPEC e deixe espaço para ajustes.
+- Mostre **uma tela por vez**, e não tudo de uma vez.
+- Textos de exemplo **sem padrões de escrita de IA** ("não é X, é Y") e completos o bastante para dar para opinar.
 - Imagens e links de referência mostram **conceitos**, não visuais a copiar. Use o próprio julgamento para equilibrar; não pergunte o que a referência não pede.
 - Commits só quando ele pedir.
