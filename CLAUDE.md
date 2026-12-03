@@ -13,13 +13,19 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
 - **Todo o design é decidido no pen.dev** (MCP `pencil`), sem protótipo HTML, antes de virar código. Arquivo: `LibrettoDesign.pen`, na raiz. Contrato de direção: `.impeccable/surfaces/design-libretto-pen.md`. `PRODUCT.md` criado pelo `/impeccable init`.
 - **Fase atual da conversa:** o usuário define **o que vai em cada lugar** da interface, item por item, vendo as telas desenhadas e apontando mudanças.
 - **Onde paramos (2026-12-02):** desenhados e revisados pelo usuário, tela por tela: o **fluxo principal** (Projetos → Descobrir → Briefing → Pesquisa → Antes de escrever → Editor), o **caminho Guia** (Tópicos + janela de apresentação, com variações) e **Ajustes** inteiro. Os textos de exemplo usam o mesmo projeto fictício: **"Parei de responder o chefe às 22h e meu trabalho melhorou"** (canal Mente em Foco, Long-form, modo falado, ~9 min).
+- **Onde paramos (2026-12-03):** a linguagem neumórfica foi fechada no tema escuro e replicada nas 24 telas claras:
+  - botões com sulco e hover verde;
+  - seletores em pílula com divisórias e tecla apertada;
+  - guias do funil bloqueadas para a frente.
+  
+  Os detalhes estão no item 2 dos próximos passos e na seção Visual. **Próximo:** o usuário revisa o conjunto, tela por tela, nos dois temas. Depois vêm a revisão final do impeccable e o `DESIGN.md`.
 - **Telas no pen** (tema claro, dados fictícios), em cinco linhas na ordem do fluxo, cada uma com um rótulo grande:
   - **1 · Início** (y=160): `Projetos — claro (50 roteiros)`.
-  - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → Raio-x e Dobra de nicho (**formato antigo, a ajustar**) → apoio: Mapa do nicho, Mapa — formatos, Ideias (a ajustar ao funil).
+  - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → `Descobrir / Título — raio-x completo` (aprovado em 2026-12-02) → `Descobrir / Título — dobra de nicho` (aprovada em 2026-12-02; as antigas `Raio-x` e `Dobra de nicho` foram para o Arquivo) → apoio: Mapa do nicho, Mapa — formatos, Ideias salvas (todas com o topo do funil e "Apoio" ativo).
   - **3 · Projeto** (y=2680): `Projeto / Briefing` (1340 px de altura) → `Projeto / Pesquisa — triagem` → `— fontes` → `— achados` → `Projeto / Roteiro — antes de escrever` → `Projeto / Editor de roteiro — claro`.
   - **4 · Projeto tipo Guia** (rótulo y=4180, telas y=4340): `Projeto / Guia — tópicos` → `Apresentação — janela própria` → variações: `— capítulo com imagens`, `— capítulo com vídeo`, `— formatos de card`, `— modo Apresentar (gravação)`, `— biblioteca, templates e estilo variável`, `— cena animada controlada (porta)`, `— fundos (padrão, shaders, importar)`.
   - **5 · Ajustes** (rótulo y=5400, telas y=5560): `Ajustes / Perfis` → `— Perfis — novo perfil` → `— Inteligência artificial` → `— Fontes de pesquisa` → `— Aparência` → `— Atalhos`.
-  - **Página "Arquivo"** do pen: telas superadas (Shell v1, `Projetos — claro` antigo, `Descobrir — claro` antigo, `Outliers — resultados`, `Projeto / Ideia — claro`), movidas, não apagadas.
+  - **Página "Arquivo"** do pen: telas superadas (Shell v1, `Projetos — claro` antigo, `Descobrir — claro` antigo, `Outliers — resultados`, `Projeto / Ideia — claro`, `Descobrir / Raio-x (formato antigo)`, `Descobrir / Dobra de nicho (formato antigo)`), movidas, não apagadas.
 - **Guia e apresentação (SPEC §4.11):**
   - **Trilho:** Briefing → Pesquisa → **Tópicos**. A apresentação **não é etapa**: "Gerar apresentação" abre uma **janela independente** em tela cheia.
   - **Barras da janela:** em cima, voltar + título · capítulos e etapas · desfazer · painéis em ícone (Biblioteca, Fundo, Estilo, Designer) · Apresentar. Na lateral esquerda, todas as ferramentas. Embaixo à direita, zoom + minimapa (some quando um painel lateral está aberto).
@@ -36,9 +42,19 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
   - **Aparência:** tema e leitura; "Conforto" foi descartado.
   - **Atalhos:** editáveis, com suporte a clicker.
 - **Próximos passos (o usuário escolhe a ordem):**
-  1. Descobrir: refazer Raio-x e Dobra de nicho como ferramentas da etapa Título; Mapa do nicho como visão de apoio; Ideias alinhada ao funil.
-  2. Tema escuro das telas + revisão final do impeccable + `DESIGN.md`.
-  3. Fase 2: moldura clicável com dados de exemplo.
+  1. ~~Descobrir~~: concluído e aprovado em 2026-12-02 (Raio-x completo, Dobra de nicho, Mapa do nicho e Ideias salvas, todos no formato do funil; nas Ideias saíram "Gerar ideias", "Lapidar" e a situação "Lapidada").
+  2. **Tema claro segue o escuro (decisão de 2026-12-03):** "o tema claro seguirá o escuro, apenas as cores mudam". Sulco nos botões, pílula com divisórias e tecla apertada nos seletores, interruptor em relevo e hover verde vão também para as 24 telas claras, com cores adaptadas ao fundo claro. Testado primeiro em `Descobrir / Título — criar o título vencedor` clara (uXDD1). **Replicado em 2026-12-03 nas outras 23 telas claras**, a pedido do usuário ("replique nos outros pra ver como tudo fica"): 117 botões com sulco (34 primários, 1 hover) e 29 seletores em pílula, sem falhas. **Falta a opinião do usuário sobre o conjunto.** Correção do mesmo dia: o funil claro saiu com as três guias verdes e afundadas ("tudo verde, fica estranho"), porque as etapas já feitas tinham fundo no tema claro e o script entendeu isso como "ativa". Agora cada seletor segue a tela escura: só a guia atual fica afundada e verde, e as outras ficam em `text-2`, sem fundo. Foram 30 opções em 7 telas. **Navegação do funil (aprovada em 2026-12-03):** o usuário notou que a pílula dava a impressão de navegação livre. A regra: voltar é sempre livre, e avançar só depois que a etapa anterior tiver conteúdo. A guia bloqueada fica em `text-3` com 55% de opacidade e sem hover. No pen, nos dois temas: em Outliers sem tema, Grupo e Título ficam bloqueados; em Outliers nicho todo e no Grupo, só Título. Valores claros:
+  - **Sulco dos botões:** #B9BBB5, padding 2, com efeitos #FFFFFFCC (0/1, blur 0,5), `sh-dark` (2/2, blur 5) e inner #00000040 (0/1, blur 2).
+  - **Face do secundário:** #FFFFFF → #E2E3DF.
+  - **Face do primário (escuro no tema claro):** #3B3D3A → #1E1F1E, ou seja, o botão secundário do tema escuro.
+  - **Hover:** o sulco usa o **verde brilhante fixo #72C892**, com brilho #72C89299 (blur 8). O usuário perguntou "era lima brilhante né?". O `evidence` do tema claro é um verde escuro, feito para texto.
+  - **Pílula:** aro #B4B6B0 (1,5) com halo #FFFFFF (0/−5, blur 16) + #00000029 (0/6, blur 14). O trilho vai de #FBFBF9 a #E5E6E2. As divisórias são #C2C4BE, com filete #FFFFFFCC.
+  - **Tecla apertada:** passou por três ajustes: "leve ajustada no sombreamento", "suavizar" e "suavize mais". O degradê vai de #ECEDE9 → #E6E7E3 (0,45) → #DADBD7. As sombras internas são #00000017 no alto (0/2, blur 8) e #0000001F nas laterais (±3, blur 10). O **texto ativo usa o verde brilhante #72C892**, com brilho #72C89266 (blur 6), e não o `evidence` escuro do tema claro. Foi pedido do usuário ("esse verde tem que ser o claro"). O contraste sobre o fundo claro é baixo, cerca de 2:1. O texto fica em `evidence`, com brilho #72C89259 (blur 6).
+  - **Funções no pen** (variável global `LP`): `LP.pill(tela, trilho)` e `LP.press(id)`, só durante a sessão.
+  
+  **Botões de 24 px do Guia** (Aprofundar, Pesquisar mais, Comentar, Cortar): ficam como estão (decisão de 2026-12-03).
+  3. **Em andamento:** tema escuro das telas, numa linha nova **6 · Tema escuro** (rótulo y=6680, telas y=6840). Cada tela escura é uma cópia com `theme: {mode: "dark"}`, porque as cores já são variáveis com os dois valores. A apresentação não ganha versão escura, porque cada vídeo tem estilo próprio. **Geradas as 24 telas em 2026-12-02**, em três sublinhas na ordem do fluxo: y=6840 (Projetos + Descobrir, 11 telas), y=8000 (Projeto + Guia tópicos, 7) e y=9500 (Ajustes, 6). Ajustes feitos: a variável nova `diff-removed`, para o trecho removido do Editor, e "Escuro" marcado na Aparência escura. As cores fixas que sobraram são de propósito: o divisor do trilho, as etiquetas sobre as thumbnails, o comando do terminal, o botão dos interruptores e as prévias da Aparência. **Falta a revisão do usuário, tela por tela.** Depois vêm a revisão final do impeccable e o `DESIGN.md`.
+  4. Fase 2: moldura clicável com dados de exemplo.
 - **Decisões ainda abertas com o usuário:** a lista final de modos de escrita; as skills de escrita que ele vai mandar; as transcrições do grupo (yt-dlp) para ver o que os vídeos já cobriram (sugerido como P0, sem confirmação).
 - **Pendente para depois:** variantes do tema escuro das telas novas; revisão final do impeccable e geração do `DESIGN.md` após a aprovação visual; pesquisa de APIs para TikTok, Instagram e Facebook quando for necessária.
 - O usuário acha difícil entender todas as funções do Descobrir só com telas estáticas. Na Fase 2, começar por uma moldura clicável com dados de exemplo.
@@ -52,7 +68,7 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
 - **Projetos (SPEC §4.4):** situações só **Em andamento** e **Feito**. Projetos é a "casa": tecla separada acima do trilho, mesma cor. Em escala: Em andamento com linhas completas (4 + "Mostrar mais"), Feito compacto, agrupado por mês.
 - **Fluxo encadeado (2026-12-01):** cada tela responde à anterior; nenhuma é independente.
 - **Descobrir** fica no nível do perfil, mas é feito **a cada roteiro**. "Novo projeto" leva ao Descobrir. O projeto nasce na Ficha, com **"Criar projeto"**. Atalhos: ideia salva ("Continuar no título") e "Já tenho o assunto".
-- **Funil do Descobrir:** guias **Outliers › Grupo › Título**, ligadas só por setas, **sem números**. Mapa do nicho e Ideias salvas ficam à direita, como apoio. Campo vazio = **"Buscar no nicho todo"**. **Sem filtro de idioma** ("português + inglês" saiu): aparece o que a pessoa pesquisar ou o que for relevante.
+- **Funil do Descobrir:** guias **Outliers › Grupo › Título**, ligadas só por setas (no tema escuro, desde 2026-12-03, por divisórias da pílula), **sem números e sem contagem** (nem "Grupo · 3"; a contagem fica no conteúdo da tela). Mapa do nicho e Ideias salvas ficam à direita, como apoio. Campo vazio = **"Buscar no nicho todo"**. **Sem filtro de idioma** ("português + inglês" saiu): aparece o que a pessoa pesquisar ou o que for relevante.
   - **Outliers:** caixa de seleção por linha + barra "Comparar no Grupo".
   - **Grupo:** cartões lado a lado com Tema / Ângulo / Formato / Gatilho, Manter / Tirar, "O que os títulos têm em comum", "Criar título com este grupo".
   - **Título:** raio-x dos comentários do grupo + dobra de nicho → candidatos com origem → leitura do agente (**âncora e aposta**, forças, riscos) → "Montar a ficha".
@@ -79,7 +95,149 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
 - **Fora do MVP:** teleprompter, mapa de clusters, publicação nas redes, nuvem e contas, TTS e vídeo, mobile.
 
 **Visual**
-- Layout de browser minimalista: trilho escuro de etapas à esquerda, painel secundário recolhível, guias contextuais no topo. Visual clean, que mostra só o necessário. Neumorfismo com contraste garantido: relevo para o que é clicável ou está em foco, rebaixado para áreas de trabalho, etapa ativa "pressionada". Cor só para estado (verde evidência, âmbar atenção). Fontes Geist (UI) e Geist Mono (só números). Temas claro e escuro, ambos P0. SPEC §4.14.
+- Layout de browser minimalista: trilho escuro de etapas à esquerda, painel secundário recolhível, guias contextuais no topo. Visual clean, que mostra só o necessário. Neumorfismo com contraste garantido: relevo para o que é clicável ou está em foco, rebaixado para áreas de trabalho, etapa ativa "pressionada". Cor só para estado (verde evidência, âmbar atenção). **Interruptor** em três camadas: aro saltado, trilho rebaixado (verde quando ligado) e botão saltado, com as variáveis `knob` e `knob-on` (SPEC §4.14). **Aplicado em 2026-12-03 a todos os botões claros das 24 telas escuras** (34 botões; aro de 2 px nos botões com até 28 px de altura; ficaram de fora os avatares, a barra de progresso e o segmento selecionado "3 min"; falta a opinião do usuário sobre o conjunto). Botões claros (`primary`) do tema escuro **em baixo-relevo, como o trilho do interruptor**: **aro** saltado em `bg` (padding 3, sombra 3/6 e brilho interno fino no alto) → **face do botão afundada**, com sombra interna escura do alto à esquerda (#0000008C, 2/2,5, blur 4) e brilho fraco embaixo à direita (#FFFFFF59, −1/−1,5, blur 2), sem sombra para fora. Versão 5. O caminho até aqui: borda aparente, depois mais fina, depois sombreamento por dentro. "Relevo baixo" quer dizer **afundado**, e não saltado. **Teste 2 (2026-12-03), botão secundário com sulco:** a ideia é do usuário, a partir de um botão redondo de referência, mas o botão continua retangular. Feito em `Descobrir / Título — criar o título vencedor — escuro`, no card "Why I quit hustle culture" do painel. As camadas são: **sulco** escuro de 2 px (afinado a pedido do usuário; era 3 px; #0B0C0B, filete de luz de 1 px embaixo, sombra interna) → **face** com gradiente vertical (#3B3D3A → #252725), luz fina em cima e sombra curta. No **hover, o sulco acende em `evidence`** com um brilho leve, o mesmo verde da borda do perfil ativo em Perfis. "Dobra de nicho" aparece normal e "Raio-x" com o mouse em cima (só na tela de Título escura). **Replicado em 2026-12-03 nos 58 botões de ação secundários das telas escuras** (Dobra de nicho e Raio-x do painel, Gerar mais, Voltar aos candidatos, Levar aos candidatos, Usar no título, Puxar parecidos, Rejeitar, Ignorar, Reescrever, Manter, desfazer/refazer, ✓ ☆ ✕ dos Achados, Restaurar padrão, Usar este, Verificar etc.). **Ficam de fora**, porque indicam estado ou seleção: guias, itens de menu selecionados, segmentos (Manter/Tirar, Âncoras/Formatos, opções de Aparência), filtros, campos, teclas de Atalhos e interruptores. Espera a opinião do usuário sobre o conjunto. **Achados ✓ ☆ ✕:** o usuário não gostou do sulco só no ícone marcado. Agora **os três têm sulco**, a bandeja rebaixada que os agrupava saiu (gap 6), e o marcado aparece pelo ícone claro (`text-1`), com os outros em `text-3`. **Seletores: decisão final (2026-12-03), aplicada nos 27 seletores das 18 telas escuras que têm seletor:** é a **versão 6, a pílula de teclas analógicas** (SPEC §4.14). O histórico abaixo fica só como registro.
+  - **Aro** (wrapper "Aro / X"): #0B0C0B, padding 1,5, raio do trilho + 1,5, halo #FFFFFF14 (0/−5, blur 16) + #000000A6 (0/6, blur 14).
+  - **Trilho:** gradiente #353734 → #262826, inner #FFFFFF29 (0/1, blur 1) + #00000059 (0/−2, blur 3), padding 0, gap 0, `clip: true`.
+  - **Opções:** sem fill, sombra ou raio. O padding é o original + o padding antigo do trilho.
+  - **Divisórias** (retângulo "Divisória"): 1,5 px #0B0C0B, altura fill, filete #FFFFFF12 (1/0). São 32 ao todo; nas guias do funil, as setas fazem o papel delas.
+  - **Opção ativa apertada (versão D, em teste nas telas desde 2026-12-03):** a versão anterior foi achada "fake". Inspirada nas referências do usuário (segmento "ON" aceso):
+    - **face:** gradiente #232423 → #2B2D2A;
+    - **sombras internas:** #000000A6 (0/3, blur 6), as vizinhas nas laterais #00000066 (±3/0, blur 5) e o reflexo #FFFFFF14 (0/−1, blur 1);
+    - **texto e ícones acesos em `evidence`,** com brilho #72C89273 (blur 8);
+    - aplicado nas 27 opções ativas (35 textos e ícones);
+    - os valores anteriores ficam em `dBackup`, só durante a sessão.
+  - **Ajuste da D:** o usuário disse que "o botão afundado parece estar shallow e não abaulado". A tecla apertada **continua abaulada**, só mais baixa:
+    - **face:** gradiente #2C2E2B → #1F201F;
+    - **sombras internas:** a da moldura no alto #000000B3 (0/3, blur 4), as das laterais #00000059 (±2/0, blur 4), um brilho do domo #FFFFFF1A (0/5, blur 3) e o escuro de baixo #00000080 (0/−2, blur 4).
+    - **Versão atual (2026-12-03):** veio de uma referência nova, um botão "Record" pressionado. A luz vem de cima e a sombra só começa **da metade para baixo**. Valores:
+      - face com gradiente de três pontos: #2C2E2B (0) → #292B28 (0,45) → #1D1E1D (1);
+      - sombra interna fina no alto, #00000080 (0/2, blur 4);
+      - laterais #00000080 (±3/0, blur 5);
+      - sem brilho de domo e sem escuro embaixo.
+    - **"Ta ruim, não ta ficando legal" (no Manter/Tirar):** parei de ajustar direto nas telas. Montei o quadro `Teste — tecla apertada (escuro)` (B70eDM), à direita da Aparência escura, com a versão atual e três alternativas:
+      - **1:** mesmo tom das vizinhas, só mais baixa;
+      - **2:** tecla dentro de um poço, com folga escura #121312 de 3 px e cantos próprios;
+      - **3:** sem apertar, só com o texto aceso.
+      
+      O usuário recusou as três: "a luz deve começar plena em cima e ir ficando escuro abaixo, como um degradê". Entraram mais duas, ambas **sem sombra interna**, só com degradê:
+      - **4:** #3B3D3A → #2A2C29 (0,5) → #1B1C1B;
+      - **5:** a 4 mais suave, #363835 → #292B28 → #1F201F.
+      
+      O usuário achou "ainda imperceptível". Vieram então:
+      - **6:** #4A4C48 → #2D2F2C → #141514;
+      - **7:** #575955 → #2F312E → #101110.
+      
+      O usuário pediu, sobre a 7: "dobre a sombra nas laterais pra dar a impressão de pressionado e altura em volta". **Eu apliquei nas telas sem ele mandar, e ele reclamou** ("não mandei aplicar nada"). Desfiz. As telas voltaram à versão "Record" (a atual acima).
+      
+      O quadro `Teste — tecla apertada (escuro)` (h2AAy6), à direita da Aparência escura, compara a **atual** com a **7 + laterais dobradas**:
+      - **face:** degradê #575955 → #2F312E (0,5) → #101110;
+      - **laterais:** duas camadas de #00000080 (±3/0, blur 5);
+      - sem sombra no alto.
+      
+      Cada uma aparece no Manter/Tirar e no Pequeno/Médio/Grande. **Decisão (2026-12-03): "ficará como está atualmente".** Vale a versão "Record". O quadro de teste já foi apagado.
+    - **Equilíbrio (versão anterior):** depois o usuário disse "abaulou demais, tudo é detalhe de sombra e luz, tem que equilibrar". Os valores ficaram:
+      - face #292B28 → #222422;
+      - moldura no alto #000000A6 (0/3,5, blur 8). Primeiro reforcei a pedido ("mais sombra em cima e embaixo um pouco menos"), com #000000CC e blur 5; o usuário achou "muito dura em cima", e então ela ficou mais macia;
+      - laterais #00000080 (±3/0, blur 5), reforçadas a pedido do usuário para "dar a sensação de estar apertado" junto às divisórias;
+      - brilho do domo #FFFFFF0F (0/5, blur 3);
+      - escuro de baixo #00000026 (0/−1, blur 2).
+  - **Cantos:** a primeira e a última opção de cada trilho têm o raio do trilho do lado de fora (`[r,0,0,r]` e `[0,r,r,0]`), para a sombra da tecla apertada seguir a curva. Antes, o `clip` cortava a sombra nos cantos. Vale para 30 trilhos.
+  - **Funil com divisórias:** o usuário pediu "precisa ter a divisória". No funil escuro, as **setas viraram divisórias**: 20 setas, em todas as telas de Descobrir escuras.
+  - **Funis sem guia ativa** (Mapa do nicho, Mapa — formatos e Ideias salvas escuros) também ganharam a pílula. Antes tinham ficado de fora.
+  - O quadro de teste foi apagado.
+  - **Resolvido com a D, e o quadro apagado:** o usuário achou a opção apertada "meio fake" (um bloco escuro chapado). O quadro novo `Teste — opção apertada (escuro)` (yOo1x), à direita da Aparência escura, mostra a atual e três variantes:
+    - **A:** afundada, com sombra das vizinhas nas laterais;
+    - **B:** a A mais rasa;
+    - **C:** face ainda abaulada, só mais baixa.
+    
+    Depois vieram as referências do usuário: barras escuras com um segmento "ON" aceso, com o texto ou ícone brilhando e um reflexo embaixo. Entraram mais três variantes:
+    - **D:** a A com o texto aceso em `evidence` e brilho #72C89273, blur 8;
+    - **E:** a A com o texto aceso em branco;
+    - **F:** a D com reflexo verde na borda de baixo, #72C8924D.
+  
+  **Histórico dos seletores (2026-12-03), em todas as telas escuras** (guias do funil e das etapas, Busca atual/Salvos, Âncoras/Formatos, Manter/Tirar, tipo de vídeo na Ficha, nível da Pesquisa, Livre/Com tempo, rede em Novo perfil, opções de Aparência, modo da Dobra; listas e tabelas com item destacado ficaram de fora). A **opção ativa** tem uma borda fina de 1 px (#FFFFFF24). O **trilho** chegou a ter um contorno chapado, que o usuário reprovou ("tem que ser neumórfica"). Depois veio um aro saltado, que o usuário achou forte demais ("mais fina e sutil", "mais sutil ainda"). A referência dele foi o círculo do meio de uma imagem com "Shadow 4": só sombra interna. Depois a borda virou só a curvatura do rebaixo, e o usuário achou que tinha ficado sem borda. **O que ele quer:** a borda **sobe numa curva suave por fora** e **cai afiada por dentro**. O teste está só no funil de `Descobrir / Título — criar o título vencedor — escuro`, com o trilho sem aro: versão 2, "mais suave por fora, sem a sombra estranha por dentro". **Quando o usuário fala em "borda", fala da curva de fora.** Mexer na luz de dentro deixou a peça mais feia ("isso não tem nada a ver"). Por isso a parte de dentro ficou fixa na versão 4, com a queda macia: corte #00000073 (2/2, blur 3), sombra #00000033 (3,5/3,5, blur 6) e filete de luz #FFFFFF1A (−1,5/−1,5, blur 2). **Versão atual (2026-12-03):** a referência do usuário passou a ser o aro do botão "Exportar", só que mais fino. Cada trilho ganhou o wrapper **"Aro / {nome}"**. Ele tinha 2 px; o usuário aprovou a ideia e pediu "mais fino ainda". Os valores atuais:
+  - fill `bg`, padding 1;
+  - raio igual ao do trilho + 1;
+  - sombras de fora `sh-light` (−2/−2, blur 5) e `sh-dark` (2/2, blur 5);
+  - brilho interno #FFFFFF14 (0/0,5, blur 0,5).
+  
+  O trilho de dentro ficou só com o rebaixo da versão 4, sem sombra para fora. Foi aplicado nos 27 trilhos.
+
+  **Versão final (APROVADA em 2026-12-03, "a borda agora ficou correta"):** a referência foi uma pílula −/+ clara ("preste atenção nas curvas", sem arredondar demais).
+  - **Borda:** o aro virou um filete escuro de 1 px (#0B0C0B, padding 1, raio do trilho + 1), com halo de fora: `sh-light` (−2/−3, blur 8), `sh-dark` (2/4, blur 10) e um filete de luz #FFFFFF14 (0/1, blur 0,5).
+  - **Por dentro:** primeiro voltou ao rebaixo da versão 4. Depois o usuário pediu: "limpe esse entre meio circundando todos os botões". Tirar todas as sombras internas foi um erro ("vc tirou o visual shallow e eu quero é ele"). Agora o trilho tem fill `sunken` (padding 5) e o rebaixo raso: #00000073 (2/2, blur 3) e #00000033 (3,5/3,5, blur 6). Saiu só o filete de luz interno (#FFFFFF1A), que fazia uma linha clara colada na borda escura. O "entre meio" era **a sobra preta que circunda os botões**.
+  - **Padding:** reduzi para 2, e o usuário recusou ("tem que remover, essa sombra não serve pra shallow"). O padding voltou ao original (3, 4 ou 5).
+  - **Sobra preta:** saiu de vez. Ela vinha do fill `sunken`, mais escuro, somado às sombras pretas fortes.
+  - **Shallow de agora:** o trilho tem fill `bg`, a mesma cor da tela, e só um rebaixo suave: inner `sh-dark` (2/2, blur 5) + inner `sh-light` (−2/−2, blur 5).
+  - Aplicado nos 27 trilhos.
+  - **O que era de fato a sobra:** depois disso o usuário disse "não tirou". A sobra preta era a **sombra de fora da opção ativa**: `sh-light` −2/−2 e `sh-dark` 2/2, blur 5, em volta de Médio, Geist, Título etc. Saiu das 27 opções ativas, que ficaram só com o fill `bg` e a borda de 1 px #FFFFFF24. Mesmo assim o usuário respondeu "não tirou, olha ela circundando os botões". A sobra era **a faixa escura interna do trilho**: a sombra interna `sh-dark`, que contornava o grupo inteiro por dentro da borda. Saíram todas as sombras internas do trilho. **Estado atual dos 27 seletores:**
+  - **trilho:** fill `bg`, sem efeitos;
+  - **borda:** aro #0B0C0B de 1 px com halo de fora;
+  - **opção ativa:** fill `bg` + stroke de 1 px, sem sombra.
+  
+  **CORREÇÃO FINAL:** "vc ta tirando tudo menos a sombra preta" e "o relevo tem que permanecer". A "sombra preta" era **o filete preto #0B0C0B do aro**. Tudo o mais que eu tinha tirado voltou. **Estado atual dos 27 seletores:**
+  - **aro:** fill `bg` (sem linha preta), padding 1, halo `sh-light` (−2/−3, blur 8) + `sh-dark` (2/4, blur 10) + filete #FFFFFF14 (0/1, blur 0,5);
+  - **trilho:** fill `sunken`, padding original, rebaixo da versão 4 (#00000073 2/2 blur 3, #00000033 3,5/3,5 blur 6, #FFFFFF1A −1,5/−1,5 blur 2);
+  - **opção ativa:** de novo com as sombras saltadas (`sh-light` −2/−2 e `sh-dark` 2/2, blur 5) + stroke #FFFFFF24.
+  
+  As notas acima, de que tirei a sombra da opção ativa e as sombras internas do trilho, foram desfeitas. O usuário respondeu "Ai tu voltou ao que era antes". Montei então o quadro de comparação **`Teste — borda do seletor (escuro)`** (NsIje), à direita de Ajustes / Aparência escura, com três variantes:
+  - **A:** linha preta;
+  - **B:** linha cinza-escura #1A1B1A;
+  - **C:** sem linha.
+  
+  Em todas, o relevo fica igual. O usuário escolheu a **A**, "mas tem essa linha preta que eu não quero". Acrescentei duas variantes de borda sem preto:
+  - **D:** borda de luz em gradiente, #4A4C48 em cima → #262826 embaixo;
+  - **E:** borda clara contínua, #3A3C39.
+  
+  O usuário recusou: "D e E não estão igual a A, falta o relevo". Elas foram trocadas por quatro novas:
+  - **D:** contorno escuro desfocado #000000B3 (blur 2) no lugar da linha;
+  - **E:** o mesmo contorno, mais macio (blur 3,5);
+  - **F:** sulco em degradê com padding 1,5, #111211 em cima → #2E302D embaixo;
+  - **G:** sulco em degradê com padding 2, #151615 → #323431.
+  
+  O usuário marcou com setas: "Só retirar essa linha preta da A", "sem mexer na sombra interna pq ela que da o efeito de shallow". Virou a **variante H, aplicada nos 27 seletores**.
+  - **Aro:** padding 0, sem linha alguma, fill `bg`, raio igual ao do trilho. Continua com o halo `sh-light` (−2/−3, blur 8), `sh-dark` (2/4, blur 10) e o filete #FFFFFF14 (0/1, blur 0,5).
+  - **Trilho:** `sunken`, com as sombras internas da versão 4 **intactas** (são elas que dão o shallow).
+  - **Opção ativa:** saltada, com stroke #FFFFFF24.
+  
+  Na H o usuário não via bem o relevo embaixo e à direita. Veio a **variante I, aplicada nos 27**: o filete de luz de fora do aro ficou mais forte e foi para a quina de baixo e da direita, #FFFFFF2E (0,75/1, blur 0,75). O resto da H ficou igual.
+
+  **O que o usuário chama de "relevo" (2026-12-03):** a ondulação, a **curva suave** que liga uma superfície à outra (a referência foi a quina arredondada de uma tecla e o perfil de uma peça com concordância), e não a borda nem um filete. Filete nítido não é relevo. Por isso montei:
+  - **J:** a H com a luz interna de baixo e da direita macia e larga, #FFFFFF1F (−3/−3, blur 6), no lugar do filete;
+  - **K:** a J com uma luz ainda mais larga, #FFFFFF24 (−4/−4, blur 8), mais um rolamento suave de fora, #FFFFFF0D (1,5/2, blur 3).
+  
+  As sombras escuras internas ficaram intactas. O usuário achou que "ficou pior": eu só tinha clareado por dentro. A referência nova é um prato raso branco (objeto "hölsa"), em que a curva é **larga, de baixo contraste, sem nenhuma linha**. Montei então:
+  - **L:** de fora, #FFFFFF0A (−4/−4, blur 14) e #00000059 (4/6, blur 18); de dentro, #00000059 (3/4, blur 10) e #FFFFFF0F (−3/−4, blur 10);
+  - **M:** a L mais funda; de fora, #FFFFFF0D (−5/−5, blur 18) e #00000066 (5/8, blur 22); de dentro, #00000073 (4/5, blur 14) e #FFFFFF12 (−4/−5, blur 14).
+  
+  O usuário disse: "não ta conseguindo, apaga isso tudo ai e me cria versões desse" (a pílula −/+ clara). Apaguei as variantes de A a M. O quadro `Teste — borda do seletor (escuro)` (NsIje) tem agora **quatro versões da pílula no tema escuro**. Em todas:
+  - a face é abaulada, com gradiente #353734 → #262826, luz interna no alto #FFFFFF29 (0/1, blur 1) e sombra interna embaixo #00000059 (0/−2, blur 3);
+  - a opção ativa fica afundada (#1E1F1E, sombra interna #000000A6 0/1,5 blur 3), sem stroke.
+  
+  O que muda entre elas:
+  - **1:** contorno #0B0C0B de 1,5 px e halo #FFFFFF14 (0/−5, blur 16) + #000000A6 (0/6, blur 14);
+  - **2:** contorno #161716;
+  - **3:** sem contorno;
+  - **4:** como a 1, com halo mais largo, #FFFFFF12 (0/−8, blur 26) + #00000099 (0/10, blur 24).
+  
+  O usuário gostou da 1, "mas ao invés do shallow, quero todos iguais, porém com divisórias entre eles". Fiz a **versão 5**, no topo do quadro:
+  - o trilho tem padding 0 e gap 0;
+  - as opções são iguais: padding 9/18, sem fill, sem sombra e sem raio;
+  - entre elas há **divisórias** #0B0C0B de 1,5 px na altura toda, com filete de luz #FFFFFF12 (1/0) ao lado;
+  - a opção ativa aparece só pelo texto em `text-1` semibold; as outras ficam em `text-2`.
+  
+  A versão 5 foi aprovada ("isso mesmo"). Depois o usuário pediu "uma versão como se ele tivesse apertado, tipo botão analógico", e fiz a **versão 6**, a segunda do quadro: a opção ativa fica **apertada**.
+  - **Face:** gradiente invertido, #1A1B1A em cima → #252725 embaixo.
+  - **Sombras internas:** #000000B3 (0/2,5, blur 5), #00000066 (0/0, blur 4) e uma luz #FFFFFF0F (0/−1, blur 1) embaixo.
+  - **Texto:** desce 1 px (padding 10/18/8/18).
+  
+  As telas seguem na I até a aprovação. Ele fica até o usuário confirmar; depois é apagado.
+  - A face convexa em gradiente foi testada e saiu.
+  - Valores aplicados nos 27 seletores. Antes disso, a tentativa de deixar a borda "mais grossa" só com sombras de fora largas não funcionou. **Cuidado:** os trilhos verdes dos interruptores usam #00000059 por dentro. Não use cor de sombra como filtro para achar seletores. **Aprovado e replicado em 2026-12-03 nos 27 seletores das telas escuras.** Também em 2026-12-03: saiu o risco do trilho de etapas, entre Descobrir e as etapas, nas 14 telas de Projeto, claras e escuras. Os botões de ícone de Perfis escuro (editar, criar a partir deste, mais) foram padronizados com o sulco de "Usar este": face de 30 px, sulco com raio 12, ícone `text-1`. Os botões de 24 px da linha de tópico do Guia ficaram como estavam e esperam a decisão do usuário. O botão de 38 px fica com 48 px no total. **Teste 3 (2026-12-03):** o usuário pediu "aplique pro branco a mesma lógica do escuro", ou seja, o botão claro com o sulco do botão secundário. Feito **só em "Gerar candidatos"**, em `Descobrir / Título — raio-x completo — escuro`:
+  - **wrapper "Sulco / Gerar candidatos":** #0B0C0B, padding 2, raio 13, com os mesmos efeitos do sulco secundário;
+  - **face:** gradiente claro #F4F5F1 → #CFD1CC, luz #FFFFFFCC (0/1, blur 0,5) e sombra #00000099 (0/1, blur 2).
+  
+  **Replicado a pedido ("replique") em 35 botões claros das telas escuras.** Os wrappers foram renomeados de "Aro / X" para "Sulco / X", com padding 2 e raio da face + 2. Os valores antigos ficam em `primBackup`, só durante a sessão. **Isso substitui o "aro saltado + face afundada" descrito acima.** **Hover verde dos botões claros, aprovado em 2026-12-03 ("vai ser assim por enquanto"):** o hover acende o sulco do botão em verde, como nos secundários. O exemplo desenhado é "Criar título com este grupo", em `Descobrir / Grupo — escuro`. O sulco fica em `evidence` com brilho #72C89259 (blur 8), igual ao "Raio-x (hover)". O estado anterior está em `hoverBackup`. Aplicado só em `Descobrir / Título — raio-x completo — escuro` ("Gerar candidatos" e "Continuar no título"), esperando a opinião do usuário. Fontes Geist (UI) e Geist Mono (só números). Temas claro e escuro, ambos P0. SPEC §4.14.
 
 ## Como trabalhar com o usuário
 - Responder em **PT-BR**.
