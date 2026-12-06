@@ -468,6 +468,18 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 - **Barras flutuantes restantes.** ← Tópicos no canto superior esquerdo. Designer · Estilo · **Apresentar** no superior direito. Navegação de capítulos e etapas embaixo, e zoom.
 - **Ainda vale:** nada de quadro branco padrão. O exemplo é só um estilo possível; cada apresentação pode ter identidade própria.
 
+**Barras da janela seguem o tema do app (decisão de 2026-12-06).** A janela de apresentação é a interface padrão que abre, então as barras (topo, ferramentas, zoom e minimapa) usam o tema claro/escuro do Libretto e a linguagem neumórfica (§4.14). Só o conteúdo do canvas tem o estilo de cada vídeo. Venceu a **variação C · trilho escuro**, nos dois temas:
+- **Topo** em `bg`, contínuo (60 px): voltar com sulco + título · **pílula de capítulos e etapas** (‹ · capítulo · › · 1 2 3 4, a etapa atual apertada e acesa em verde, as próximas apagadas) · desfazer/refazer, Biblioteca, Fundo, Estilo e Designer com sulco · **Apresentar** como botão primário · controles da janela.
+- **Ferramentas** numa coluna à esquerda, no **trilho escuro `rail`**, igual à navegação do app, com a ferramenta ativa afundada.
+- **Canvas embutido** e rebaixado (raio 18), como a área principal das outras telas.
+- **Zoom** em pílula pequena e **minimapa** em card com relevo; a vista atual aparece em `evidence`, sem o laranja do conteúdo.
+
+**Personalização das barras (proposta de 2026-12-06, em validação).** O tema do app é o padrão, mas as barras podem **acompanhar o conteúdo**: a mesma estrutura da C, com o fundo, as superfícies e o acento do estilo do vídeo (no exemplo, grafite e laranja; a etapa atual, a ferramenta ativa, o minimapa e "Apresentar" passam para o acento).
+- **Ajustes › Aparência › Barras da apresentação:** Tema do app (padrão) · Acompanhar o conteúdo. Vale para todas as apresentações.
+- **Apresentação › Estilo › Barras nesta apresentação:** Seguir os Ajustes (padrão) · Tema do app · Do conteúdo. Muda só aquele vídeo.
+- Ao acompanhar o conteúdo, as barras mudam junto quando um capítulo tem estilo próprio.
+- **Proteção de contraste:** se as cores do conteúdo deixarem ícones ou textos ilegíveis, as barras voltam ao tema do app, e o painel Estilo avisa.
+
 **Variações desenhadas (2026-12-01, em validação),** para mostrar os tipos de nó em situações diferentes:
 - **Capítulo com imagens (cap. 1):**
   - foto com legenda e recorte;
@@ -589,6 +601,21 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
   - **Halo:** claro acima da peça e sombra suave embaixo.
   - **Opções:** todas iguais, separadas por **divisórias** escuras de cima a baixo.
   - **Opção ativa:** fica **apertada** como uma tecla de painel. A face é iluminada em cima, e a sombra começa da metade para baixo. Há sombra nas laterais. Está em teste uma versão com degradê mais forte e laterais dobradas. O texto e o ícone ficam **acesos em verde** (`evidence`), com um brilho leve, como uma luz de estado. Está em teste.
+    - **Nova direção (2026-12-06), ainda não aplicada nas telas:** o usuário gosta do verde aceso, mas as sombras da tecla apertada incomodam. Depois de cinco rodadas de teste, a preferência é a **tecla num vão de ~1,5 px em volta**: uma folga escura chapada em cima, embaixo e dos lados (#070807 no escuro, #A3A69F no claro). Nas laterais aparece a parede das vizinhas, que continuam em cima (degradê de luz de cima). A tecla tem cantos de 3 px, a face tem degradê invertido suave e não há sombra por cima.
+    - **Aprovada e aplicada (2026-12-06)** em todos os seletores das telas claras e escuras (58 teclas), nas barras C da apresentação e nas opções de personalização. Cada pílula virou "Pílula com sombra / X", com um retângulo de sombra por tecla atrás do aro, e a tecla apertada fica dentro de "Vão / X":
+      - **Sombra da pílula separada por tecla:** as teclas que estão em cima projetam a sombra normal; a apertada projeta só uma sombra curta (afundada não faz sombra). O aro fica só com o halo de luz no alto.
+      - **Escuro** ("ficou muito boa"):
+        - **vão:** #070807;
+        - **face:** #222322 → #2E302D;
+        - **paredes das vizinhas:** #3E403C → #242624;
+        - **sombras:** #000000A6 (0/6, blur 14) em cima e #00000038 (0/2, blur 5) na apertada.
+      - **Claro**, variação A2, escolhida entre A2, A3 e A4:
+        - **vão:** #878A83;
+        - **face:** #E8E9E5 → #F5F6F2;
+        - **divisórias:** continuam #C2C4BE;
+        - **paredes das vizinhas:** #FFFFFF → #D3D4D0;
+        - **sombras:** #00000029 (0/6, blur 14) em cima e #0000000F (0/2, blur 5) na apertada.
+      - **Verde aceso:** #72C892 nos dois temas.
   - **Guias do funil (Outliers › Grupo › Título):** as setas deram lugar às divisórias, como nos outros seletores. **Navegação (aprovada em 2026-12-03):** para trás é sempre livre e mantém o que já foi feito. Para a frente, a guia só fica ativa quando a etapa anterior tem conteúdo: Grupo depois de escolher vídeos nos Outliers, Título depois de o grupo existir. A guia bloqueada fica apagada, em `text-3` com 55% de opacidade e sem hover. No pen: em Outliers sem tema, Grupo e Título ficam bloqueados; em Outliers nicho todo (com vídeos marcados) e no Grupo, só Título fica bloqueado. Vale para os dois temas.
   - **Tema claro (decisão de 2026-12-03):** segue a mesma linguagem do escuro (sulco, pílula com divisórias, tecla apertada, interruptor em relevo e hover verde). Só as cores mudam. Aplicado nas 24 telas claras em 2026-12-03; falta a opinião do usuário sobre o conjunto.
   

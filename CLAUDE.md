@@ -19,6 +19,107 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
   - guias do funil bloqueadas para a frente.
   
   Os detalhes estão no item 2 dos próximos passos e na seção Visual. **Próximo:** o usuário revisa o conjunto, tela por tela, nos dois temas. Depois vêm a revisão final do impeccable e o `DESIGN.md`.
+- **Onde paramos (2026-12-06):** o usuário notou que as barras da janela de apresentação (topo, ferramentas, zoom e minimapa) usavam cores fora do tema (#141615, laranja #E8572B). Essa janela precisa de um **tema padrão claro/escuro para as barras**; o conteúdo do canvas continua com o estilo de cada vídeo. Na linha nova **7 · Teste — barras da apresentação** (rótulo y=10660; claro em y=10820, escuro em y=11880) há três variações, cada uma nos dois temas, todas com a linguagem neumórfica (sulco nos botões, "Apresentar" como botão primário, capítulos e etapas numa pílula com a etapa atual apertada em verde, ferramentas em pílula vertical, zoom em pílula e minimapa em card com vista em `evidence`):
+  - **A · barra contínua:** barra de 60 px em `bg`, coluna de ferramentas em pílula e canvas embutido (raio 18, rebaixado).
+  - **B · ilhas flutuantes:** barra fina de 44 px só com voltar, título e controles da janela; capítulos, ações, ferramentas e zoom flutuam sobre o canvas, que ocupa a janela inteira.
+  - **C · trilho escuro:** como a A, mas as ferramentas ficam num trilho `rail`, igual à navegação do app, com a ferramenta ativa afundada.
+  
+  **Decisão (2026-12-06): venceu a C nos dois temas** ("versão c de cada, ficou melhor"), registrada na SPEC §4.11. **As 8 telas da apresentação NÃO mudam** ("não precisa mudar nada"); claro e escuro da C são os temas padrão. O usuário pediu que eu introduzisse a personalização para **as barras acompanharem o conteúdo**. Desenhei na linha 7:
+  - `Teste barras — C · acompanhando o conteúdo` (x=4560, y=10820): a C com o grafite e o laranja do estilo do vídeo;
+  - `Teste barras — opções de personalização` (x=4560, y=11880), nos dois temas: em Ajustes › Aparência, "Tema do app" ou "Acompanhar o conteúdo"; no painel Estilo, "Seguir os Ajustes", "Tema do app" ou "Do conteúdo", com volta automática ao tema do app se faltar contraste.
+  
+  Está na SPEC §4.11 como proposta. **Falta a opinião do usuário.**
+  
+  **Tecla apertada de novo em revisão (2026-12-06):** o usuário gosta das letras acesas em verde, mas as sombras da tecla apertada o incomodam ("apertado fica estranho"). Ele pediu uma pesquisa na internet antes de mexer. Montei o quadro `Teste — tecla apertada (pesquisa)` (x=5880, y=11880, nos dois temas), com a Atual e seis técnicas:
+  1. neumórfico clássico (duas sombras internas, uma escura e uma clara);
+  2. degradê invertido, sem sombra;
+  3. bordas escurecidas, com o centro limpo;
+  4. tecla assentada (tom plano e um filete de 1 px no alto);
+  5. tecla iluminada (luz verde vindo de baixo, como LED, sem sombra);
+  6. só uma sombra macia no alto.
+  
+  Nada aplicado nas telas. O usuário ficou **entre a 2 e a 3** e pediu mais pesquisa e mais variações. A **rodada 2** está no quadro `Teste — tecla apertada (rodada 2: entre 2 e 3)` (x=5880, y=13300), com a 2 e a 3 como referência e mais oito variações:
+  - **A:** degradê invertido mais suave;
+  - **B:** degradê curto, com o escuro só no primeiro terço;
+  - **C:** a A com um filete de luz na base;
+  - **D:** bordas escurecidas leves e largas;
+  - **E:** escuro só nas laterais;
+  - **F:** vinheta radial;
+  - **G:** a A + bordas leves;
+  - **H:** a G + filete de luz na base.
+  
+  O usuário pediu para "aumentar levemente o vão do botão pressionado", para passar a sensação de que ele afundou. A **rodada 3** está no quadro `Teste — tecla apertada (rodada 3: vão)` (x=5880, y=15200), com as bases 2, 3, A e G, cada uma sem vão, com vão de 1,5 px e com vão de 2,5 px:
+  - **o vão** é uma folga em degradê, mais escura no alto: #0E0F0E → #1B1C1B no escuro e #C3C5BF → #D7D8D4 no claro;
+  - **a tecla** ganha cantos próprios (7 px por dentro) e fica solta dentro do buraco.
+  
+  O usuário respondeu "isso não é vão, pesquise como faz": uma moldura escura em volta da tecla, com cantos internos, não é vão. Pela pesquisa (ilustração de teclas: o espaço entre as teclas é o "vale de sombra"; numa fileira, a tecla apertada desce, e as vizinhas continuam em cima e mostram a lateral), o vão fica **nas divisórias ao lado da tecla apertada**, que se abrem em fundo escuro + parede da vizinha (degradê de luz de cima). A **rodada 4** está no quadro `Teste — tecla apertada (rodada 4: vão entre teclas)` (x=5880, y=16620), nos dois temas:
+  - **G:** referência;
+  - **1 · vão estreito:** 1,5 px de fundo + 1,5 px de parede;
+  - **2 · vão aberto:** 2 px de fundo + 3 px de parede;
+  - **3:** a 2 + topo afundado (degradê curto no alto);
+  - **4:** a 3 + rótulo 1 px abaixo.
+  
+  O usuário respondeu: "aumentou o vão só nos lados, precisa aumentar em volta do botão". A **rodada 5** está no quadro `Teste — tecla apertada (rodada 5: vão em volta)` (x=5880, y=17780), nos dois temas. O vão cerca a tecla inteira (em cima, embaixo e dos lados), as paredes das vizinhas aparecem nas laterais e a tecla tem cantos de 3 px:
+  - **1:** 1,5 px em volta;
+  - **2:** 2,5 px em volta;
+  - **3:** 3 px em cima, 2,5 px dos lados e 2 px embaixo, com o fundo do vão clareando embaixo (base iluminada);
+  - **4:** a 3 + topo da face na sombra + rótulo 1 px abaixo.
+  
+  Correção: o usuário viu "uma sombra estranha embaixo" na 3 e na 4, e achou que o vão só aparecia dos lados e em cima. O degradê da "base iluminada" clareava o fundo do vão até a cor da tecla, então a folga de baixo sumia. **Na 3 e na 4, o vão agora é de 2,5 px nos quatro lados, com fundo escuro chapado** (#070807 no escuro, #A3A69F no claro), sem degradê. A 3 ficou igual à 2; o que muda na 4 é o topo da tecla na sombra. **Escolha (2026-12-06):** "o de 1,5 ou algo em torno disso fica mais realista", ou seja, a **variação 1** (vão de 1,5 px em volta, tecla lisa), registrada na SPEC §4.14. **Ainda não aplicado nas telas.** Só aplicar quando o usuário mandar.
+  
+  O usuário achou a face "meio shallow", quando a tecla deveria ser **abaulada, porém pressionada**. A **rodada 6** está no quadro `Teste — tecla apertada (rodada 6: abaulada e apertada)` (x=5880, y=18820), nos dois temas e sempre com o vão de 1,5 px:
+  - **1:** a referência plana;
+  - **2:** domo suave (claro em cima, escuro embaixo, um tom abaixo das vizinhas);
+  - **3:** a 2 + reflexo fino no alto;
+  - **4:** domo radial (calota);
+  - **5:** a 3 + a curva escurecendo por dentro na base;
+  - **6:** a 3 + sombra fina no alto, com a borda encobrindo o começo da curva;
+  - **7:** a 5 um tom mais escura.
+  
+  O usuário quis testar a **variação 1** (face plana com degradê invertido + vão de 1,5 px) em conjunto. Montei as telas `Exemplo fictício — tecla apertada v1 — claro` (x=7300, y=11880) e `— escuro` (x=8820, y=11880), com guias, funil (Título bloqueado), seletores de ícone, de 2 a 5 opções, números, zoom, botões com sulco e o primário. São só para teste, fora das telas do fluxo. **Ajuste pedido pelo usuário:** a sombra que a pílula projeta embaixo deve diminuir sob a tecla apertada, porque tecla afundada não faz sombra, ou faz pouca. Nas duas telas de exemplo, cada pílula virou um wrapper "Pílula com sombra / …", com um retângulo de sombra por tecla atrás do aro:
+  - **teclas em cima:** a sombra de antes, #000000A6 (0/6, blur 14) no escuro e #00000029 no claro;
+  - **tecla apertada:** sombra curta, #00000038 (0/2, blur 5) no escuro e #0000000F no claro;
+  - **aro:** ficou só com o halo de luz no alto.
+  
+  Aplicado em 32 pílulas. **Opinião do usuário:** "a versão escura ficou muito boa". A clara "tá meio fake", "pode ser as bordas cinzas", "não passa a sensação de que tá pressionado".
+  
+  Montei o quadro `Teste — tecla apertada no tema claro` (x=7300, y=12880), só no tema claro, com as variações acumulando:
+  - **Atual;**
+  - **A:** vão mais escuro, #878A83;
+  - **B:** tecla um tom abaixo das vizinhas, #D2D3CE → #E3E4E0;
+  - **C:** A + B;
+  - **D:** C + aro #C8CAC4 e divisórias #CED0CA, mais leves;
+  - **E:** D com vão macio (#A9ACA5 + sombra interna #00000059, 0/1,5, blur 2,5);
+  - **F:** E com o verde mais firme, #3FA866.
+  
+  O usuário achou que "começou a ficar algo melhor", mas a tecla apertada ficou "meio cinza demais", e é preciso equilibrar. O quadro `Teste — tecla apertada no tema claro (equilíbrio da face)` (x=7300, y=14000) parte da E, com o vão macio e o verde claro:
+  - **E:** referência;
+  - **E1:** meio-termo, #D8D9D4 → #E9EAE6;
+  - **E2:** mais clara, #DCDDD8 → #ECEDE9;
+  - **E3:** sombra só no alto, #D3D4CF → #E8E9E5 (0,4) → #EEEFEB;
+  - **E4:** E1 mais quente, #DBDAD3 → #ECEBE6;
+  - **E5:** E3 + vão #9FA29B.
+  
+  O usuário pediu outra linha de teste: partir da **A** (vão #878A83), com a tecla apertada um pouco menos cinza e as divisórias entre as teclas soltas um pouco mais escuras ("o vão deles tá meio claro"). O quadro é o `Teste — tecla apertada no tema claro (A: tecla e divisórias)` (x=7300, y=15000):
+  - **A:** referência;
+  - **A1:** tecla #E4E5E1 → #F2F3EF;
+  - **A2:** tecla #E8E9E5 → #F5F6F2;
+  - **A3:** A1 + divisórias #B3B5AF;
+  - **A4:** A1 + divisórias #A6A9A2;
+  - **A5:** A2 + divisórias #A6A9A2.
+  
+  O usuário pediu três telas fictícias, uma para cada candidata (A2, A3 e A4). Elas estão em y=11880:
+  - `Exemplo fictício — claro — A2 …` em x=10400;
+  - `— A3 …` em x=11920;
+  - `— A4 …` em x=13440.
+  
+  As três têm o mesmo conteúdo da tela de exemplo e a sombra separada por tecla. **Escolha (2026-12-06): A2 no claro** ("a primeira achei melhor"). Vão #878A83, face #E8E9E5 → #F5F6F2, divisórias #C2C4BE. **No escuro vale a variação 1 com a sombra separada.** Tudo está registrado na SPEC §4.14. **Aplicado em 2026-12-06, a pedido do usuário** ("faça as mudanças e apague os exemplos"):
+  - **o que mudou:** 29 teclas apertadas nas telas claras e 29 nas escuras. Isso inclui as barras C da apresentação e o quadro de opções; a tela "acompanhando o conteúdo" ficou de fora, porque usa as cores do vídeo;
+  - **estrutura:** a tecla apertada ficou dentro de "Vão / X" (padding 1,5), as divisórias vizinhas viraram parede, e cada pílula virou "Pílula com sombra / X" (layout none, com uma sombra por tecla atrás do aro);
+  - **o que foi apagado:** todos os quadros de teste da tecla, as telas fictícias e as variações A e B das barras;
+  - **linha 7, agora "7 · Barras da apresentação":** x=0 tem a C aprovada (clara em y=10820, escura em y=11880); x=1520 tem a C acompanhando o conteúdo e as opções de personalização, as duas como proposta.
+  
+  Pílulas sem tecla apertada (funil do Mapa e das Ideias, zoom) continuam com a sombra única. Se aprovar, levar o bloco para as telas `Ajustes / Aparência` (clara e escura), mas só com ordem dele.
 - **Telas no pen** (tema claro, dados fictícios), em cinco linhas na ordem do fluxo, cada uma com um rótulo grande:
   - **1 · Início** (y=160): `Projetos — claro (50 roteiros)`.
   - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → `Descobrir / Título — raio-x completo` (aprovado em 2026-12-02) → `Descobrir / Título — dobra de nicho` (aprovada em 2026-12-02; as antigas `Raio-x` e `Dobra de nicho` foram para o Arquivo) → apoio: Mapa do nicho, Mapa — formatos, Ideias salvas (todas com o topo do funil e "Apoio" ativo).
