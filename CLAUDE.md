@@ -120,6 +120,13 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
   - **linha 7, agora "7 · Barras da apresentação":** x=0 tem a C aprovada (clara em y=10820, escura em y=11880); x=1520 tem a C acompanhando o conteúdo e as opções de personalização, as duas como proposta.
   
   Pílulas sem tecla apertada (funil do Mapa e das Ideias, zoom) continuam com a sombra única. Se aprovar, levar o bloco para as telas `Ajustes / Aparência` (clara e escura), mas só com ordem dele.
+- **Design aprovado no conjunto (2026-12-06):** "por mim as telas já estão boas em design; se tiver mudança, serão pormenores". Não é preciso revisar tela por tela. Respostas do mesmo dia:
+  - **Barras acompanhando o conteúdo:** aprovadas ("tá ótimo"). O cartão **Apresentação › Barras da apresentação** ("Tema do app" | "Acompanhar o conteúdo") foi para `Ajustes / Aparência`, clara e escura, a pedido do usuário. O subtítulo da tela agora diz que o conteúdo de cada apresentação segue o painel Estilo.
+  - **Modos de escrita:** ele quer poucos. Sugeri "Falado para a própria voz" e "Narração documental" (SPEC §4.7).
+  - **Skills de escrita:** ele manda quando o resto estiver no jeito.
+  - **Transcrições do grupo:** viraram P0, com gestão de memória. Fica só um resumo de cobertura por vídeo, e o texto bruto vai para um cache temporário apagado depois do resumo (SPEC §4.5).
+  
+  **Próximo:** a revisão final do impeccable e o `DESIGN.md`. Depois, a Fase 2.
 - **Telas no pen** (tema claro, dados fictícios), em cinco linhas na ordem do fluxo, cada uma com um rótulo grande:
   - **1 · Início** (y=160): `Projetos — claro (50 roteiros)`.
   - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → `Descobrir / Título — raio-x completo` (aprovado em 2026-12-02) → `Descobrir / Título — dobra de nicho` (aprovada em 2026-12-02; as antigas `Raio-x` e `Dobra de nicho` foram para o Arquivo) → apoio: Mapa do nicho, Mapa — formatos, Ideias salvas (todas com o topo do funil e "Apoio" ativo).

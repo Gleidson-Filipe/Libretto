@@ -93417,7 +93417,7 @@
                           "id": "igPRM",
                           "name": "Texto",
                           "fill": "$text-2",
-                          "content": "Vale para o app. O visual de cada apresentação é escolhido no painel Estilo dela.",
+                          "content": "Vale para o app. O conteúdo de cada apresentação segue o estilo escolhido no painel Estilo dela.",
                           "fontFamily": "$font-ui",
                           "fontSize": 13,
                           "fontWeight": "normal"
@@ -94621,6 +94621,345 @@
                                               "name": "Texto",
                                               "fill": "$text-2",
                                               "content": "Mono",
+                                              "fontFamily": "$font-ui",
+                                              "fontSize": 12.5,
+                                              "fontWeight": "500"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "zm0oG",
+                      "name": "Apresentação",
+                      "width": "fill_container",
+                      "fill": "$bg",
+                      "cornerRadius": 18,
+                      "effect": [
+                        {
+                          "type": "shadow",
+                          "shadowType": "outer",
+                          "color": "$sh-light",
+                          "offset": {
+                            "x": -4,
+                            "y": -4
+                          },
+                          "blur": 10
+                        },
+                        {
+                          "type": "shadow",
+                          "shadowType": "outer",
+                          "color": "$sh-dark",
+                          "offset": {
+                            "x": 4,
+                            "y": 4
+                          },
+                          "blur": 10
+                        }
+                      ],
+                      "layout": "vertical",
+                      "gap": 14,
+                      "padding": 18,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "eQ7iF",
+                          "name": "Texto",
+                          "fill": "$text-1",
+                          "content": "Apresentação",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ahqlS",
+                          "name": "Barras da apresentação",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "oZf5r",
+                              "name": "Texto",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "AXkGs",
+                                  "name": "Texto",
+                                  "fill": "$text-1",
+                                  "content": "Barras da apresentação",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "j4rKd",
+                                  "name": "Texto",
+                                  "fill": "$text-3",
+                                  "content": "topo, ferramentas e zoom; cada apresentação pode trocar no painel Estilo",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "iINJ5",
+                              "name": "Pílula com sombra / Opções",
+                              "width": 283.5,
+                              "height": 37,
+                              "layout": "none",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": [
+                                    0,
+                                    12.5,
+                                    12.5,
+                                    0
+                                  ],
+                                  "id": "r4G2Uo",
+                                  "x": 109,
+                                  "y": 0,
+                                  "name": "Sombra / em cima",
+                                  "fill": "#B4B6B0",
+                                  "width": 174.5,
+                                  "height": 37,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "color": "#00000029",
+                                    "offset": {
+                                      "x": 0,
+                                      "y": 6
+                                    },
+                                    "blur": 14
+                                  }
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": [
+                                    12.5,
+                                    0,
+                                    0,
+                                    12.5
+                                  ],
+                                  "id": "ylpXP",
+                                  "x": 0,
+                                  "y": 0,
+                                  "name": "Sombra / apertada",
+                                  "fill": "#B4B6B0",
+                                  "width": 107.5,
+                                  "height": 37,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "color": "#0000000F",
+                                    "offset": {
+                                      "x": 0,
+                                      "y": 2
+                                    },
+                                    "blur": 5
+                                  }
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "b9O0q",
+                                  "x": 0,
+                                  "y": 0,
+                                  "name": "Aro / Opções",
+                                  "fill": "#B4B6B0",
+                                  "cornerRadius": 12.5,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "color": "#FFFFFF",
+                                    "offset": {
+                                      "x": 0,
+                                      "y": -5
+                                    },
+                                    "blur": 16
+                                  },
+                                  "padding": 1.5,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "AkmiE",
+                                      "name": "Opções",
+                                      "clip": true,
+                                      "fill": {
+                                        "type": "gradient",
+                                        "gradientType": "linear",
+                                        "enabled": true,
+                                        "rotation": 180,
+                                        "size": {
+                                          "height": 1
+                                        },
+                                        "colors": [
+                                          {
+                                            "color": "#FBFBF9",
+                                            "position": 0
+                                          },
+                                          {
+                                            "color": "#E5E6E2",
+                                            "position": 1
+                                          }
+                                        ]
+                                      },
+                                      "cornerRadius": 11,
+                                      "effect": [
+                                        {
+                                          "type": "shadow",
+                                          "shadowType": "inner",
+                                          "color": "#FFFFFF",
+                                          "offset": {
+                                            "x": 0,
+                                            "y": 1
+                                          },
+                                          "blur": 1
+                                        },
+                                        {
+                                          "type": "shadow",
+                                          "shadowType": "inner",
+                                          "color": "#00000014",
+                                          "offset": {
+                                            "x": 0,
+                                            "y": -2
+                                          },
+                                          "blur": 3
+                                        }
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "frame",
+                                          "id": "zaiHb",
+                                          "name": "Vão / Tema do app",
+                                          "fill": "#878A83",
+                                          "cornerRadius": [
+                                            11,
+                                            0,
+                                            0,
+                                            11
+                                          ],
+                                          "padding": 1.5,
+                                          "children": [
+                                            {
+                                              "type": "frame",
+                                              "id": "Mxzu6",
+                                              "name": "Tema do app",
+                                              "fill": {
+                                                "type": "gradient",
+                                                "gradientType": "linear",
+                                                "enabled": true,
+                                                "rotation": 180,
+                                                "size": {
+                                                  "height": 1
+                                                },
+                                                "colors": [
+                                                  {
+                                                    "color": "#E8E9E5",
+                                                    "position": 0
+                                                  },
+                                                  {
+                                                    "color": "#F5F6F2",
+                                                    "position": 1
+                                                  }
+                                                ]
+                                              },
+                                              "cornerRadius": [
+                                                9.5,
+                                                3,
+                                                3,
+                                                9.5
+                                              ],
+                                              "padding": [
+                                                7.5,
+                                                13.5
+                                              ],
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "pODI1",
+                                                  "name": "Texto",
+                                                  "fill": "#72C892",
+                                                  "effect": {
+                                                    "type": "shadow",
+                                                    "shadowType": "outer",
+                                                    "color": "#72C89266",
+                                                    "blur": 6
+                                                  },
+                                                  "content": "Tema do app",
+                                                  "fontFamily": "$font-ui",
+                                                  "fontSize": 12.5,
+                                                  "fontWeight": "600"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "rectangle",
+                                          "id": "Jm9gB",
+                                          "name": "Divisória",
+                                          "fill": {
+                                            "type": "gradient",
+                                            "gradientType": "linear",
+                                            "enabled": true,
+                                            "rotation": 180,
+                                            "size": {
+                                              "height": 1
+                                            },
+                                            "colors": [
+                                              {
+                                                "color": "#FFFFFF",
+                                                "position": 0
+                                              },
+                                              {
+                                                "color": "#D3D4D0",
+                                                "position": 1
+                                              }
+                                            ]
+                                          },
+                                          "width": 1.5,
+                                          "height": "fill_container"
+                                        },
+                                        {
+                                          "type": "frame",
+                                          "id": "mu078",
+                                          "name": "Acompanhar o conteúdo",
+                                          "cornerRadius": [
+                                            0,
+                                            11,
+                                            11,
+                                            0
+                                          ],
+                                          "padding": [
+                                            9,
+                                            15
+                                          ],
+                                          "children": [
+                                            {
+                                              "type": "text",
+                                              "id": "rNYzX",
+                                              "name": "Texto",
+                                              "fill": "$text-2",
+                                              "content": "Acompanhar o conteúdo",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 12.5,
                                               "fontWeight": "500"
@@ -187176,7 +187515,7 @@
                           "id": "ORl7A",
                           "name": "Texto",
                           "fill": "$text-2",
-                          "content": "Vale para o app. O visual de cada apresentação é escolhido no painel Estilo dela.",
+                          "content": "Vale para o app. O conteúdo de cada apresentação segue o estilo escolhido no painel Estilo dela.",
                           "fontFamily": "$font-ui",
                           "fontSize": 13,
                           "fontWeight": "normal"
@@ -188385,6 +188724,347 @@
                                               "name": "Texto",
                                               "fill": "$text-2",
                                               "content": "Mono",
+                                              "fontFamily": "$font-ui",
+                                              "fontSize": 12.5,
+                                              "fontWeight": "500"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BR62v",
+                      "name": "Apresentação",
+                      "width": "fill_container",
+                      "fill": "$bg",
+                      "cornerRadius": 18,
+                      "effect": [
+                        {
+                          "type": "shadow",
+                          "shadowType": "outer",
+                          "color": "$sh-light",
+                          "offset": {
+                            "x": -4,
+                            "y": -4
+                          },
+                          "blur": 10
+                        },
+                        {
+                          "type": "shadow",
+                          "shadowType": "outer",
+                          "color": "$sh-dark",
+                          "offset": {
+                            "x": 4,
+                            "y": 4
+                          },
+                          "blur": 10
+                        }
+                      ],
+                      "layout": "vertical",
+                      "gap": 14,
+                      "padding": 18,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Pq3UL",
+                          "name": "Texto",
+                          "fill": "$text-1",
+                          "content": "Apresentação",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "V1uBHy",
+                          "name": "Barras da apresentação",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "JzVyM",
+                              "name": "Texto",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "aTntw",
+                                  "name": "Texto",
+                                  "fill": "$text-1",
+                                  "content": "Barras da apresentação",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "we8nm",
+                                  "name": "Texto",
+                                  "fill": "$text-3",
+                                  "content": "topo, ferramentas e zoom; cada apresentação pode trocar no painel Estilo",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "J3d8C",
+                              "name": "Pílula com sombra / Opções",
+                              "width": 283.5,
+                              "height": 37,
+                              "layout": "none",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": [
+                                    0,
+                                    12.5,
+                                    12.5,
+                                    0
+                                  ],
+                                  "id": "CzEef",
+                                  "x": 109,
+                                  "y": 0,
+                                  "name": "Sombra / em cima",
+                                  "fill": "#0B0C0B",
+                                  "width": 174.5,
+                                  "height": 37,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "color": "#000000A6",
+                                    "offset": {
+                                      "x": 0,
+                                      "y": 6
+                                    },
+                                    "blur": 14
+                                  }
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": [
+                                    12.5,
+                                    0,
+                                    0,
+                                    12.5
+                                  ],
+                                  "id": "Qxfcy",
+                                  "x": 0,
+                                  "y": 0,
+                                  "name": "Sombra / apertada",
+                                  "fill": "#0B0C0B",
+                                  "width": 107.5,
+                                  "height": 37,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "color": "#00000038",
+                                    "offset": {
+                                      "x": 0,
+                                      "y": 2
+                                    },
+                                    "blur": 5
+                                  }
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "vuDjJ",
+                                  "x": 0,
+                                  "y": 0,
+                                  "name": "Aro / Opções",
+                                  "fill": "#0B0C0B",
+                                  "cornerRadius": 12.5,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "color": "#FFFFFF14",
+                                    "offset": {
+                                      "x": 0,
+                                      "y": -5
+                                    },
+                                    "blur": 16
+                                  },
+                                  "padding": 1.5,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "QQxnL",
+                                      "name": "Opções",
+                                      "clip": true,
+                                      "fill": {
+                                        "type": "gradient",
+                                        "gradientType": "linear",
+                                        "enabled": true,
+                                        "rotation": 180,
+                                        "size": {
+                                          "height": 1
+                                        },
+                                        "colors": [
+                                          {
+                                            "color": "#353734",
+                                            "position": 0
+                                          },
+                                          {
+                                            "color": "#262826",
+                                            "position": 1
+                                          }
+                                        ]
+                                      },
+                                      "cornerRadius": 11,
+                                      "effect": [
+                                        {
+                                          "type": "shadow",
+                                          "shadowType": "inner",
+                                          "color": "#FFFFFF29",
+                                          "offset": {
+                                            "x": 0,
+                                            "y": 1
+                                          },
+                                          "blur": 1
+                                        },
+                                        {
+                                          "type": "shadow",
+                                          "shadowType": "inner",
+                                          "color": "#00000059",
+                                          "offset": {
+                                            "x": 0,
+                                            "y": -2
+                                          },
+                                          "blur": 3
+                                        }
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "frame",
+                                          "id": "zd95H",
+                                          "name": "Vão / Tema do app",
+                                          "fill": "#070807",
+                                          "cornerRadius": [
+                                            11,
+                                            0,
+                                            0,
+                                            11
+                                          ],
+                                          "padding": 1.5,
+                                          "children": [
+                                            {
+                                              "type": "frame",
+                                              "id": "QUvpg",
+                                              "name": "Tema do app",
+                                              "fill": {
+                                                "type": "gradient",
+                                                "gradientType": "linear",
+                                                "enabled": true,
+                                                "rotation": 180,
+                                                "size": {
+                                                  "height": 1
+                                                },
+                                                "colors": [
+                                                  {
+                                                    "color": "#222322",
+                                                    "position": 0
+                                                  },
+                                                  {
+                                                    "color": "#2E302D",
+                                                    "position": 1
+                                                  }
+                                                ]
+                                              },
+                                              "cornerRadius": [
+                                                9.5,
+                                                3,
+                                                3,
+                                                9.5
+                                              ],
+                                              "padding": [
+                                                8.5,
+                                                13.5,
+                                                6.5,
+                                                13.5
+                                              ],
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "WdsJ2",
+                                                  "name": "Texto",
+                                                  "fill": "$evidence",
+                                                  "effect": {
+                                                    "type": "shadow",
+                                                    "shadowType": "outer",
+                                                    "color": "#72C89273",
+                                                    "blur": 8
+                                                  },
+                                                  "content": "Tema do app",
+                                                  "fontFamily": "$font-ui",
+                                                  "fontSize": 12.5,
+                                                  "fontWeight": "600"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "rectangle",
+                                          "id": "yEFKK",
+                                          "name": "Divisória",
+                                          "fill": {
+                                            "type": "gradient",
+                                            "gradientType": "linear",
+                                            "enabled": true,
+                                            "rotation": 180,
+                                            "size": {
+                                              "height": 1
+                                            },
+                                            "colors": [
+                                              {
+                                                "color": "#3E403C",
+                                                "position": 0
+                                              },
+                                              {
+                                                "color": "#242624",
+                                                "position": 1
+                                              }
+                                            ]
+                                          },
+                                          "width": 1.5,
+                                          "height": "fill_container"
+                                        },
+                                        {
+                                          "type": "frame",
+                                          "id": "wKbu3",
+                                          "name": "Acompanhar o conteúdo",
+                                          "cornerRadius": [
+                                            0,
+                                            11,
+                                            11,
+                                            0
+                                          ],
+                                          "padding": [
+                                            9,
+                                            15
+                                          ],
+                                          "children": [
+                                            {
+                                              "type": "text",
+                                              "id": "OK6zK",
+                                              "name": "Texto",
+                                              "fill": "$text-2",
+                                              "content": "Acompanhar o conteúdo",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 12.5,
                                               "fontWeight": "500"

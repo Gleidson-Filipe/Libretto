@@ -332,6 +332,12 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
 - **P0** Síntese com **fontes citadas** e com link
 - **P0** O usuário pode adicionar fontes próprias (URL ou texto colado)
 - **P1** Analisar transcrições de vídeos do YouTube sobre o tema
+- **P0** **Transcrições do grupo** (decisão de 2026-12-06): o yt-dlp baixa as legendas dos vídeos do Grupo para o agente ver o que esses vídeos já cobriram antes do Briefing. **Com gestão de memória** ("não dá pra ficar guardando texto em cima de texto"):
+  - **O que fica salvo:** um **resumo de cobertura** curto por vídeo, com os tópicos e argumentos cobertos, o gancho, os trechos citáveis curtos com o tempo e o que ficou de fora. O alvo é poucos KB por vídeo.
+  - **O texto bruto não fica:** ele vive num cache temporário e é apagado depois de resumido. Para reler, basta o id do vídeo, e o app baixa de novo.
+  - **Comentários:** valem as mesmas regras. Ficam os padrões e as citações escolhidas; não fica o despejo inteiro.
+  - **O agente lê os resumos,** não as transcrições inteiras. Isso também economiza a cota da IA.
+  - Em Ajustes, há um limite de tamanho do cache e um botão "Limpar cache".
 - **Telas da etapa Pesquisa (desenho de 2026-12-01, em validação):** uma etapa com três guias no topo, **Triagem · Fontes · Briefing**. Guia concluída ganha um check verde.
   - **Triagem:** seletor de nível (Nenhuma / Leve / Profunda, com a recomendada marcada) e o **porquê**, que cita a opinião e o raio-x. Abaixo vem **"O que a pesquisa vai procurar"**: cada busca tem um tipo (Dado, Contraponto, Caso, Objeções), a pergunta e o motivo. Depois vêm as **fontes previstas**, cada uma com propósito, idioma, cota e caixa para desligar, e o total de chamadas dentro da cota. A coluna lateral mostra o que a triagem leu (ideia, opinião, raio-x, idiomas) e a saída **"Pular e seguir só com a opinião"**. O botão principal é **Pesquisar**. Nenhuma API é chamada antes do clique.
     - **Revisão de 2026-12-01 (fluxo encadeado):** a triagem **lê o briefing**. O "porquê" cita os argumentos que dependem de números e a oportunidade. "O que a pesquisa vai procurar, ponto a ponto" liga cada busca a um ponto do briefing (Argumento 1, Argumento 2, Oportunidade, Contraponto). A lateral "O que a triagem leu" mostra Briefing, Opinião, Experiências e Modo de escrita. A **pesquisa personalizada** fica dentro da lista "O que a pesquisa vai procurar": embaixo dela há o campo livre **"Observações e pedidos de pesquisa"**, onde o criador diz o que mais quer que seja pesquisado, cola links ou textos. Cada pedido vira uma linha da lista, marcada **"Você"** (seu pedido / seu link) e com a opção de remover, e passa pela triagem e pela conta da cota. Nas fontes previstas, o raio-x virou "Comentários do grupo".
@@ -365,6 +371,10 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
 - **P0** **Modos de escrita** (decisão de 2026-12-01), escolhidos no **Briefing**. São independentes do framework: o framework define a estrutura, e o modo define **como o texto soa**. Exemplos:
   - **Formal:** texto limpo e correto.
   - **Falado (para voz de IA):** escrito como um humano fala, com pausas, hesitações, travadas, repetições, autocorreções e frases incompletas. O criador usa voz de IA para ler o roteiro e quer o resultado o mais humano possível, porque ninguém fala tudo certinho, como um robô. A lista de modos será refinada com o usuário.
+  - O usuário prefere **poucos modos** (2026-12-06). Sugestões em avaliação:
+    - **Falado para a própria voz:** o criador grava lendo, sem hesitações artificiais. Frases curtas e respiráveis, com marcas de ênfase e pausa.
+    - **Narração documental:** dá nome ao modo que já existe quando não há opinião.
+  - **Skills de escrita:** o usuário manda quando o resto estiver no jeito, depois de garimpar as que valem a pena.
 
 ### 4.8 Agentes
 Toda a criação acontece **em etapas**, e o usuário avança de uma para a outra.
@@ -474,8 +484,8 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 - **Canvas embutido** e rebaixado (raio 18), como a área principal das outras telas.
 - **Zoom** em pílula pequena e **minimapa** em card com relevo; a vista atual aparece em `evidence`, sem o laranja do conteúdo.
 
-**Personalização das barras (proposta de 2026-12-06, em validação).** O tema do app é o padrão, mas as barras podem **acompanhar o conteúdo**: a mesma estrutura da C, com o fundo, as superfícies e o acento do estilo do vídeo (no exemplo, grafite e laranja; a etapa atual, a ferramenta ativa, o minimapa e "Apresentar" passam para o acento).
-- **Ajustes › Aparência › Barras da apresentação:** Tema do app (padrão) · Acompanhar o conteúdo. Vale para todas as apresentações.
+**Personalização das barras (aprovada em 2026-12-06).** O tema do app é o padrão, mas as barras podem **acompanhar o conteúdo**: a mesma estrutura da C, com o fundo, as superfícies e o acento do estilo do vídeo (no exemplo, grafite e laranja; a etapa atual, a ferramenta ativa, o minimapa e "Apresentar" passam para o acento).
+- **Ajustes › Aparência › Barras da apresentação:** Tema do app (padrão) · Acompanhar o conteúdo. Vale para todas as apresentações. Fica num cartão "Apresentação", abaixo de Leitura, desenhado nas telas de Aparência clara e escura.
 - **Apresentação › Estilo › Barras nesta apresentação:** Seguir os Ajustes (padrão) · Tema do app · Do conteúdo. Muda só aquele vídeo.
 - Ao acompanhar o conteúdo, as barras mudam junto quando um capítulo tem estilo próprio.
 - **Proteção de contraste:** se as cores do conteúdo deixarem ícones ou textos ilegíveis, as barras voltam ao tema do app, e o painel Estilo avisa.
