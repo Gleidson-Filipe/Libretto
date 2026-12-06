@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T00:00:00Z",
+  "title": "Design System: Libretto",
+  "extensions": {
+    "colorMeta": {
+      "stone-light": { "role": "neutral", "displayName": "Pedra (claro)", "tonalRamp": ["#1E1F1E", "#3B3D3A", "#61635E", "#878A83", "#B4B6B0", "#C9CBC6", "#E3E4E1", "#F5F6F2"] },
+      "stone-dark": { "role": "neutral", "displayName": "Pedra (escuro)", "tonalRamp": ["#070807", "#0B0C0B", "#161716", "#20211F", "#242523", "#2E302D", "#3B3D3A", "#575955"] },
+      "evidence-light": { "role": "primary", "displayName": "Verde Evidência (claro)", "tonalRamp": ["#123A22", "#1D5232", "#2D7549", "#3F8F5E", "#5AAB78", "#72C892", "#A8DDBB", "#DDF2E5"] },
+      "evidence-dark": { "role": "primary", "displayName": "Verde Evidência (escuro)", "tonalRamp": ["#123A22", "#1D5232", "#2D7549", "#3F8F5E", "#5AAB78", "#72C892", "#A8DDBB", "#DDF2E5"] },
+      "signal-green": { "role": "primary", "displayName": "Verde Sinal" },
+      "caution-light": { "role": "secondary", "displayName": "Âmbar Atenção (claro)", "tonalRamp": ["#3D2800", "#5E3E00", "#875800", "#A87014", "#C68E2E", "#E0AE4A", "#EFD08F", "#F8EBCF"] },
+      "caution-dark": { "role": "secondary", "displayName": "Âmbar Atenção (escuro)" },
+      "rail-light": { "role": "neutral", "displayName": "Trilho" },
+      "groove-dark": { "role": "neutral", "displayName": "Sulco (escuro)" },
+      "groove-light": { "role": "neutral", "displayName": "Sulco (claro)" },
+      "key-gap-dark": { "role": "neutral", "displayName": "Vão da tecla (escuro)" },
+      "key-gap-light": { "role": "neutral", "displayName": "Vão da tecla (claro)" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Título da tela." },
+      "headline": { "displayName": "Headline", "purpose": "Título de seção dentro da tela." },
+      "title": { "displayName": "Title", "purpose": "Item de lista, cabeçalho de cartão, rótulo de botão." },
+      "body": { "displayName": "Body", "purpose": "Texto corrido do app." },
+      "body-editor": { "displayName": "Body do editor", "purpose": "Texto do roteiro, ajustável em Aparência." },
+      "label": { "displayName": "Label", "purpose": "Metadados e filtros." },
+      "caption": { "displayName": "Caption", "purpose": "Rótulos de campo e etiquetas." },
+      "number": { "displayName": "Number", "purpose": "Toda quantidade e todo tempo, tabular." }
+    },
+    "shadows": [
+      { "name": "relief-control", "value": "-2px -2px 5px var(--sh-light), 2px 2px 5px var(--sh-dark)", "purpose": "Cartões, botões secundários e item selecionado." },
+      { "name": "pill-halo-dark", "value": "0 -5px 16px #FFFFFF14, 0 6px 14px #000000A6", "purpose": "Halo da pílula no escuro; sombra de baixo separada por tecla." },
+      { "name": "pill-halo-light", "value": "0 -5px 16px #FFFFFF, 0 6px 14px #00000029", "purpose": "Halo da pílula no claro." },
+      { "name": "key-pressed-drop-dark", "value": "0 2px 5px #00000038", "purpose": "Única sombra da tecla apertada (escuro)." },
+      { "name": "key-pressed-drop-light", "value": "0 2px 5px #0000000F", "purpose": "Única sombra da tecla apertada (claro)." },
+      { "name": "sunken", "value": "inset 2px 2px 3px #00000073, inset 3.5px 3.5px 6px #00000033, inset -1.5px -1.5px 2px #FFFFFF1A", "purpose": "Campos, editor e canvas." },
+      { "name": "state-glow", "value": "0 0 8px #72C89259", "purpose": "Sulco aceso no hover e rótulo da tecla apertada." }
+    ],
+    "motion": [],
+    "breakpoints": [
+      { "name": "window-default", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário (escuro)",
+      "kind": "button",
+      "refersTo": "button-primary-dark",
+      "description": "Face clara num sulco escuro de 2 px; uma por tela.",
+      "html": "<span class=\"ds-groove\"><button class=\"ds-btn-primary\">Criar título com este grupo</button></span>",
+      "css": ".ds-groove{display:inline-block;padding:2px;border-radius:14px;background:#0B0C0B;box-shadow:0 1px 0 #FFFFFF14,inset 0 1px 2px #00000080;transition:background .15s,box-shadow .15s} .ds-groove:hover{background:#72C892;box-shadow:0 0 8px #72C89259} .ds-btn-primary{font:600 13px Geist,sans-serif;color:#171817;padding:9px 14px;border:0;border-radius:12px;background:linear-gradient(#F4F5F1,#CFD1CC);box-shadow:inset 0 1px .5px #FFFFFFCC,0 1px 2px #00000099;cursor:pointer} .ds-btn-primary:focus-visible{outline:2px solid #72C892;outline-offset:3px}"
+    },
+    {
+      "name": "Botão secundário (escuro)",
+      "kind": "button",
+      "refersTo": "button-secondary-dark",
+      "description": "Botão de ação com sulco; o sulco acende em verde no hover.",
+      "html": "<span class=\"ds-groove2\"><button class=\"ds-btn-secondary\">Dobra de nicho</button></span>",
+      "css": ".ds-groove2{display:inline-block;padding:2px;border-radius:14px;background:#0B0C0B;box-shadow:0 1px 0 #FFFFFF14,inset 0 1px 2px #00000080;transition:background .15s,box-shadow .15s} .ds-groove2:hover{background:#72C892;box-shadow:0 0 8px #72C89259} .ds-btn-secondary{font:500 13px Geist,sans-serif;color:#EDEDEB;padding:9px 12px;border:0;border-radius:12px;background:linear-gradient(#3B3D3A,#252725);box-shadow:inset 0 1px .5px #FFFFFF1F,0 1px 2px #00000080;cursor:pointer} .ds-btn-secondary:focus-visible{outline:2px solid #72C892;outline-offset:3px}"
+    },
+    {
+      "name": "Pílula de teclas (escuro)",
+      "kind": "nav",
+      "refersTo": "selector-key-pressed-dark",
+      "description": "Seletor com divisórias; a opção ativa afunda num vão de 1,5 px com o rótulo aceso em verde.",
+      "html": "<div class=\"ds-pill\"><button>Outliers</button><i></i><span class=\"ds-gap\"><button class=\"on\">Grupo</button></span><i></i><button class=\"off\">Título</button></div>",
+      "css": ".ds-pill{display:inline-flex;align-items:stretch;border-radius:12px;background:linear-gradient(#353734,#262826);box-shadow:0 -5px 16px #FFFFFF14,0 6px 14px #000000A6,inset 0 1px 1px #FFFFFF29;overflow:hidden} .ds-pill i{width:1.5px;background:#0B0C0B;box-shadow:1px 0 0 #FFFFFF12} .ds-pill button{font:500 13px Geist,sans-serif;color:#ABADA8;background:none;border:0;padding:10px 18px;cursor:pointer} .ds-pill button:hover{color:#EDEDEB} .ds-pill button.off{color:#8F918C;opacity:.55;cursor:default} .ds-gap{display:flex;padding:1.5px;background:#070807} .ds-gap button.on{color:#72C892;text-shadow:0 0 8px #72C89273;border-radius:3px;background:linear-gradient(#222322,#2E302D);padding:8.5px 16.5px}"
+    },
+    {
+      "name": "Trilho de etapas",
+      "kind": "nav",
+      "refersTo": "rail-key-active",
+      "description": "Coluna escura com as etapas; a atual fica afundada.",
+      "html": "<nav class=\"ds-rail\"><a>Descobrir</a><a class=\"on\">Briefing</a><a>Pesquisa</a><a>Roteiro</a></nav>",
+      "css": ".ds-rail{display:flex;flex-direction:column;gap:6px;width:88px;padding:10px 8px;border-radius:20px;background:#161716} .ds-rail a{font:500 11.5px Geist,sans-serif;color:#8E908B;text-align:center;padding:14px 4px;border-radius:14px;cursor:pointer} .ds-rail a:hover{color:#F0F0EE} .ds-rail a.on{color:#F0F0EE;font-weight:600;background:#161716;box-shadow:inset 2px 2px 4px #050505,inset -2px -2px 4px #232523}"
+    },
+    {
+      "name": "Campo rebaixado (claro)",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Campo de busca afundado na superfície.",
+      "html": "<input class=\"ds-field\" placeholder=\"Buscar projeto\">",
+      "css": ".ds-field{font:400 13px Geist,sans-serif;color:#171817;background:#DCDDDA;border:0;border-radius:10px;padding:10px 16px;box-shadow:inset 2px 2px 4px #A7AAA48C,inset -2px -2px 4px #FFFFFFD9;outline:none} .ds-field::placeholder{color:#61635E} .ds-field:focus-visible{box-shadow:inset 2px 2px 4px #A7AAA48C,inset -2px -2px 4px #FFFFFFD9,0 0 0 2px #2D7549}"
+    },
+    {
+      "name": "Cartão em relevo (claro)",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Mesma cor da tela, separado só pelo relevo.",
+      "html": "<div class=\"ds-card\"><b>Parei de responder o chefe às 22h</b><span>Long-form · ~9 min</span></div>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;background:#E3E4E1;box-shadow:-2px -2px 5px #FFFFFFD9,2px 2px 5px #A7AAA48C;font:400 12px Geist,sans-serif;color:#50524D} .ds-card b{font:600 13px Geist,sans-serif;color:#171817}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A fileira de teclas",
+    "overview": "O Libretto é uma mesa de trabalho de um criador só, e a interface se comporta como um painel de teclas físicas. O que pode ser clicado está em relevo, o que está ativo está afundado, e as áreas de trabalho ficam rebaixadas na própria superfície.",
+    "keyCharacteristics": [
+      "Uma superfície em cinza-pedra, com relevo de sombra dupla e curvas suaves.",
+      "Trilho de etapas escuro nos dois temas, com a etapa atual afundada.",
+      "Cor só para estado: verde para evidência e seleção, âmbar para atenção.",
+      "Seletores em pílula com divisórias; a opção ativa é uma tecla apertada num vão, com o rótulo aceso em verde.",
+      "Botões de ação com sulco de 2 px; no hover, o sulco acende em verde.",
+      "Geist na interface, Geist Mono tabular em todo número."
+    ],
+    "rules": [
+      { "name": "The Light-Means-State Rule", "body": "Verde e âmbar só aparecem quando algo tem estado. Nunca como decoração.", "section": "colors" },
+      { "name": "The Two Greens Rule", "body": "O verde de texto pequeno é evidence do tema; o verde que brilha é signal-green.", "section": "colors" },
+      { "name": "The Mono-Is-Measure Rule", "body": "Número comparável vai em Geist Mono tabular. Texto nunca vai em mono.", "section": "typography" },
+      { "name": "The Soft-Curve Rule", "body": "Relevo é curva larga e macia; filete nítido e borda dura não contam.", "section": "elevation" },
+      { "name": "The Pressed-Casts-Nothing Rule", "body": "O que está afundado quase não faz sombra para fora.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do manter uma fonte de luz só, no alto à esquerda, em todo relevo.",
+      "Do colocar a tecla ativa num vão de 1,5 px com fundo chapado e deixar a profundidade vir do vão e do degradê da face.",
+      "Do separar por tecla a sombra de uma pílula: a tecla em cima projeta a sombra cheia, e a apertada, só 0/2 com blur 5.",
+      "Do ajustar o tema claro com valores próprios (vão #878A83, face #E8E9E5 → #F5F6F2) em vez de clarear os do escuro.",
+      "Do usar Geist Mono tabular em todo número comparável.",
+      "Do manter o trilho escuro nos dois temas."
+    ],
+    "donts": [
+      "Don't usar filete nítido, linha preta ou borda dura para fazer relevo.",
+      "Don't pôr sombra interna por cima da face da tecla apertada.",
+      "Don't usar verde ou âmbar como decoração.",
+      "Don't pôr sulco em guias, segmentos, filtros, itens selecionados, teclas de atalho ou interruptores; o sulco é só de botão de ação.",
+      "Don't fazer da área principal uma pilha de cartões brancos com sombra sobre um fundo plano.",
+      "Don't usar signal-green como única pista de legibilidade em texto pequeno sobre fundo claro."
+    ]
+  }
+}

@@ -1331,25 +1331,7 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "Fm90V",
-                                          "name": "Ideia",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "GpVU3",
-                                          "name": "Pesquisa",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "r0qb2Z",
+                                          "id": "cfW0s",
                                           "name": "Briefing",
                                           "fill": "$text-2",
                                           "width": 6,
@@ -1358,8 +1340,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "quZCj",
-                                          "name": "Opinião",
+                                          "id": "jbL5Q",
+                                          "name": "Pesquisa",
                                           "fill": "$text-2",
                                           "width": 6,
                                           "height": 6
@@ -1367,28 +1349,10 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "xBT5x",
+                                          "id": "vTOpc",
                                           "name": "Roteiro",
                                           "fill": "$text-1",
                                           "width": 18,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "cS4ly",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "r89Eca",
-                                          "name": "Exportar",
-                                          "fill": "$line",
-                                          "width": 6,
                                           "height": 6
                                         }
                                       ]
@@ -1517,8 +1481,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "o9yen8",
-                                          "name": "Ideia",
+                                          "id": "wrtvt",
+                                          "name": "Briefing",
                                           "fill": "$text-2",
                                           "width": 6,
                                           "height": 6
@@ -1526,7 +1490,7 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "zuLUz",
+                                          "id": "bSDzp",
                                           "name": "Pesquisa",
                                           "fill": "$text-1",
                                           "width": 18,
@@ -1535,44 +1499,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "clpvb",
-                                          "name": "Briefing",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "ysCUp",
-                                          "name": "Opinião",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "mln0W",
+                                          "id": "JCb3G",
                                           "name": "Roteiro",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "wo0Wu",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "hFyQg",
-                                          "name": "Exportar",
                                           "fill": "$line",
                                           "width": 6,
                                           "height": 6
@@ -1703,25 +1631,7 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "BBas9",
-                                          "name": "Ideia",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "gYqDQ",
-                                          "name": "Pesquisa",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "qWcPW",
+                                          "id": "p5ery4",
                                           "name": "Briefing",
                                           "fill": "$text-1",
                                           "width": 18,
@@ -1730,8 +1640,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "r85jD",
-                                          "name": "Opinião",
+                                          "id": "UwqaU",
+                                          "name": "Pesquisa",
                                           "fill": "$line",
                                           "width": 6,
                                           "height": 6
@@ -1739,26 +1649,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "Lv0vj",
+                                          "id": "XwLuY",
                                           "name": "Roteiro",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "Zxz1u",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "oxgpu",
-                                          "name": "Exportar",
                                           "fill": "$line",
                                           "width": 6,
                                           "height": 6
@@ -1874,7 +1766,7 @@
                                       "id": "c6RYZ",
                                       "name": "Etapa atual",
                                       "fill": "$text-1",
-                                      "content": "Ideia",
+                                      "content": "Tópicos",
                                       "fontFamily": "$font-ui",
                                       "fontSize": 12.5,
                                       "fontWeight": "500"
@@ -1889,64 +1781,28 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "FShCY",
-                                          "name": "Ideia",
+                                          "id": "nXu8G",
+                                          "name": "Briefing",
+                                          "fill": "$text-2",
+                                          "width": 6,
+                                          "height": 6
+                                        },
+                                        {
+                                          "type": "rectangle",
+                                          "cornerRadius": 3,
+                                          "id": "vRjQc",
+                                          "name": "Pesquisa",
+                                          "fill": "$text-2",
+                                          "width": 6,
+                                          "height": 6
+                                        },
+                                        {
+                                          "type": "rectangle",
+                                          "cornerRadius": 3,
+                                          "id": "OIc96",
+                                          "name": "Tópicos",
                                           "fill": "$text-1",
                                           "width": 18,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "azoge",
-                                          "name": "Pesquisa",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "xbS48",
-                                          "name": "Briefing",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "nQNtT",
-                                          "name": "Opinião",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "MJhEa",
-                                          "name": "Roteiro",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "f9pdG",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "a3sw5b",
-                                          "name": "Exportar",
-                                          "fill": "$line",
-                                          "width": 6,
                                           "height": 6
                                         }
                                       ]
@@ -47998,7 +47854,12 @@
                                   "name": "Miniatura",
                                   "width": 56,
                                   "height": 32,
-                                  "fill": "$bg",
+                                  "fill": {
+                                    "type": "image",
+                                    "enabled": true,
+                                    "url": "https://images.unsplash.com/photo-1589563040370-9af3d416888b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4NDM0ODN8MHwxfHJhbmRvbXx8fHx8fHx8fDE3OTU5ODM0NTV8&ixlib=rb-4.1.0&q=80&w=1080",
+                                    "mode": "cover"
+                                  },
                                   "cornerRadius": 6
                                 },
                                 {
@@ -56011,7 +55872,7 @@
                                               "id": "j58VrG",
                                               "name": "Rótulo",
                                               "fill": "$text-2",
-                                              "content": "Formal",
+                                              "content": "Documental",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 12.5,
                                               "fontWeight": "500"
@@ -56021,7 +55882,7 @@
                                               "id": "eosAP",
                                               "name": "Detalhe",
                                               "fill": "$text-3",
-                                              "content": "texto limpo e correto",
+                                              "content": "texto limpo, tom de documentário",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 11.5,
                                               "fontWeight": "normal"
@@ -56089,7 +55950,7 @@
                                               "id": "G6KeUX",
                                               "name": "Rótulo",
                                               "fill": "$text-1",
-                                              "content": "Falado, para voz de IA",
+                                              "content": "Falado",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 12.5,
                                               "fontWeight": "600"
@@ -56099,7 +55960,7 @@
                                               "id": "dAsiK",
                                               "name": "Detalhe",
                                               "fill": "$text-3",
-                                              "content": "pausas, hesitações, repetições",
+                                              "content": "voz de IA: pausas e hesitações",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 11.5,
                                               "fontWeight": "normal"
@@ -108439,25 +108300,7 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "WA45O",
-                                          "name": "Ideia",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "O4pZX",
-                                          "name": "Pesquisa",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "Gzpri",
+                                          "id": "I5qaxX",
                                           "name": "Briefing",
                                           "fill": "$text-2",
                                           "width": 6,
@@ -108466,8 +108309,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "kxbjz",
-                                          "name": "Opinião",
+                                          "id": "U5Be9V",
+                                          "name": "Pesquisa",
                                           "fill": "$text-2",
                                           "width": 6,
                                           "height": 6
@@ -108475,28 +108318,10 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "tqt43",
+                                          "id": "U84pY",
                                           "name": "Roteiro",
                                           "fill": "$text-1",
                                           "width": 18,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "aQ4sY",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "FZygY",
-                                          "name": "Exportar",
-                                          "fill": "$line",
-                                          "width": 6,
                                           "height": 6
                                         }
                                       ]
@@ -108625,8 +108450,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "m3imhc",
-                                          "name": "Ideia",
+                                          "id": "EJ6Aa",
+                                          "name": "Briefing",
                                           "fill": "$text-2",
                                           "width": 6,
                                           "height": 6
@@ -108634,7 +108459,7 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "LJmh2",
+                                          "id": "gYtoz",
                                           "name": "Pesquisa",
                                           "fill": "$text-1",
                                           "width": 18,
@@ -108643,44 +108468,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "QIpMT",
-                                          "name": "Briefing",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "y7LTmR",
-                                          "name": "Opinião",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "nAzL3",
+                                          "id": "l3qFDJ",
                                           "name": "Roteiro",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "P7NuK",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "JxSmv",
-                                          "name": "Exportar",
                                           "fill": "$line",
                                           "width": 6,
                                           "height": 6
@@ -108811,25 +108600,7 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "jrHVU",
-                                          "name": "Ideia",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "OdHAj",
-                                          "name": "Pesquisa",
-                                          "fill": "$text-2",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "bQa9N",
+                                          "id": "oPK1Z",
                                           "name": "Briefing",
                                           "fill": "$text-1",
                                           "width": 18,
@@ -108838,8 +108609,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "QkC5R",
-                                          "name": "Opinião",
+                                          "id": "Wyzsu",
+                                          "name": "Pesquisa",
                                           "fill": "$line",
                                           "width": 6,
                                           "height": 6
@@ -108847,26 +108618,8 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "fbxmX",
+                                          "id": "XZO8Y",
                                           "name": "Roteiro",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "N4DYJ",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "ApJIA",
-                                          "name": "Exportar",
                                           "fill": "$line",
                                           "width": 6,
                                           "height": 6
@@ -108982,7 +108735,7 @@
                                       "id": "nOkmk",
                                       "name": "Etapa atual",
                                       "fill": "$text-1",
-                                      "content": "Ideia",
+                                      "content": "Tópicos",
                                       "fontFamily": "$font-ui",
                                       "fontSize": 12.5,
                                       "fontWeight": "500"
@@ -108997,64 +108750,28 @@
                                         {
                                           "type": "rectangle",
                                           "cornerRadius": 3,
-                                          "id": "T8B7l",
-                                          "name": "Ideia",
+                                          "id": "Y97DZg",
+                                          "name": "Briefing",
+                                          "fill": "$text-2",
+                                          "width": 6,
+                                          "height": 6
+                                        },
+                                        {
+                                          "type": "rectangle",
+                                          "cornerRadius": 3,
+                                          "id": "ZGT4K",
+                                          "name": "Pesquisa",
+                                          "fill": "$text-2",
+                                          "width": 6,
+                                          "height": 6
+                                        },
+                                        {
+                                          "type": "rectangle",
+                                          "cornerRadius": 3,
+                                          "id": "vsBJl",
+                                          "name": "Tópicos",
                                           "fill": "$text-1",
                                           "width": 18,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "Jn1jg",
-                                          "name": "Pesquisa",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "q2PHX",
-                                          "name": "Briefing",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "zfVQk",
-                                          "name": "Opinião",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "XwDYd",
-                                          "name": "Roteiro",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "hjEQn",
-                                          "name": "Editor",
-                                          "fill": "$line",
-                                          "width": 6,
-                                          "height": 6
-                                        },
-                                        {
-                                          "type": "rectangle",
-                                          "cornerRadius": 3,
-                                          "id": "WrvEi",
-                                          "name": "Exportar",
-                                          "fill": "$line",
-                                          "width": 6,
                                           "height": 6
                                         }
                                       ]
@@ -124317,7 +124034,12 @@
                                   "name": "Miniatura",
                                   "width": 56,
                                   "height": 32,
-                                  "fill": "$bg",
+                                  "fill": {
+                                    "type": "image",
+                                    "enabled": true,
+                                    "url": "https://images.unsplash.com/photo-1589563040370-9af3d416888b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4NDM0ODN8MHwxfHJhbmRvbXx8fHx8fHx8fDE3OTU5ODM0NTV8&ixlib=rb-4.1.0&q=80&w=1080",
+                                    "mode": "cover"
+                                  },
                                   "cornerRadius": 6
                                 },
                                 {
@@ -153084,7 +152806,7 @@
                                               "id": "xF5hc",
                                               "name": "Rótulo",
                                               "fill": "$text-2",
-                                              "content": "Formal",
+                                              "content": "Documental",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 12.5,
                                               "fontWeight": "500"
@@ -153094,7 +152816,7 @@
                                               "id": "Gp6dk",
                                               "name": "Detalhe",
                                               "fill": "$text-3",
-                                              "content": "texto limpo e correto",
+                                              "content": "texto limpo, tom de documentário",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 11.5,
                                               "fontWeight": "normal"
@@ -153162,7 +152884,7 @@
                                               "id": "Plyad",
                                               "name": "Rótulo",
                                               "fill": "$text-1",
-                                              "content": "Falado, para voz de IA",
+                                              "content": "Falado",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 12.5,
                                               "fontWeight": "600"
@@ -153172,7 +152894,7 @@
                                               "id": "Zexou",
                                               "name": "Detalhe",
                                               "fill": "$text-3",
-                                              "content": "pausas, hesitações, repetições",
+                                              "content": "voz de IA: pausas e hesitações",
                                               "fontFamily": "$font-ui",
                                               "fontSize": 11.5,
                                               "fontWeight": "normal"

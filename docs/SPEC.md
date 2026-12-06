@@ -368,12 +368,10 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
 - **Pendente:** o usuário pode indicar skills prontas para instalar como base
 - **P1** O usuário pode criar e editar os próprios frameworks
 - **P1** Combinar frameworks (por exemplo, a estrutura de Schwartz com um hook narrativo)
-- **P0** **Modos de escrita** (decisão de 2026-12-01), escolhidos no **Briefing**. São independentes do framework: o framework define a estrutura, e o modo define **como o texto soa**. Exemplos:
-  - **Formal:** texto limpo e correto.
-  - **Falado (para voz de IA):** escrito como um humano fala, com pausas, hesitações, travadas, repetições, autocorreções e frases incompletas. O criador usa voz de IA para ler o roteiro e quer o resultado o mais humano possível, porque ninguém fala tudo certinho, como um robô. A lista de modos será refinada com o usuário.
-  - O usuário prefere **poucos modos** (2026-12-06). Sugestões em avaliação:
-    - **Falado para a própria voz:** o criador grava lendo, sem hesitações artificiais. Frases curtas e respiráveis, com marcas de ênfase e pausa.
-    - **Narração documental:** dá nome ao modo que já existe quando não há opinião.
+- **P0** **Modos de escrita** (decisão de 2026-12-01, enxugada em 2026-12-06), escolhidos no **Briefing**. São independentes do framework: o framework define a estrutura, e o modo define **como o texto soa**. O usuário quer poucos modos ("faça como for mais conciso"). Por isso, são **dois**:
+  - **Documental:** texto limpo, em tom de documentário. Absorve o antigo "Formal" e é o que sai quando não há opinião.
+  - **Falado:** escrito como um humano fala, com pausas, hesitações, travadas, repetições, autocorreções e frases incompletas. O criador usa voz de IA para ler o roteiro e quer o resultado o mais humano possível, porque ninguém fala tudo certinho, como um robô.
+  - Um modo "falado para a própria voz" foi sugerido e ficou de fora, para manter a lista curta.
   - **Skills de escrita:** o usuário manda quando o resto estiver no jeito, depois de garimpar as que valem a pena.
 
 ### 4.8 Agentes

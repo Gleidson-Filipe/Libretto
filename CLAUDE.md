@@ -122,11 +122,23 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
   Pílulas sem tecla apertada (funil do Mapa e das Ideias, zoom) continuam com a sombra única. Se aprovar, levar o bloco para as telas `Ajustes / Aparência` (clara e escura), mas só com ordem dele.
 - **Design aprovado no conjunto (2026-12-06):** "por mim as telas já estão boas em design; se tiver mudança, serão pormenores". Não é preciso revisar tela por tela. Respostas do mesmo dia:
   - **Barras acompanhando o conteúdo:** aprovadas ("tá ótimo"). O cartão **Apresentação › Barras da apresentação** ("Tema do app" | "Acompanhar o conteúdo") foi para `Ajustes / Aparência`, clara e escura, a pedido do usuário. O subtítulo da tela agora diz que o conteúdo de cada apresentação segue o painel Estilo.
-  - **Modos de escrita:** ele quer poucos. Sugeri "Falado para a própria voz" e "Narração documental" (SPEC §4.7).
+  - **Modos de escrita:** decididos em 2026-12-06 ("faça como for mais conciso"). São dois: **Documental**, que absorve o Formal, e **Falado**, para voz de IA (SPEC §4.7). O Briefing já foi atualizado nos dois temas.
   - **Skills de escrita:** ele manda quando o resto estiver no jeito.
   - **Transcrições do grupo:** viraram P0, com gestão de memória. Fica só um resumo de cobertura por vídeo, e o texto bruto vai para um cache temporário apagado depois do resumo (SPEC §4.5).
   
-  **Próximo:** a revisão final do impeccable e o `DESIGN.md`. Depois, a Fase 2.
+  **Revisão final do impeccable feita (2026-12-06):** nota 26/40 (Aceitável), registrada em `.impeccable/critique/`. Prioridades:
+  - **P1:** rótulo #72C892 da tecla apertada no tema claro com contraste de ~1,9:1, uma escolha do usuário;
+  - **P1:** faltam estados de erro, vazio e cota;
+  - **P2:** controles só de ícone na apresentação, no Briefing e nos Tópicos;
+  - **P2:** sobras de decisões antigas ("Ideia" e 7 pontos em Projetos, modos de escrita antigos no Briefing, hovers congelados, miniatura vazia na Dobra do Título);
+  - **P3:** relevo em três níveis no Título.
+  
+  O usuário pediu "só o que realmente for necessário". **Aplicado em 2026-12-06:**
+  - progresso de Projetos com 3 pontos (Briefing, Pesquisa, Roteiro ou Tópicos), sem a etapa "Ideia", nos dois temas;
+  - modos de escrita no Briefing;
+  - miniatura da Dobra no Título, nos dois temas.
+  
+  **Ficaram de fora:** os rótulos dos ícones (viram dicas com nome e atalho no código), o relevo do Título e os hovers congelados. **Ainda em aberto:** os estados de erro e vazio, que entram na Fase 2, e o verde do rótulo no tema claro, sobre o qual o usuário perguntou o motivo. **`DESIGN.md` gerado** na raiz, junto com `.impeccable/design.json`, a partir das variáveis do pen e da SPEC §4.14. O North Star é "A fileira de teclas". **Próximo:** o usuário escolhe quais correções da revisão entram, e depois vem a Fase 2.
 - **Telas no pen** (tema claro, dados fictícios), em cinco linhas na ordem do fluxo, cada uma com um rótulo grande:
   - **1 · Início** (y=160): `Projetos — claro (50 roteiros)`.
   - **2 · Descobrir** (y=1420): `Descobrir / Outliers — sem tema` → `— nicho todo` (seleção + "Comparar no Grupo") → `Descobrir / Grupo — comparar e garimpar` → `Descobrir / Título — criar o título vencedor` → `Descobrir / Ficha do título + tipo de vídeo` → `Descobrir / Título — raio-x completo` (aprovado em 2026-12-02) → `Descobrir / Título — dobra de nicho` (aprovada em 2026-12-02; as antigas `Raio-x` e `Dobra de nicho` foram para o Arquivo) → apoio: Mapa do nicho, Mapa — formatos, Ideias salvas (todas com o topo do funil e "Apoio" ativo).
@@ -188,7 +200,7 @@ Fluxo **encadeado**: cada tela responde à anterior. **Perfil** → **Descobrir*
 - **Escrita:** só um **loading dentro do editor**; o texto aparece quando termina, e o criador pode usar o resto do programa enquanto isso. Não há tela de acompanhamento dos agentes. Editor com guias **Roteiro · Fontes** (sem "Alterações dos agentes").
 - **Método de Assunto:** Daniel Faraday (âncora/aposta, outliers 5–500×, últimos 6 meses, >10 mil views, 4 verificações, escada de sofisticação) + **tema/ângulo/formato de Diego Alex** (youtube.com/watch?v=PmGb89ei-Pk). Por isso: **Formato** (estrutura + fórmula do título + padrão da thumb) na classificação e na ficha; tabela de **Formatos** no Mapa (em alta / estável / saturando); dobra de nicho com **dois modos** (trocar as variáveis / trocar o ângulo, com personagem de autoridade); cada ideia do banco com **três thumbnails de referência** (formato, âncora, aposta). SPEC §4.3.
 - **Etapas do projeto (2026-12-01):** **Briefing → Pesquisa → Roteiro** (+ Apresentação no Guia). O projeto nasce quando o **título vencedor** está pronto no Descobrir, já com o **tipo de vídeo** (Short / Long-form / Guia) e o **grupo de vídeos de referência**. O **Briefing** é a prévia do conteúdo (ideia central, problema, assuntos, argumentos, mensagem: são exemplos, não regra), montada com os dados do grupo e dos comentários **sem copiar** nada, para achar oportunidade. É nele que entram a opinião e as experiências do criador e o **modo de escrita**. A Pesquisa vem depois, aprofunda o conteúdo e tem **pesquisa personalizada**. O **editor** é a etapa Roteiro; **Exportar** é um botão.
-- **Modos de escrita (SPEC §4.7):** independentes do framework. Exemplos: Formal e **Falado para voz de IA** (pausas, hesitações, repetições, autocorreções; o mais humano possível).
+- **Modos de escrita (SPEC §4.7):** independentes do framework. São só dois: **Documental** (texto limpo, tom de documentário) e **Falado**, para voz de IA (pausas, hesitações, repetições, autocorreções; o mais humano possível).
 - **Duração:** **Livre** ou **Com tempo** (alvo aproximado), escolhida **depois da pesquisa** na tela "Antes de escrever". O agente avisa quando o alvo não combina com o material (ex.: pesquisa pesada + 3 min) e oferece alternativas. O editor só mostra alvo e estimativa.
 - **Hook:** no máximo ~10 s, salvo cena de alta carga emocional.
 - **Tudo o que a IA gera é editável à mão**, principalmente títulos ("Editar" ao lado de "Ver alternativas").
