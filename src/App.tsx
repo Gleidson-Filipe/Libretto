@@ -1,0 +1,267 @@
+import { Suspense, lazy, useEffect, useState, type ComponentType } from "react";
+import {
+  LayoutGrid, Telescope, Lightbulb, Search, PenLine, ListTree, Settings2, ChevronRight, Minus, Square, X, type LucideIcon,
+} from "lucide-react";
+import { Discover, useDiscover } from "./features/discover/Discover";
+import { DiscoverPanel } from "./features/discover/DiscoverPanel";
+import { channelOf, useProfiles } from "./lib/profile";
+import { Projects, ProjectsPanel, type Situation } from "./features/projects/Projects";
+import type { Format } from "./features/projects/data";
+import { appWindow } from "./lib/window";
+import { applyReadingPrefs } from "./features/settings/prefs";
+import { loadProject, patchProject, type ProjectDoc } from "./lib/projectDoc";
+import { startRoute, ver, type OpenProject, type ProjectStep, type Route, type ScreenProps, type Theme } from "./app/route";
+
+/* Cada área do projeto e os Ajustes carregam sob demanda: uma falha numa área não derruba as outras. */
+const Briefing = lazy(() => import("./features/briefing/Briefing"));
+const Research = lazy(() => import("./features/research/Research"));
+const Script = lazy(() => import("./features/script/Script"));
+const Topics = lazy(() => import("./features/guide/Topics"));
+const Settings = lazy(() => import("./features/settings/Settings"));
+
+const stepScreens: Record<ProjectStep, ComponentType<ScreenProps>> = {
+  briefing: Briefing,
+  pesquisa: Research,
+  roteiro: Script,
+  topicos: Topics,
+};
+
+/** Projeto de exemplo do pen: "Parei de responder o chefe às 22h e meu trabalho melhorou". */
+const exampleProject: OpenProject = {
+  id: "exemplo",
+  title: "Parei de responder o chefe às 22h e meu trabalho melhorou",
+  kind: ver.includes("topicos") ? "guia" : "long",
+};
+
+function initialTheme(): Theme {
+  // ?ver=claro... / ?ver=escuro... força o tema (só para revisar contra o pen).
+  if (ver.includes("claro")) return "light";
+  if (ver.includes("escuro")) return "dark";
+  const saved = localStorage.getItem("libretto.theme");
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+const stageToStep: Record<string, ProjectStep> = { Briefing: "briefing", Pesquisa: "pesquisa", Roteiro: "roteiro", "Tópicos": "topicos" };
+const stepToStage: Record<ProjectStep, ProjectDoc["stage"]> = { briefing: "Briefing", pesquisa: "Pesquisa", roteiro: "Roteiro", topicos: "Tópicos" };
+const stageOrder = ["Briefing", "Pesquisa", "Roteiro", "Tópicos"];
+const formatToKind = { long: "long", short: "short", guia: "guia" } as const;
+
+/** Moldura: "Barra de título" + "Corpo" (Navegação, Painel da etapa, Área principal). */
+export function App() {
+  const [theme, setThemeState] = useState<Theme>(initialTheme);
+  const [route, setRoute] = useState<Route>(() => startRoute(ver));
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [situation, setSituation] = useState<Situation>("todos");
+  const [format, setFormat] = useState<Format | null>(null);
+  const [project, setProject] = useState<OpenProject>(exampleProject);
+  /** Há um projeto aberto: o trilho mantém as etapas mesmo em Descobrir ou Ajustes. */
+  const [projectOpen, setProjectOpen] = useState(startRoute(ver).area === "projeto");
+  /** Muda a cada projeto aberto: as etapas começam do zero em vez de herdar o estado do anterior. */
+  const [projectKey, setProjectKey] = useState(0);
+  /** Etapas já visitadas ficam montadas (só escondidas), para não perder o que foi editado. */
+  const [visited, setVisited] = useState<Set<ProjectStep>>(() => {
+    const r = startRoute(ver);
+    return new Set(r.area === "projeto" ? [r.step] : []);
+  });
+  const discover = useDiscover();
+  const channel = channelOf(useProfiles().active);
+
+  function openProject(next: OpenProject, step: ProjectStep) {
+    setProject(next);
+    setProjectKey((k) => k + 1);
+    setVisited(new Set([step]));
+    setProjectOpen(true);
+    setRoute({ area: "projeto", step });
+  }
+
+  function setTheme(t: Theme) {
+    setThemeState(t);
+    localStorage.setItem("libretto.theme", t);
+  }
+
+  useEffect(applyReadingPrefs, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      const editing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (e.ctrlKey && e.key.toLowerCase() === "b" && !editing) {
+        e.preventDefault();
+        setPanelOpen((v) => !v);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function openTitle(view: "main" | "raiox" | "dobra") {
+    discover.setTitleOpen(true);
+    discover.setTitleView(view);
+    discover.setStep("titulo");
+  }
+
+  const go = (r: Route) => {
+    if (r.area === "projeto") {
+      setVisited((v) => (v.has(r.step) ? v : new Set(v).add(r.step)));
+      const stage = stepToStage[r.step];
+      void loadProject(project.id).then((p) => {
+        if (p && stageOrder.indexOf(stage) > stageOrder.indexOf(p.stage)) void patchProject(p.id, { stage });
+      });
+    }
+    setRoute(r);
+  };
+  const inProject = route.area === "projeto";
+  const guide = project.kind === "guia";
+
+  const steps: { id: ProjectStep; label: string; icon: LucideIcon }[] = [
+    { id: "briefing", label: "Briefing", icon: Lightbulb },
+    { id: "pesquisa", label: "Pesquisa", icon: Search },
+    guide ? { id: "topicos", label: "Tópicos", icon: ListTree } : { id: "roteiro", label: "Roteiro", icon: PenLine },
+  ];
+
+  const props: ScreenProps = { route, go, panelOpen, setPanelOpen, theme, setTheme, project, ver };
+
+  return (
+    <div className="app">
+      <header className="titlebar" data-tauri-drag-region>
+        <span className="brand" data-tauri-drag-region>
+          libretto
+        </span>
+        <ChevronRight className="sep" />
+        {route.area === "projetos" || route.area === "ajustes" ? (
+          <span className="here" data-tauri-drag-region>
+            {channel.name}
+          </span>
+        ) : (
+          <>
+            <span data-tauri-drag-region>{channel.name}</span>
+            <ChevronRight className="sep" />
+            <span className="here" data-tauri-drag-region>
+              {inProject ? project.title : "Descobrir"}
+            </span>
+          </>
+        )}
+        <button type="button" className="win" onClick={appWindow.minimize} aria-label="Minimizar">
+          <Minus size={15} />
+        </button>
+        <button type="button" className="win" onClick={appWindow.toggleMaximize} aria-label="Maximizar">
+          <Square size={12} />
+        </button>
+        <button type="button" className="win" onClick={appWindow.close} aria-label="Fechar">
+          <X size={15} />
+        </button>
+      </header>
+
+      <div className="body">
+        <nav className="nav" aria-label="Etapas">
+          <div className="rail-block home">
+            <button type="button" className="rail-key" aria-current={route.area === "projetos" ? "page" : undefined} onClick={() => go({ area: "projetos" })}>
+              <LayoutGrid />
+              Projetos
+            </button>
+          </div>
+          <div className="rail-block steps">
+            <button type="button" className="rail-key" aria-current={route.area === "descobrir" ? "page" : undefined} onClick={() => go({ area: "descobrir" })}>
+              <Telescope />
+              Descobrir
+            </button>
+            {projectOpen &&
+              steps.map((s) => {
+                const Icon = s.icon;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className="rail-key"
+                    aria-current={route.area === "projeto" && route.step === s.id ? "page" : undefined}
+                    onClick={() => go({ area: "projeto", step: s.id })}
+                  >
+                    <Icon />
+                    {s.label}
+                  </button>
+                );
+              })}
+            <span className="spacer" />
+            <button type="button" className="rail-key" aria-current={route.area === "ajustes" ? "page" : undefined} onClick={() => go({ area: "ajustes", section: "perfis" })}>
+              <Settings2 />
+              Ajustes
+            </button>
+          </div>
+        </nav>
+
+        {route.area === "descobrir" && (
+          <>
+            {panelOpen && (
+              <aside className="panel" aria-label="Painel do Descobrir">
+                <DiscoverPanel
+                  onContinueIdea={() => openTitle("main")}
+                  onDobra={() => openTitle("dobra")}
+                  onRaioX={() => openTitle("raiox")}
+                  onCollapse={() => setPanelOpen(false)}
+                />
+              </aside>
+            )}
+            <main className="main">
+              <Discover
+                s={discover}
+                onCreateProject={async (title, type, ficha) => {
+                  const id = crypto.randomUUID();
+                  // Grava antes de abrir: o Briefing lê o documento para se montar.
+                  await patchProject(id, { title, kind: type, stage: "Briefing", ficha });
+                  openProject({ id, title, kind: type }, "briefing");
+                  discover.reset();
+                }}
+              />
+            </main>
+          </>
+        )}
+
+        {route.area === "projetos" && (
+          <>
+            {panelOpen && (
+              <aside className="panel" aria-label="Filtros de Projetos">
+                <ProjectsPanel situation={situation} onSituation={setSituation} format={format} onFormat={setFormat} />
+              </aside>
+            )}
+            <main className="main">
+              <Projects
+                situation={situation}
+                format={format}
+                onNewProject={() => {
+                  discover.reset();
+                  setProjectOpen(false);
+                  go({ area: "descobrir" });
+                }}
+                onOpen={(p) => {
+                  const kind = formatToKind[p.format];
+                  const step = (p.stage && stageToStep[p.stage]) || (kind === "guia" ? "topicos" : "roteiro");
+                  openProject({ id: p.id, title: p.title, kind }, step);
+                }}
+              />
+            </main>
+          </>
+        )}
+
+        <Suspense fallback={<main className="main" />}>
+          {(Object.keys(stepScreens) as ProjectStep[])
+            .filter((id) => visited.has(id))
+            .map((id) => {
+              const Screen = stepScreens[id];
+              const active = route.area === "projeto" && route.step === id;
+              return (
+                <div key={`${projectKey}-${id}`} style={{ display: active ? "contents" : "none" }}>
+                  <Screen {...props} />
+                </div>
+              );
+            })}
+          {route.area === "ajustes" && <Settings {...props} />}
+        </Suspense>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,1490 @@
+/* Ajustes (pen: Ajustes / Perfis iWPHj·NiRbi, Novo perfil Q7LGB·lOAyr, IA wlWwG·x5mM1r,
+   Fontes cTX4V·K2uJRm, Aparência gRUP9·CVZhg, Atalhos TveiI·A1v1jS). Prefixo st-. */
+
+/* ---------- Painel: Cabeçalho [14,14,10,14] 16/600 · Seções gap 2, padding [0,6] ---------- */
+
+.st-panel-head {
+  padding: 14px 14px 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.st-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 6px;
+}
+
+/* "Seção / X": padding [9,12], gap 10, r 12, ícone 15 */
+.st-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: left;
+}
+
+.st-section svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.st-section-label {
+  flex: 1;
+}
+
+.st-section-count {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.st-section.on {
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* ---------- Área principal: gap 16, padding [10,24,16,20] ---------- */
+
+.main.st-main {
+  gap: 16px;
+  padding: 10px 24px 16px 20px;
+  overflow: hidden auto;
+  min-height: 0;
+}
+
+.main.st-fontes {
+  gap: 12px;
+}
+
+.main.st-atalhos {
+  gap: 14px;
+}
+
+.st-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.st-atalhos .st-head {
+  gap: 14px;
+}
+
+.st-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.st-h1 {
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.st-sub {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+.st-h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+/* Cartão: $bg, r 18, relevo 4/4 b10, padding 18, gap 14 */
+.st-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+  flex-shrink: 0;
+}
+
+/* "Nota": $sunken, r 14, rebaixo 3/3 b7, padding [12,16], gap 10 */
+.st-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.st-note svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.st-note p {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.st-tag {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.st-tag.caution {
+  color: var(--caution);
+}
+
+.st-divider {
+  height: 1px;
+  background: var(--line);
+}
+
+/* ---------- Botão de ícone com sulco: face 34 (claro) / 30 (escuro), r 10; sulco r 12 ---------- */
+
+.groove.st-ib {
+  border-radius: 12px;
+}
+
+.btn.st-ib {
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--text-2);
+}
+
+[data-theme="dark"] .btn.st-ib {
+  width: 30px;
+  height: 30px;
+  color: var(--text-1);
+}
+
+.btn.st-ib svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Interruptor ("Chave / Ligada|Desligada"): 46×26, r 13, padding 3 ---------- */
+
+.st-switch {
+  display: flex;
+  width: 46px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--bg);
+  box-shadow: -2px -2px 4px var(--sh-light), 2px 2px 4px var(--sh-dark);
+  flex-shrink: 0;
+}
+
+.st-switch-track {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: inset 1.5px 1.5px 3px var(--sh-dark), inset -1.5px -1.5px 3px var(--sh-light);
+}
+
+.st-switch-knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 1px 1.5px 3px var(--sh-dark);
+}
+
+.st-switch.on .st-switch-track {
+  justify-content: flex-end;
+  background: var(--evidence);
+  box-shadow: inset 1.5px 1.5px 3px #00000059, inset -1px -1px 2px #ffffff26;
+}
+
+.st-switch.on .st-switch-knob {
+  background: var(--knob-on);
+  box-shadow: 1px 1.5px 3px #0000004d;
+}
+
+/* ---------- Perfis ---------- */
+
+.st-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* "Perfil / X": gap 18, padding 18, centro; ativo com traço $evidence 1.5 */
+.st-profile {
+  flex-direction: row;
+  align-items: center;
+  gap: 18px;
+}
+
+.st-profile.active {
+  box-shadow: inset 0 0 0 1.5px var(--evidence), var(--relief-4);
+}
+
+/* "Rede": 48, $sunken, r 14, ícone 22 */
+.st-network {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  color: var(--text-1);
+}
+
+.st-network svg {
+  width: 22px;
+  height: 22px;
+}
+
+.st-profile-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-profile-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-profile-name h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* "Ativo": $evidence-tint, r 7, padding [2,8], 11/600 */
+.st-badge {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--evidence-tint);
+  color: var(--evidence);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.st-profile-where {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.st-profile-niche {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 13px;
+}
+
+.st-dot {
+  color: var(--text-3);
+}
+
+.st-profile-look {
+  color: var(--text-2);
+}
+
+.st-formats {
+  display: flex;
+  gap: 5px;
+}
+
+/* "Formato": $sunken, r 7, padding [3,8], 11.5 */
+.st-format {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: 11.5px;
+}
+
+/* "Números": 200, gap 4 */
+.st-numbers {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.st-last {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.st-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Novo perfil ---------- */
+
+.st-cols {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.st-atalhos .st-cols {
+  gap: 16px;
+}
+
+.st-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.st-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.st-hint {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.st-row {
+  display: flex;
+  gap: 12px;
+}
+
+.st-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* "Entrada": $sunken, r 11, rebaixo 3/3 b7, padding [10,12], gap 8 */
+.st-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.st-input input,
+.st-input select,
+.st-input textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-1);
+  appearance: none;
+}
+
+.st-input textarea {
+  resize: none;
+  line-height: 1.4;
+}
+
+.st-input select {
+  cursor: pointer;
+}
+
+.st-input select option {
+  background: var(--bg);
+}
+
+.st-input:focus-within {
+  outline: 2px solid var(--evidence);
+  outline-offset: 2px;
+}
+
+.st-input ::placeholder {
+  color: var(--text-3);
+}
+
+.st-in-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
+/* Pílula das redes: ícone 14 em $text-3 nas teclas soltas; aceso na apertada */
+.st-redes .key .label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-redes .key .face svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.st-redes .key.on .face svg {
+  color: var(--signal);
+  filter: drop-shadow(0 0 3px #72c89266);
+}
+
+/* "Opção": r 9, padding [6,11], 12.5. Marcada saltada (relevo 2), solta rebaixada ($sunken) */
+.st-chip-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.st-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.st-chip {
+  padding: 6px 11px;
+  border-radius: 9px;
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.st-chip.on {
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* "Adicionar": padding [6,9], gap 4, ícone 12, 12 $text-3 */
+.st-add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.st-add svg {
+  width: 12px;
+  height: 12px;
+}
+
+.st-add-input {
+  width: 140px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font-size: 12.5px;
+  outline: 0;
+}
+
+/* "Rodapé": gap 12; "Voltar" padding [10,14], 13/500 $text-2 */
+.st-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.st-ghost {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.st-ghost svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* "Criar perfil"/"Novo perfil": ícone 15 (create usa 16) */
+.st-main .btn.create svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- Inteligência artificial ---------- */
+
+.st-providers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+/* "Provedor / X": h 330 */
+.st-provider {
+  min-height: 330px;
+}
+
+.st-provider.active {
+  box-shadow: inset 0 0 0 1.5px var(--evidence), var(--relief-4);
+}
+
+.st-provider-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.st-provider-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.st-logo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  color: var(--text-1);
+}
+
+.st-logo svg {
+  width: 17px;
+  height: 17px;
+}
+
+.st-provider-sub {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* "Situação": $sunken, r 10, padding [8,10], gap 8, 12.5/500 */
+.st-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.st-status svg {
+  width: 14px;
+  height: 14px;
+}
+
+.st-status.ok { color: var(--evidence); }
+.st-status.warn { color: var(--caution); }
+.st-status.off { color: var(--text-3); }
+
+.st-small-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* "Seletor": $sunken, r 10, padding [9,11], gap 8 */
+.st-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.st-select select,
+.st-select input {
+  font-family: inherit;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--text-1);
+  appearance: none;
+  cursor: pointer;
+}
+
+.st-select input {
+  cursor: text;
+}
+
+.st-select input::placeholder {
+  color: var(--text-3);
+}
+
+.st-select select option {
+  background: var(--bg);
+}
+
+.st-select svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.st-select:focus-within {
+  outline: 2px solid var(--evidence);
+  outline-offset: 2px;
+}
+
+/* Seletor da tarefa: 240, padding [7,10], 12.5, chevron 13 */
+.st-select.small {
+  width: 240px;
+  flex-shrink: 0;
+  padding: 7px 10px;
+}
+
+.st-select.small select {
+  font-size: 12.5px;
+}
+
+.st-select.small svg {
+  width: 13px;
+  height: 13px;
+}
+
+.st-detected {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.st-run {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* "Comando": #1C1F1E, r 10, padding [10,12]; Geist Mono 12.5 #E9E9E5; copiar #A3A6A0 (nos dois temas) */
+.st-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #1c1f1e;
+}
+
+.st-command code {
+  flex: 1;
+  font-family: var(--font-num);
+  font-size: 12.5px;
+  color: #e9e9e5;
+}
+
+.st-command button {
+  display: grid;
+  color: #a3a6a0;
+}
+
+.st-command svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* "Já entrei, verificar": padding [8,12], r 10; sulco r 12 */
+.st-provider .groove.head {
+  border-radius: 12px;
+}
+
+.st-provider .btn.head {
+  gap: 6px;
+  border-radius: 10px;
+}
+
+.st-provider .btn.head svg {
+  width: 13px;
+  height: 13px;
+}
+
+.st-vault {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.st-vault svg {
+  width: 12px;
+  height: 12px;
+}
+
+.st-ext {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.st-ext svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* "Principal": padding [4,2], gap 8, ícone 15 */
+.st-principal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: left;
+}
+
+.st-principal svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+}
+
+.st-principal.on {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.st-principal.on svg {
+  color: var(--text-1);
+}
+
+/* "IA por tarefa": gap 6, padding [14,18] */
+.st-tasks {
+  gap: 6px;
+  padding: 14px 18px;
+}
+
+.st-tasks-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+
+.st-tasks-head .st-h2 {
+  flex: 1;
+}
+
+.st-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.st-task-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.st-task-warn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--caution);
+}
+
+.st-task-warn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- Fontes de pesquisa ---------- */
+
+.st-summary {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* "Selo": $sunken, r 8, padding [5,10], 12/600 */
+.st-seal {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--sunken);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.st-seal.ok { color: var(--evidence); }
+.st-seal.warn { color: var(--caution); }
+.st-seal.off { color: var(--text-3); }
+
+/* "Adicionar fonte": h 40, padding [0,14], gap 7, r 12, 12.5; sulco r 14 */
+.groove:has(> .st-add-source) {
+  border-radius: 14px;
+}
+
+.btn.st-add-source {
+  height: 40px;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+}
+
+.btn.st-add-source svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* "Aviso": $sunken, r 12, padding [9,14], gap 10 */
+.st-warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  flex-shrink: 0;
+}
+
+.st-warning svg {
+  width: 15px;
+  height: 15px;
+  color: var(--caution);
+  flex-shrink: 0;
+}
+
+.st-warning p {
+  font-size: 12.5px;
+}
+
+/* "Fontes": padding [6,16], sem gap */
+.st-sources {
+  gap: 0;
+  padding: 6px 16px;
+}
+
+.st-src-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 210px 150px 46px;
+  gap: 14px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.st-src-row.dim {
+  opacity: 0.55;
+}
+
+/* "Colunas": padding [8,0,6,0], 11/600 $text-3; última coluna 36 + o interruptor 46 */
+.st-src-cols {
+  padding: 8px 0 6px;
+  border-top: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.st-src-row.st-src-cols > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.st-src-cols .c-usage,
+.st-src-cols .c-key {
+  padding-left: 16px;
+}
+
+.st-src-group-head {
+  padding: 8px 0 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--text-3);
+}
+
+.st-src-row .c-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.st-src-row .c-name strong {
+  font-weight: 600;
+}
+
+.st-src-status {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.st-src-status.ok { color: var(--evidence); }
+.st-src-status.warn { color: var(--caution); }
+.st-src-status.off { color: var(--text-3); }
+
+.st-src-row .c-purpose {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* "Origem": $sunken, r 6, padding [2,7], 11 */
+.st-origin {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--sunken);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.st-src-row .c-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* "Barra": h 5, $sunken, r 3; "Usado" $text-2 (âmbar quando não renova) */
+.st-bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+.st-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text-2);
+}
+
+.st-bar span.warn {
+  background: var(--caution);
+}
+
+.st-usage {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.st-usage.warn {
+  color: var(--caution);
+}
+
+.st-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.st-key.vault {
+  color: var(--text-2);
+}
+
+.st-key svg {
+  width: 12px;
+  height: 12px;
+  color: var(--text-3);
+}
+
+/* "Chave" da YouTube Data API: $sunken, r 8, padding [5,8], gap 6 */
+.st-key-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.st-key-input svg {
+  width: 12px;
+  height: 12px;
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
+.st-key-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 12px;
+}
+
+.st-key-input input::placeholder {
+  color: var(--text-3);
+}
+
+.st-src-row .c-switch {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---------- Aparência ---------- */
+
+.st-themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* "Tema / X": r 14, padding 8, gap 10; escolhido rebaixado */
+.st-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.st-theme.on {
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+/* "Prévia": h 150, r 10 (cores fixas do pen) */
+.st-preview {
+  position: relative;
+  display: block;
+  height: 150px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ececea;
+}
+
+.st-preview > span {
+  position: absolute;
+}
+
+.st-preview .p-rail {
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 150px;
+  background: #1b1c1b;
+}
+
+.st-preview .p-card {
+  left: 40px;
+  height: 24px;
+  border-radius: 6px;
+  background: #f7f7f5;
+}
+
+.st-preview .c1 { top: 18px; width: 120px; }
+.st-preview .c2 { top: 52px; width: 170px; }
+.st-preview .c3 { top: 86px; width: 140px; }
+
+.st-preview .p-text {
+  left: 40px;
+  top: 122px;
+  width: 80px;
+  height: 8px;
+  border-radius: 4px;
+  background: #9a9c96;
+}
+
+.st-preview.escuro {
+  background: #1b1c1b;
+}
+
+.st-preview.escuro .p-rail { background: #0f100f; }
+.st-preview.escuro .p-card { background: #2a2c2a; }
+.st-preview.escuro .p-text { background: #5e615c; }
+
+/* "Metade escura": triângulo do canto superior direito ao inferior esquerdo */
+.st-preview.sistema {
+  background: linear-gradient(to bottom right, #ececea 50%, #1b1c1b 50%);
+}
+
+.st-preview.sistema .p-card { background: #c9cac6; }
+
+.st-theme-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.st-theme-label .radio {
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+}
+
+.st-theme-label .kind {
+  width: 14px;
+  height: 14px;
+  color: var(--text-2);
+}
+
+.st-theme.on .st-theme-label {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.st-theme.on .radio {
+  color: var(--text-1);
+}
+
+.st-pref {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.st-pref-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.st-pref-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.st-pref-sub {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* ---------- Atalhos ---------- */
+
+/* "Busca": 240, $sunken, r 11, padding [9,12], gap 8 */
+.st-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 240px;
+  flex-shrink: 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.st-search svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+}
+
+.st-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 12.5px;
+}
+
+.st-search input::placeholder {
+  color: var(--text-3);
+}
+
+.st-search:focus-within {
+  outline: 2px solid var(--evidence);
+  outline-offset: 2px;
+}
+
+/* "Restaurar": padding [9,12], r 11, gap 6; sulco r 13 */
+.btn.st-restore {
+  gap: 6px;
+  padding: 9px 12px;
+}
+
+.btn.st-restore svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* "Grupo / X": padding [12,16], sem gap; "Espaço" 6 */
+.st-shortcuts {
+  gap: 0;
+  padding: 12px 16px;
+}
+
+.st-sc-space {
+  height: 6px;
+}
+
+/* "Atalho / X": padding [7,0], gap 10 */
+.st-sc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+}
+
+.st-sc-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+/* "Alterado": $evidence-tint, r 6, padding [2,6], 10.5/600 */
+.st-changed {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--evidence-tint);
+  color: var(--evidence);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.st-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  border-radius: 7px;
+}
+
+.st-combo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.st-sep {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* "Tecla": h 24, $bg, r 6, padding [0,7], sombra 0/2 b2 + luz 0/-1 b1; Geist Mono 11.5/500 */
+.st-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 2px 2px var(--sh-dark), 0 -1px 1px var(--sh-light);
+  font-family: var(--font-num);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.st-kbd svg {
+  width: 12px;
+  height: 12px;
+}
+
+.st-keys:hover .st-kbd {
+  color: var(--evidence);
+}
+
+.st-keys.capturing {
+  padding: 0 8px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.st-capture {
+  font-size: 11.5px;
+  color: var(--evidence);
+}
+
+/* ---------- Responsividade (container da área principal) ---------- */
+
+@container (max-width: 1040px) {
+  .st-src-row {
+    grid-template-columns: 150px minmax(0, 1fr) 170px 120px 46px;
+    gap: 10px;
+  }
+}
+
+@container (max-width: 900px) {
+  .st-providers {
+    grid-template-columns: 1fr;
+  }
+
+  .st-provider {
+    min-height: 0;
+  }
+
+  .st-provider .spacer {
+    display: none;
+  }
+
+  .st-cols {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .st-profile {
+    flex-wrap: wrap;
+  }
+
+  .st-profile-info {
+    flex-basis: calc(100% - 66px);
+  }
+
+  .st-numbers {
+    width: auto;
+    flex: 1;
+    margin-left: 66px;
+  }
+
+  .st-head {
+    flex-wrap: wrap;
+  }
+
+  .st-fontes .st-head-text,
+  .st-atalhos .st-head-text {
+    flex-basis: 100%;
+  }
+
+  .st-fontes .st-summary {
+    margin-right: auto;
+  }
+
+  .st-atalhos .st-search {
+    flex: 1;
+    width: auto;
+  }
+
+  /* Tabela: "Para que serve" desce para baixo do nome */
+  .st-src-row {
+    grid-template-columns: minmax(0, 1fr) 160px 110px 46px;
+    grid-template-areas:
+      "name usage key switch"
+      "purpose usage key switch";
+    row-gap: 2px;
+  }
+
+  .st-src-row .c-name { grid-area: name; }
+  .st-src-row .c-purpose { grid-area: purpose; padding-left: 22px; }
+  .st-src-row .c-usage { grid-area: usage; }
+  .st-src-row .c-key { grid-area: key; }
+  .st-src-row .c-switch { grid-area: switch; }
+
+  .st-src-cols {
+    grid-template-areas: "name usage key switch";
+  }
+
+  .st-src-cols .c-purpose {
+    display: none;
+  }
+
+  .st-themes {
+    gap: 10px;
+  }
+
+  .st-pref {
+    flex-wrap: wrap;
+  }
+
+  .st-task {
+    flex-wrap: wrap;
+  }
+}
+
+@container (max-width: 640px) {
+  .st-row {
+    flex-direction: column;
+  }
+
+  .st-themes {
+    grid-template-columns: 1fr;
+  }
+}
+
+.st-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-1);
+}
+
+.st-select.small .st-value {
+  font-size: 12.5px;
+}

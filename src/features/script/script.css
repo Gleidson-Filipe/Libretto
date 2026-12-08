@@ -1,0 +1,970 @@
+/* Etapa Roteiro. Valores de "Projeto / Roteiro — antes de escrever" (R0xLda / WevUH)
+   e "Projeto / Editor de roteiro" (OE2FI / AahCA). As diferenças entre os temas são todas variáveis. */
+
+/* ---------- Painel do projeto ---------- */
+
+/* "Projeto": r 16, relevo 4/4 b10, gap 10, padding 14 */
+.sc-project {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+.sc-project-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-1);
+}
+
+.sc-project-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: pre;
+}
+
+.sc-project-line svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.sc-project-line.meta {
+  color: var(--text-3);
+  white-space: pre-wrap;
+}
+
+.sc-project-line.state {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+/* "Etapas" / "Seções" / "Revisões": gap 2; cabeçalho padding [0,12,8,12] */
+.sc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sc-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.sc-group-head .count {
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.sc-group-head .total {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+/* "Etapa / X": padding [8,12], gap 10, ícone 15 */
+.sc-step {
+  display: flex;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.sc-step > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--text-2);
+}
+
+.sc-step > svg.done {
+  color: var(--evidence);
+}
+
+.sc-step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sc-step-text .name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.sc-step-text .detail {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* "Seção / X" e "Revisor / X": r 12, padding [9,12], gap 10 */
+.sc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.sc-row .n {
+  width: 12px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.sc-row .label {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-row .time,
+.sc-row .c {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.sc-row .c {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.sc-row .c.caution {
+  color: var(--caution);
+}
+
+.sc-row.on {
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.sc-row.rev > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* "Rodar revisor": gap 8, ícone 14, text-1 500 */
+.sc-row.run {
+  gap: 8px;
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.sc-row.run > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Área principal (gap 16) ---------- */
+
+.sc-main {
+  gap: 16px;
+  min-height: 0;
+}
+
+/* Botões do pen fora dos tamanhos padrão */
+.groove .btn.sc-b11 {
+  padding: 6px 11px;
+}
+
+.groove .btn.sc-w500 {
+  font-weight: 500;
+}
+
+.groove .btn.sc-ico15 svg,
+.groove .btn.sc-export svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* "Exportar": h 42, padding [0,16] */
+.groove .btn.sc-export {
+  height: 42px;
+  padding: 0 16px;
+}
+
+/* "Ação / undo-2": 36×36, r 11, sulco r 13 */
+.groove .btn.sc-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.groove .btn.sc-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- Antes de escrever ---------- */
+
+/* "Cabeçalho": padding [6,4,0,4], gap 16 */
+.sc-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 4px 0;
+}
+
+.sc-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-head-text h1 {
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.sc-head-text p {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* Rolagem com folga para o relevo não ser cortado */
+.sc-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: -10px;
+  padding: 10px;
+}
+
+/* "Colunas": gap 20 */
+.sc-cols {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+/* "Escolhas": gap 18 */
+.sc-choices {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* "Duração" / "Propósito e framework": r 18, relevo 4, gap 14, padding 18 */
+.sc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+.sc-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sc-card-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sc-card-head p {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* "Alvo": gap 8; rótulo w 40 */
+.sc-target {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sc-target-label {
+  width: 40px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* "Alvo / X": $sunken, r 9, padding [6,12]; escolhido $primary */
+.sc-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--sunken);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.sc-chip.on {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.sc-chip.custom {
+  gap: 4px;
+}
+
+.sc-chip.custom input {
+  width: 3ch;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: right;
+  -moz-appearance: textfield;
+}
+
+.sc-chip.custom input::-webkit-inner-spin-button,
+.sc-chip.custom input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* "Aviso do agente": $sunken, r 14, rebaixo 3/3 b7, gap 10, padding 14 */
+.sc-warn {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.sc-warn-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--caution);
+}
+
+.sc-warn-title svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.sc-warn-text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+
+.sc-warn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* "Propósitos": gap 8; escolhido em relevo 2 (r 10, padding [7,12]) */
+.sc-purposes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sc-purpose {
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--sunken);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.sc-purpose.on {
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* "Framework": gap 8 */
+.sc-framework {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-framework .label {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.sc-framework .value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sc-framework .value svg {
+  width: 13px;
+  height: 13px;
+  color: var(--text-2);
+}
+
+.sc-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 240px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+.sc-menu button {
+  padding: 8px 10px;
+  border-radius: 9px;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.sc-menu button.on {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.sc-menu button:hover {
+  background: var(--sunken);
+}
+
+/* "Base": w 320, $sunken, r 18, rebaixo, gap 14, padding 18 */
+.sc-base {
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.sc-base h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sc-base-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sc-base-item .label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.sc-base-item .value {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+
+/* ---------- Editor ---------- */
+
+/* "Topo": gap 12 */
+.sc-top {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sc-spacer {
+  flex: 1;
+}
+
+/* "Duração": gap 7, padding [0,6] */
+.sc-duration {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.sc-duration svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sc-duration .sep {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.sc-duration .est {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* "Colunas": gap 20 */
+.sc-editor-cols {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 20px;
+  padding-bottom: 1px;
+}
+
+/* "Documento": $sunken, r 20, rebaixo, gap 14, padding [26,40] */
+.sc-doc {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 26px 40px;
+  border-radius: 20px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  overflow: auto;
+}
+
+.sc-doc > * {
+  flex-shrink: 0;
+}
+
+/* "Seção / X": padding-top 6, gap 8 */
+.sc-sec {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  scroll-margin-top: 20px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.sc-sec .title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-sec .line {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* "Parágrafo": 15.5, lh 1.65 */
+.sc-p,
+.sc-diff p {
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--text-1);
+}
+
+.sc-block {
+  align-self: stretch;
+}
+
+.sc-p {
+  outline: none;
+  white-space: pre-wrap;
+  border-radius: 4px;
+}
+
+.sc-p:focus-visible {
+  box-shadow: 0 0 0 2px var(--evidence-tint);
+}
+
+/* "Trecho marcado": barra âmbar de 2 px à esquerda, padding [2,0,2,12] */
+.sc-flagged {
+  align-self: stretch;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--caution);
+}
+
+/* "Fonte": $bg, r 6, relevo 2, padding [2,6] */
+.sc-source {
+  display: inline-flex;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.sc-source-item {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* "Barra do trecho": $bg, r 12, relevo 4, gap 2, padding 4 */
+.sc-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+/* "Ação / X": r 9, gap 6, padding [6,10], ícone 13, 12/500 */
+.sc-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.sc-action svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sc-action svg.open {
+  width: 12px;
+  height: 12px;
+  color: var(--text-2);
+}
+
+/* "Diff do trecho": gap 6 */
+.sc-diff {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sc-removed,
+.sc-added {
+  display: flex;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.sc-removed {
+  background: var(--diff-removed);
+}
+
+.sc-added {
+  background: var(--evidence-tint);
+}
+
+.sc-diff .sign {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+.sc-added .sign {
+  color: var(--evidence);
+}
+
+.sc-removed p {
+  color: var(--text-3);
+}
+
+/* "Decisão": gap 8, padding-top 2 */
+.sc-decision {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.sc-decision .note {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* Loading dentro do editor */
+.sc-loading {
+  margin: auto;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.sc-loading .spin {
+  width: 22px;
+  height: 22px;
+  color: var(--text-3);
+  animation: sc-spin 1s linear infinite;
+}
+
+@keyframes sc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-loading .spin {
+    animation-duration: 3s;
+  }
+}
+
+/* "Margem": w 300 (+ 2×10 de folga para o relevo), gap 14 */
+.sc-margin {
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  margin: -10px;
+  padding: 10px;
+}
+
+.sc-margin > * {
+  flex-shrink: 0;
+}
+
+/* "Comentário" / "Pendência anti-IA": $bg, r 16, relevo 4, gap 10, padding 14 */
+.sc-mcard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+.sc-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.sc-author .name {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sc-author .when {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.sc-author svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+
+.sc-author svg.caution {
+  color: var(--caution);
+}
+
+/* "Avatar": 22, $primary, r 11, "MF" 9/600 */
+.sc-avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.sc-comment {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+
+.sc-comment-input {
+  align-self: stretch;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-1);
+  outline: none;
+}
+
+/* "Resposta": $sunken, r 10, rebaixo, gap 8, padding [8,10] */
+.sc-reply {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.sc-reply svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.sc-pattern {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--caution);
+}
+
+/* "Sugestão": $sunken, r 10, rebaixo, padding [8,10] */
+.sc-suggestion {
+  align-self: stretch;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-1);
+  outline: none;
+  white-space: pre-wrap;
+}
+
+.sc-mactions {
+  display: flex;
+  gap: 8px;
+}
+
+/* "Pendência hook": r 16, gap 6, padding [10,14], sem relevo */
+.sc-hookcard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.sc-hookcard .name {
+  color: var(--text-2);
+}
+
+.sc-hookcard .text {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* ---------- Responsividade ---------- */
+
+@container (max-width: 900px) {
+  .sc-cols {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sc-base {
+    width: auto;
+  }
+
+  .sc-margin {
+    width: 260px;
+  }
+
+  .sc-doc {
+    padding: 22px 26px;
+  }
+}
+
+@container (max-width: 760px) {
+  .sc-editor-cols {
+    flex-direction: column;
+    overflow: auto;
+    margin: -10px;
+    padding: 10px;
+  }
+
+  .sc-doc {
+    flex: none;
+    overflow: visible;
+  }
+
+  .sc-margin {
+    width: auto;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+
+  .sc-head {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,553 @@
+/* Telas de apoio do Descobrir: Mapa do nicho (n5imW/GYads), formatos (mUPve/ukMxR), Ideias salvas (SsRKm/A8OBgI). */
+
+/* "Apoio / X" ativo: $bg, r 10, relevo 2/2 b5, ícone e rótulo $text-1 */
+.support button.sp-on {
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  color: var(--text-1);
+}
+
+/* "Cabeçalho": gap 16, padding [2,4,0,4]; título 22/600; detalhe 13 $text-2 */
+.sp-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 2px 4px 0;
+  flex-shrink: 0;
+}
+
+.sp-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sp-text h1 {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sp-text p {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* Contagem da tecla apertada acesa como o rótulo (pen: "Contagem" #72C892, brilho b6) */
+.sp-idea-pill .key.on .count {
+  color: var(--signal);
+  text-shadow: var(--key-label-glow);
+}
+
+/* "Resumo": gap 6, padding [0,4]; texto 13 $text-2; ordenar 12.5 */
+.sp-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.sp-sum-text {
+  font-size: 13px;
+  color: var(--text-2);
+  min-width: 0;
+}
+
+.sp-grow {
+  flex: 1;
+}
+
+.sp-order {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sp-order strong {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sp-order svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Tabela: $sunken, r 20, padding 8, gap 2, rebaixo 3/3 b7 ---------- */
+
+.sp-table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.sp-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* folga para o relevo da linha aberta */
+  margin: 0 -8px -8px;
+  padding: 0 8px 8px;
+}
+
+/* "Cabeçalho": padding [14,16,10,16], gap 16; rótulos 12/500 $text-3 */
+.sp-row,
+.sp-cells {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sp-th {
+  flex-shrink: 0;
+  padding: 14px 16px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+/* "Linha": r 14; aberta em $bg com relevo 3/3 b8 */
+.sp-line {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.sp-line:hover,
+.sp-line.open {
+  background: var(--bg);
+  box-shadow: var(--relief-3);
+}
+
+.sp-line.open {
+  cursor: default;
+}
+
+.sp-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.sp-line .t2 { color: var(--text-2); }
+.sp-line .t3 { color: var(--text-3); }
+
+/* ---------- Âncoras ---------- */
+
+.sp-line.sp-anchor {
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.sp-anchor .c-name { flex: 1; min-width: 0; }
+.sp-anchor .c-ingr { width: 110px; flex-shrink: 0; }
+.sp-anchor .c-videos,
+.sp-anchor .c-channels { width: 64px; flex-shrink: 0; }
+.sp-anchor .c-outliers { width: 84px; flex-shrink: 0; }
+.sp-anchor .c-median { width: 72px; flex-shrink: 0; }
+.sp-anchor .c-lift { width: 56px; flex-shrink: 0; }
+.sp-anchor .c-yours { width: 116px; flex-shrink: 0; }
+
+.sp-line.sp-anchor .c-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-line .c-median,
+.sp-line .c-lift {
+  color: var(--text-1);
+}
+
+/* "Oportunidade": $evidence-tint, r 7, padding [3,8], 11.5/600 */
+.sp-chance {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--evidence-tint);
+  color: var(--evidence);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sp-gap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--evidence);
+  font-weight: 500;
+}
+
+.sp-gap svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+/* "Detalhe": gap 16, padding [2,0]; descrição 12.5 $text-2 */
+.sp-detail {
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
+
+.sp-detail p {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.sp-anchor-detail {
+  gap: 16px;
+  padding: 2px 0;
+}
+
+.sp-anchor-detail p {
+  font-size: 12.5px;
+}
+
+/* ---------- Formatos ---------- */
+
+.sp-line.sp-format {
+  gap: 10px;
+  padding: 11px 16px;
+}
+
+.sp-format .c-format { flex: 1; min-width: 0; }
+.sp-format .c-formula { width: 300px; flex-shrink: 0; }
+.sp-format .c-videos,
+.sp-format .c-channels { width: 56px; flex-shrink: 0; }
+.sp-format .c-median { width: 68px; flex-shrink: 0; }
+.sp-format .c-trend { width: 104px; flex-shrink: 0; }
+
+.sp-line .c-format {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* "Miniatura": 56×32, r 6 */
+.sp-mini {
+  width: 56px;
+  height: 32px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--line);
+}
+
+.sp-format-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-structure {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.sp-line .c-formula {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.sp-trend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sp-trend svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.sp-trend.alta { color: var(--evidence); }
+.sp-trend.estavel { color: var(--text-2); }
+.sp-trend.saturando { color: var(--caution); }
+
+/* "Detalhe": gap 12, padding-left 68; descrição 12, altura de linha 1.4 */
+.sp-format-detail {
+  gap: 12px;
+  padding-left: 68px;
+}
+
+.sp-format-detail p {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ---------- Ideias salvas ---------- */
+
+/* "Ações do banco": gap 12 */
+.sp-bank-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* "Busca": 300×42, $sunken, r 14, rebaixo, gap 10, padding [0,14] */
+.sp-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 300px;
+  max-width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  color: var(--text-3);
+}
+
+.sp-search svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.sp-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font-size: 13px;
+  color: var(--text-1);
+}
+
+.sp-search input::placeholder {
+  color: var(--text-3);
+}
+
+.sp-search:focus-within {
+  outline: 2px solid var(--evidence);
+  outline-offset: 2px;
+}
+
+/* "Filtro / Origem": h 42, $bg, r 14, relevo 2/2 b5, gap 7, padding [0,14] */
+.sp-origin {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  font-size: 13px;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.sp-origin svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-2);
+}
+
+.sp-idea .c-idea { flex: 1; min-width: 0; display: flex; gap: 16px; }
+.sp-idea .c-checks { width: 96px; flex-shrink: 0; }
+.sp-idea .c-situation { width: 110px; flex-shrink: 0; }
+
+/* Rótulos "Formato / Âncora / Aposta": 64 cada, gap 6, 11.5/500 */
+.sp-ref-labels {
+  display: flex;
+  gap: 6px;
+  width: 204px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+}
+
+.sp-ref-labels span {
+  width: 64px;
+}
+
+.sp-line.sp-idea {
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.sp-refs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 204px;
+  flex-shrink: 0;
+}
+
+/* Miniatura 64×36, r 6, padding 3; multiplicador #171817D9, r 4, padding [1,4], 9.5/600 */
+.sp-ref {
+  width: 64px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 6px;
+  background-color: var(--line);
+  background-size: cover;
+  background-position: center;
+  flex-shrink: 0;
+}
+
+.sp-mult {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #171817d9;
+  color: #f0f0ee;
+  font-size: 9.5px;
+  font-weight: 600;
+  vertical-align: top;
+}
+
+.sp-idea-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sp-anchor-bet,
+.sp-origin-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sp-anchor-bet .lbl {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.sp-anchor-bet .val {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.sp-origin-line {
+  flex-wrap: nowrap;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.sp-origin-line svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+/* "Selo": 9×9 (legenda 8×8) */
+.sp-checks {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sp-dot.small {
+  width: 8px;
+  height: 8px;
+}
+
+.sp-dot.ok { background: var(--evidence); }
+.sp-dot.rev { background: var(--caution); }
+.sp-dot.none { background: var(--line); }
+
+.sp-situation {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.sp-situation.strong {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* "Ações": gap 8; nota 12 $caution */
+.sp-idea-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+}
+
+.sp-note {
+  font-size: 12px;
+  color: var(--caution);
+}
+
+/* "Legenda": gap 14, padding [0,4] */
+.sp-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 4px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.sp-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Responsividade ---------- */
+
+@container (max-width: 1000px) {
+  .sp-anchor .c-channels,
+  .sp-anchor .c-outliers,
+  .sp-format .c-channels { display: none; }
+  .sp-format .c-formula { width: 220px; }
+  .sp-format-detail { flex-wrap: wrap; }
+}
+
+@container (max-width: 780px) {
+  .sp-anchor .c-ingr,
+  .sp-format .c-videos { display: none; }
+  .sp-format .c-formula { width: 180px; }
+  .sp-anchor-detail { flex-wrap: wrap; }
+  .sp-anchor-detail p { flex-basis: 100%; }
+  .sp-format-detail { padding-left: 0; }
+  .sp-format-detail p { flex-basis: 100%; }
+  .sp-idea .c-checks { width: 72px; }
+  .sp-idea .c-situation { width: 76px; }
+  .sp-head { flex-wrap: wrap; }
+}

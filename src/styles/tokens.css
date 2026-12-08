@@ -1,0 +1,147 @@
+/* Tokens do Libretto: valores lidos do LibrettoDesign.pen (variáveis + cores fixas por tema). */
+
+:root,
+[data-theme="light"] {
+  /* Menu aberto: seletor da variação D, sombras diagonais da B */
+  --menu: #eff0ec;
+  --menu-line: #0000001f;
+  --menu-shadow: #00000026;
+  --menu-on: #242523;
+  --menu-on-text: #ededeb;
+  --menu-on-shadow: #0000002e;
+  --menu-check: #72c892;
+  --menu-hover: #0000000a;
+  color-scheme: light;
+  --bg: #e3e4e1;
+  --sunken: #dcddda;
+  --sh-light: #ffffffd9;
+  --sh-dark: #a7aaa48c;
+  --text-1: #171817;
+  --text-2: #50524d;
+  --text-3: #61635e;
+  --line: #c9cbc6;
+  --rail: #1c1d1c;
+  --rail-sh-light: #2e302e;
+  --rail-sh-dark: #0a0b0a;
+  --rail-text: #9c9e99;
+  --rail-text-on: #f0f0ee;
+  --evidence: #2d7549;
+  --evidence-tint: #2d754921;
+  --caution: #875800;
+  --primary: #1e1f1e;
+  --on-primary: #f0f0ee;
+  --knob: #eeefec;
+  --knob-on: #f4f5f2;
+  --diff-removed: #17181709;
+
+  /* Sulco dos botões */
+  --groove: #b9bbb5;
+  --groove-glint: #ffffffcc;
+  --groove-inner: #00000040;
+  --face-2-top: #ffffff;
+  --face-2-bottom: #e2e3df;
+  --face-2-glint: #ffffff;
+  --face-2-drop: #00000033;
+  --face-1-top: #3b3d3a;
+  --face-1-bottom: #1e1f1e;
+  --face-1-glint: #ffffff2e;
+  --face-1-drop: #00000059;
+
+  /* Pílula de teclas */
+  --aro: #b4b6b0;
+  --aro-halo: #ffffff;
+  --track-top: #fbfbf9;
+  --track-bottom: #e5e6e2;
+  --track-glint: #ffffff;
+  --track-shade: #00000014;
+  --divider: #c2c4be;
+  --divider-glint: #ffffffcc;
+  --wall-top: #ffffff;
+  --wall-bottom: #d3d4d0;
+  --vao: #878a83;
+  --key-top: #e8e9e5;
+  --key-bottom: #f5f6f2;
+  --key-label-glow: 0 0 6px #72c89266;
+  --key-label-shift: 0px;
+  --drop-up: 0 6px 14px #00000029;
+  --drop-down: 0 2px 5px #0000000f;
+  --groove-hover-glow: #72c89299;
+}
+
+[data-theme="dark"] {
+  /* Menu aberto: seletor da variação D, sombras diagonais da B */
+  --menu: #2c2e2b;
+  --menu-line: #ffffff1c;
+  --menu-shadow: #00000066;
+  --menu-on: #e6e7e3;
+  --menu-on-text: #1e1f1e;
+  --menu-on-shadow: #00000080;
+  --menu-check: #2d7549;
+  --menu-hover: #ffffff0a;
+  color-scheme: dark;
+  --bg: #242523;
+  --sunken: #20211f;
+  --sh-light: #3a3c3999;
+  --sh-dark: #0f100fcc;
+  --text-1: #ededeb;
+  --text-2: #abada8;
+  --text-3: #8f918c;
+  --line: #353734;
+  --rail: #161716;
+  --rail-sh-light: #232523;
+  --rail-sh-dark: #050505;
+  --rail-text: #8e908b;
+  --rail-text-on: #f0f0ee;
+  --evidence: #72c892;
+  --evidence-tint: #72c89224;
+  --caution: #e0ae4a;
+  --primary: #e9e9e6;
+  --on-primary: #171817;
+  --knob: #3d3f3c;
+  --knob-on: #e4e5e1;
+  --diff-removed: #ededeb12;
+
+  --groove: #0b0c0b;
+  --groove-glint: #ffffff1a;
+  --groove-inner: #000000cc;
+  --face-2-top: #3b3d3a;
+  --face-2-bottom: #252725;
+  --face-2-glint: #ffffff2e;
+  --face-2-drop: #00000099;
+  --face-1-top: #f4f5f1;
+  --face-1-bottom: #cfd1cc;
+  --face-1-glint: #ffffffcc;
+  --face-1-drop: #00000099;
+
+  --aro: #0b0c0b;
+  --aro-halo: #ffffff14;
+  --track-top: #353734;
+  --track-bottom: #262826;
+  --track-glint: #ffffff29;
+  --track-shade: #00000059;
+  --divider: #0b0c0b;
+  --divider-glint: #ffffff12;
+  --wall-top: #3e403c;
+  --wall-bottom: #242624;
+  --vao: #070807;
+  --key-top: #222322;
+  --key-bottom: #2e302d;
+  --key-label-glow: 0 0 8px #72c89273;
+  --key-label-shift: 1px;
+  --drop-up: 0 6px 14px #000000a6;
+  --drop-down: 0 2px 5px #00000038;
+  --groove-hover-glow: #72c89259;
+}
+
+:root {
+  /* Verde fixo: rótulo da tecla apertada e hover do sulco, nos dois temas. */
+  --signal: #72c892;
+  --font-ui: "Geist Variable", "Segoe UI", sans-serif;
+  --font-num: "Geist Mono Variable", Consolas, monospace;
+
+  /* Relevos usados no pen */
+  --relief-4: -4px -4px 10px var(--sh-light), 4px 4px 10px var(--sh-dark);
+  --relief-3: -3px -3px 8px var(--sh-light), 3px 3px 8px var(--sh-dark);
+  --relief-2: -2px -2px 5px var(--sh-light), 2px 2px 5px var(--sh-dark);
+  --inset-3: inset 3px 3px 7px var(--sh-dark), inset -3px -3px 7px var(--sh-light);
+}

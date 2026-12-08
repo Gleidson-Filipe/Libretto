@@ -1,0 +1,1078 @@
+/* Pesquisa. Valores dos nós do pen: Triagem lIIVs/TL8uM, Fontes OGc0X/wo1cq, Achados D6RcA/e02vbn. */
+
+/* ---------- Painel do projeto (UK2GR) ---------- */
+
+/* "Projeto": r16, padding 14, gap 10, relevo 4/4 b10 */
+.rs-project {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+.rs-project-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-1);
+}
+
+.rs-project-meta,
+.rs-project-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: pre;
+}
+
+.rs-project-meta {
+  color: var(--text-3);
+}
+
+.rs-project-status {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.rs-project-meta svg,
+.rs-project-status svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+/* "Etapas": gap 2; cabeçalho padding [0,12,8,12] */
+.rs-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rs-steps-head {
+  padding: 0 12px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+/* "Etapa / X": padding [8,12], gap 10 */
+.rs-step {
+  display: flex;
+  gap: 10px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.rs-step-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.rs-step-icon.done { color: var(--evidence); }
+.rs-step-icon.current { color: var(--text-1); }
+.rs-step-icon.todo { color: var(--text-3); }
+
+.rs-step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rs-step-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.rs-step-detail {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* ---------- Área principal (gap 16) ---------- */
+
+.main.rs-main {
+  gap: 16px;
+}
+
+/* "Cabeçalho": gap 16, padding [6,4,0,4] */
+.rs-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 6px 4px 0;
+}
+
+.rs-head-text {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rs-head-text h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.rs-head-text p {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* Guias: ícone 14, gap 7 */
+.rs-tabs .key .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rs-tabs .key svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
+.rs-tabs .key svg.rs-tab-done {
+  color: var(--evidence);
+}
+
+.rs-tabs .key.on svg {
+  color: var(--signal);
+  filter: drop-shadow(0 0 3px #72c89266);
+}
+
+[data-theme="dark"] .rs-tabs .key.on svg {
+  filter: drop-shadow(0 0 4px #72c89273);
+}
+
+/* Botão da barra: ícone 15 */
+.btn.rs-cta svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- Colunas ---------- */
+
+.rs-columns {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 20px;
+}
+
+.rs-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  margin: -10px;
+  padding: 10px;
+}
+
+.rs-scroll > * {
+  flex-shrink: 0;
+}
+
+/* Cartão: r18, padding 16, relevo 4/4 b10 */
+.rs-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+.rs-h15 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.rs-divider {
+  display: block;
+  height: 1px;
+  flex-shrink: 0;
+  background: var(--line);
+}
+
+.rs-ico15 { width: 15px; height: 15px; flex-shrink: 0; }
+.rs-ico13 { width: 13px; height: 13px; flex-shrink: 0; }
+
+.rs-note {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+/* Lateral rebaixada: w 300, r18, padding 18, gap 14 */
+.rs-side {
+  width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  overflow: auto;
+}
+
+.rs-side > * {
+  flex-shrink: 0;
+}
+
+.rs-side > .spacer {
+  flex: 1 1 0;
+}
+
+.rs-side-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.rs-side-detail {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+/* ---------- Triagem ---------- */
+
+/* "Item / X": gap 3 */
+.rs-read {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rs-read-label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.rs-read-value {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+
+.rs-reco {
+  gap: 14px;
+}
+
+.rs-reco-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rs-reco-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rs-reco-detail {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* "Por quê": $sunken, r14, padding 14, gap 8 */
+.rs-why {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.rs-why-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.rs-why-text {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-1);
+}
+
+/* "O que vai procurar": gap 10 */
+.rs-plan {
+  gap: 10px;
+}
+
+.rs-plan-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* "Busca / X": gap 14, padding [4,0] */
+.rs-search {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.rs-search-type {
+  width: 92px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.rs-search-type.mine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-1);
+}
+
+.rs-search-type.mine svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rs-search-q {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.rs-search-why {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.rs-remove {
+  display: inline-flex;
+  color: var(--text-3);
+}
+
+.rs-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* "Observações": $sunken, r12, padding [10,12], gap 6 */
+.rs-obs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.rs-obs-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.rs-obs-head svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rs-obs textarea {
+  resize: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+
+.rs-obs textarea::placeholder {
+  color: var(--text-3);
+}
+
+.rs-obs:focus-within {
+  outline: 2px solid var(--evidence);
+  outline-offset: 2px;
+}
+
+.rs-obs-note {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* "Fontes previstas": gap 8 */
+.rs-planned {
+  gap: 8px;
+}
+
+.rs-planned-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+
+.rs-planned-head .rs-h15 {
+  flex: 1;
+}
+
+.rs-quota {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--evidence);
+}
+
+/* "Fonte / X": gap 12, padding [5,0] */
+.rs-src {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.rs-check {
+  display: inline-flex;
+  color: var(--text-1);
+}
+
+.rs-check svg {
+  width: 15px;
+  height: 15px;
+}
+
+.rs-src-name {
+  width: 150px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.rs-src-purpose {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.rs-src-lang {
+  width: 56px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.rs-src-quota {
+  width: 120px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.rs-src.off .rs-check,
+.rs-src.off .rs-src-name,
+.rs-src.off .rs-src-purpose {
+  color: var(--text-3);
+}
+
+/* "Pular e seguir só com a opinião": face padding [8,12], r9, gap 6, ícone 13 $text-2 */
+.btn.rs-skip {
+  padding: 8px 12px;
+}
+
+.btn.rs-skip svg {
+  color: var(--text-2);
+}
+
+.rs-exits {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Fontes ---------- */
+
+.rs-progress {
+  gap: 10px;
+}
+
+.rs-progress-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rs-progress-detail {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.rs-progress-level {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* "Barra": h 8, r4, $sunken; preenchido $primary */
+.rs-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.rs-bar span {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--primary);
+}
+
+/* "Ponto / X": r16, padding [12,16], gap 3 */
+.rs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+
+.rs-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+
+.rs-group-point {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.rs-group-search {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* "Fonte / X": gap 12, padding [6,0] */
+.rs-call {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.rs-call-ok { color: var(--evidence); }
+.rs-call-buscando { color: var(--text-1); }
+.rs-call-fila { color: var(--text-3); }
+
+.rs-call-source {
+  width: 120px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.rs-call-brought {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.rs-call.fila .rs-call-brought {
+  color: var(--text-3);
+}
+
+.rs-call-lang {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.rs-call-count {
+  width: 84px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* "Documentos": padding [0,0,4,27], gap 2; "Documento": padding [5,10], gap 10 */
+.rs-docs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0 4px 27px;
+}
+
+.rs-doc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+}
+
+.rs-doc svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.rs-doc-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-1);
+}
+
+.rs-doc.out .rs-doc-title {
+  color: var(--text-3);
+}
+
+.rs-doc-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* "Uso": r7, padding [3,8] */
+.rs-doc-use {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--evidence-tint);
+  color: var(--evidence);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rs-doc.out .rs-doc-use {
+  background: var(--sunken);
+  color: var(--text-3);
+}
+
+/* "Achado": r12, padding 12, gap 5, relevo 2/2 b5 */
+.rs-live {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+}
+
+.rs-live-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+
+.rs-live-source {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* "Pedir mais": gap 6; "Campo": r10, padding [9,12], gap 8, relevo 2/2 b5 */
+.rs-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rs-ask-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.rs-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+}
+
+.rs-field:focus-within {
+  outline: 2px solid var(--evidence);
+  outline-offset: 2px;
+}
+
+.rs-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: none;
+  font-size: 12.5px;
+  color: var(--text-1);
+}
+
+.rs-field input::placeholder {
+  color: var(--text-3);
+}
+
+.rs-field button {
+  display: inline-flex;
+  color: var(--text-2);
+}
+
+.rs-field button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Achados ---------- */
+
+.rs-briefing {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* "Resumo": gap 8, padding [0,2]; "Filtro / X": r9, padding [6,10], gap 6 */
+.rs-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.rs-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.rs-filter .mono {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.rs-filter .mono.caution {
+  color: var(--caution);
+}
+
+.rs-filter[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* "Pontos": padding [10,16], gap 2 */
+.rs-points {
+  gap: 2px;
+  padding: 10px 16px;
+}
+
+/* "Ponto / X": padding [12,0,4,0], gap 2 */
+.rs-point {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0 4px;
+}
+
+.rs-point-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--text-3);
+}
+
+.rs-point-sentence {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-1);
+}
+
+/* "Evidência": r11, padding [7,10], gap 12 */
+.rs-ev {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 11px;
+}
+
+.rs-ev-state {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.rs-ev-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-1);
+}
+
+.rs-ev-edit {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-1);
+}
+
+.rs-ev-src {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.rs-ev.destacar {
+  background: var(--sunken);
+}
+
+.rs-ev.destacar .rs-ev-state { color: var(--text-1); }
+.rs-ev.destacar .rs-ev-text { font-weight: 600; }
+.rs-ev.manter .rs-ev-state { color: var(--evidence); }
+.rs-ev.decidir .rs-ev-state { color: var(--caution); }
+.rs-ev.descartar .rs-ev-state,
+.rs-ev.descartar .rs-ev-text { color: var(--text-3); }
+
+/* "Ações": claro com bandeja rebaixada (r9, padding 3, gap 2); escuro sem bandeja (gap 6) */
+.rs-actions {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+[data-theme="dark"] .rs-actions {
+  gap: 6px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* "Sulco / Ação / X": r9; face 26×24, r7, ícone 13 */
+.groove.rs-act {
+  border-radius: 9px;
+}
+
+.btn.rs-act {
+  width: 26px;
+  height: 24px;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--text-3);
+}
+
+.btn.rs-act svg {
+  width: 13px;
+  height: 13px;
+}
+
+.btn.rs-act.on {
+  color: var(--text-1);
+}
+
+.rs-ev-editbtn {
+  display: inline-flex;
+  color: var(--text-3);
+}
+
+.rs-ev-editbtn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* "Sem evidência": $sunken, r11, padding [9,12], gap 10 */
+.rs-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+
+.rs-empty > svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--caution);
+}
+
+.rs-empty-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-1);
+}
+
+/* "Sulco / Pedir mais": r10; face r8, padding [5,10] */
+.rs-more .groove {
+  border-radius: 10px;
+}
+
+.btn.rs-more-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+
+/* "Fontes citadas": gap 12 */
+.rs-side.rs-cited {
+  gap: 12px;
+}
+
+.rs-cite {
+  display: flex;
+  gap: 10px;
+}
+
+.rs-cite-n {
+  width: 14px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.rs-cite-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rs-cite-title {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-1);
+}
+
+.rs-cite-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.rs-cite-more {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* ---------- Responsividade (a única adaptação fora do pen) ---------- */
+
+@container (max-width: 900px) {
+  .rs-columns {
+    flex-direction: column;
+    overflow: auto;
+    margin: -10px;
+    padding: 10px;
+  }
+
+  .rs-columns > * {
+    flex-shrink: 0;
+  }
+
+  .rs-columns .rs-scroll {
+    flex: none;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+
+  .rs-briefing {
+    flex: none;
+    min-height: auto;
+  }
+
+  .rs-side {
+    width: auto;
+    overflow: visible;
+  }
+
+  .rs-side > .spacer {
+    display: none;
+  }
+}
+
+@container (max-width: 700px) {
+  .rs-reco-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rs-src-name { width: 110px; }
+  .rs-src-lang { display: none; }
+  .rs-call-source { width: 96px; }
+}

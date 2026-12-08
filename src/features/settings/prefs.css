@@ -1,0 +1,22 @@
+/* Ajustes › Aparência › Leitura. "Médio" e "Geist" são o desenho do pen. */
+
+:root[data-text-size="pequeno"] .app {
+  zoom: 0.92;
+}
+
+:root[data-text-size="grande"] .app {
+  zoom: 1.1;
+}
+
+/* Fonte do editor: só o texto do roteiro e do briefing. */
+:root[data-editor-font="serifada"] {
+  --font-editor: Georgia, "Times New Roman", serif;
+}
+
+:root[data-editor-font="mono"] {
+  --font-editor: var(--font-num);
+}
+
+:root:is([data-editor-font="serifada"], [data-editor-font="mono"]) :is(.sc-p, .sc-suggestion, .br-section p) {
+  font-family: var(--font-editor);
+}

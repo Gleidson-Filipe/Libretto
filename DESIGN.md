@@ -300,3 +300,7 @@ O trecho removido fica em `diff-removed`, com "−" e texto `text-3`. O trecho n
 - **Don't** pôr sulco em guias, segmentos, filtros, itens selecionados, teclas de atalho ou interruptores; o sulco é só de botão de ação.
 - **Don't** fazer da área principal uma pilha de cartões brancos com sombra sobre um fundo plano.
 - **Don't** usar `signal-green` como única pista de legibilidade em texto pequeno sobre fundo claro.
+
+## Menu de escolha (2026-12-08)
+
+Camada flutuante: sem neumorfismo e sem controle do sistema. Card um tom acima do fundo com filete de 1 px, raio 12 e sombra diagonal macia; opção escolhida em bloco de contraste com sombra própria e check verde; hover com véu de 4%. Valores em `src/styles/tokens.css` (`--menu*`) e `components.css` (`.choice-menu`).

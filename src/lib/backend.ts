@@ -1,0 +1,138 @@
+/**
+ * Ponte com o núcleo Rust (comandos Tauri). No navegador (`npm run dev`, só para revisar a
+ * interface) o banco cai para o localStorage e a IA, a coleta e a pesquisa respondem com erro claro.
+ */
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { inTauri } from "./window";
+
+/* ───── Banco: documentos JSON por coleção ───── */
+
+const lsKey = (collection: string, id: string) => `libretto.db.${collection}.${id}`;
+
+export const db = {
+  async put<T>(collection: string, id: string, value: T): Promise<void> {
+    const json = JSON.stringify(value);
+    if (inTauri) return invoke("db_put", { collection, id, json });
+    localStorage.setItem(lsKey(collection, id), json);
+  },
+  async get<T>(collection: string, id: string): Promise<T | null> {
+    const json = inTauri ? await invoke<string | null>("db_get", { collection, id }) : localStorage.getItem(lsKey(collection, id));
+    return json ? (JSON.parse(json) as T) : null;
+  },
+  async list<T>(collection: string): Promise<T[]> {
+    if (inTauri) return (await invoke<string[]>("db_list", { collection })).map((j) => JSON.parse(j) as T);
+    const prefix = `libretto.db.${collection}.`;
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith(prefix))
+      .map((k) => JSON.parse(localStorage.getItem(k)!) as T);
+  },
+  async delete(collection: string, id: string): Promise<void> {
+    if (inTauri) return invoke("db_delete", { collection, id });
+    localStorage.removeItem(lsKey(collection, id));
+  },
+};
+
+/* ───── Cofre: a chave nunca volta para a interface ───── */
+
+export const secrets = {
+  set: (name: string, value: string) => (inTauri ? invoke<void>("secret_set", { name, value }) : Promise.reject(new Error("As chaves só ficam no cofre do Windows, dentro do app."))),
+  has: (name: string) => (inTauri ? invoke<boolean>("secret_has", { name }) : Promise.resolve(false)),
+  remove: (name: string) => (inTauri ? invoke<void>("secret_delete", { name }) : Promise.resolve()),
+};
+
+/* ───── IA ───── */
+
+export type ProviderId = "claude" | "gemini" | "openrouter";
+export type ProviderStatus = { id: ProviderId; installed: boolean; version: string | null; has_key: boolean };
+
+export const aiStatus = (): Promise<ProviderStatus[]> =>
+  inTauri ? invoke("ai_status") : Promise.resolve([]);
+
+export type AiHandle = { done: Promise<string>; cancel: () => void };
+
+/**
+ * Pede texto a um provedor, em streaming. `onChunk` recebe cada pedaço; `done` resolve com o texto
+ * inteiro (ou rejeita com a mensagem de erro). `cancel()` encerra o pedido.
+ */
+export function aiComplete(
+  opts: { provider: ProviderId; model?: string; system?: string; prompt: string },
+  onChunk?: (text: string, full: string) => void,
+): AiHandle {
+  const id = crypto.randomUUID();
+  let cancelled = false;
+  const unlisten: Array<() => void> = [];
+  const cleanup = () => unlisten.forEach((u) => u());
+
+  const done = new Promise<string>(async (resolve, reject) => {
+    if (!inTauri) {
+      reject(new Error("A IA só roda dentro do app (Tauri)."));
+      return;
+    }
+    let full = "";
+    unlisten.push(
+      await listen<{ id: string; text: string }>("ai-chunk", (e) => {
+        if (e.payload.id !== id) return;
+        full += e.payload.text;
+        onChunk?.(e.payload.text, full);
+      }),
+      await listen<{ id: string }>("ai-done", (e) => {
+        if (e.payload.id !== id) return;
+        cleanup();
+        resolve(full);
+      }),
+      await listen<{ id: string; message: string }>("ai-error", (e) => {
+        if (e.payload.id !== id) return;
+        cleanup();
+        reject(new Error(e.payload.message));
+      }),
+    );
+    if (cancelled) {
+      cleanup();
+      reject(new Error("cancelado"));
+      return;
+    }
+    try {
+      await invoke("ai_start", { req: { id, ...opts } });
+    } catch (e) {
+      cleanup();
+      reject(new Error(String(e)));
+    }
+  });
+
+  return {
+    done,
+    cancel: () => {
+      cancelled = true;
+      if (inTauri) void invoke("ai_cancel", { id });
+      cleanup();
+    },
+  };
+}
+
+/* ───── YouTube (yt-dlp) ───── */
+
+export type VideoHit = { id: string; title: string; channel: string; channelId: string; views: number; durationSecs: number; thumbnail: string };
+export type VideoDetails = { id: string; title: string; channel: string; views: number; likes: number; commentCount: number; uploadDate: string; description: string };
+export type YtComment = { author: string; text: string; likes: number };
+
+const needsApp = <T>(): Promise<T> => Promise.reject(new Error("A coleta do YouTube só roda dentro do app (Tauri)."));
+
+export const youtube = {
+  search: (query: string, limit = 20): Promise<VideoHit[]> => (inTauri ? invoke("youtube_search", { query, limit }) : needsApp()),
+  channelVideos: (channelId: string, limit = 15): Promise<VideoHit[]> => (inTauri ? invoke("youtube_channel_videos", { channelId, limit }) : needsApp()),
+  details: (id: string): Promise<VideoDetails> => (inTauri ? invoke("youtube_details", { id }) : needsApp()),
+  comments: (id: string, limit = 60): Promise<YtComment[]> => (inTauri ? invoke("youtube_comments", { id, limit }) : needsApp()),
+  outlierMultiplier: (views: number, channelViews: number[]): Promise<number | null> =>
+    inTauri ? invoke("outlier_multiplier", { input: { views, channel_views: channelViews } }) : needsApp(),
+};
+
+/* ───── Pesquisa ───── */
+
+export type Finding = { source: string; title: string; snippet: string; url: string };
+export type SearchResult = { findings: Finding[]; errors: { source: string; message: string }[] };
+
+export const research = {
+  search: (query: string, sources: string[], lang?: string): Promise<SearchResult> =>
+    inTauri ? invoke("research_search", { query, sources, lang }) : needsApp(),
+};

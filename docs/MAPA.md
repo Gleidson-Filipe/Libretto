@@ -1,0 +1,107 @@
+# Mapa do Libretto (para o Claude)
+
+Consulte **antes** de mexer: ache o que vai mudar e veja quem é afetado.
+Atualize **na mesma resposta** quando mudar arquivo, ligação, chave gravada, comando ou contrato.
+Aqui só entram ligações. Decisões de produto ficam na SPEC, e o status, no CLAUDE.md.
+
+## 1. Caminho do usuário e dos dados
+
+```
+App.tsx (moldura, rota, tema, projeto aberto)
+├─ Projetos ── abrir linha ──► etapa em ProjectDoc.stage
+├─ Descobrir: Outliers → Grupo → Título (Raio-x, Dobra) → Ficha
+│      "Criar projeto" ── patchProject{title,kind,stage,ficha} ──►
+├─ Briefing   lê ficha                         grava briefing
+├─ Pesquisa   lê ficha + briefing              grava research
+├─ Roteiro    lê briefing + research + ficha   grava script (exportar → done)
+│   └─ (kind "guia") Tópicos                   grava topics ──► janela Apresentação
+└─ Ajustes (perfis, IA, fontes, aparência, atalhos)
+```
+
+Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo dele:
+
+| Campo | Definido em | Quem lê |
+|---|---|---|
+| `ficha` | `discover/fichaTypes.ts`, `discover/api.ts` (`buildFicha`, `exampleFicha`) | Briefing, Pesquisa, Roteiro, Tópicos |
+| `briefing` (`BriefingDoc`) | `briefing/api.ts` | `research/api.ts`, `research/Research.tsx`, `script/Before.tsx`, `script/api.ts` |
+| `research` (`ResearchDoc`) | `research/api.ts` | `script/Before.tsx`, `script/api.ts`, `guide/api.ts` |
+| `script` {doc, comments, setup} | `script/Script.tsx`, `Editor.tsx` | só o Roteiro |
+| `topics` | `guide/Topics.tsx` | só os Tópicos |
+| `stage`, `done`, `kind`, `title` | `lib/projectDoc.ts` | `App.tsx`, `projects/useProjects.ts` |
+
+## 2. Arquivos compartilhados (mexeu aqui, afeta muito)
+
+| Arquivo | Afeta |
+|---|---|
+| `app/route.ts` (`Route`, `ScreenProps`, `?ver=`) | App e todas as telas |
+| `lib/projectDoc.ts` | App, Projetos, Briefing, Pesquisa, Roteiro, Tópicos |
+| `lib/profile.ts` | título da janela, Projetos, painel do Descobrir, Ajustes e os prompts de Descobrir, Briefing, Roteiro e Tópicos. Importa o tipo `Profile` e a semente de `settings/data.ts` |
+| `lib/ai.ts` (`runAi`, tarefas `busca`, `escrita`, `revisores`, `design`) | todos os `api.ts`. Lê as escolhas de Ajustes › IA. `design` não tem uso |
+| `lib/backend.ts` | única ponte com o Rust; no navegador o banco cai no localStorage |
+| `lib/window.ts` | controles da janela, `inTauri`, abrir a apresentação |
+| `lib/aiPatterns.ts` | detector anti-IA do Briefing e do Editor |
+| `components/Button.tsx` | quase todas as telas |
+| `components/Pill.tsx` | Descobrir, Tópicos, Pesquisa, Roteiro, Ajustes |
+| `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; Idioma e seletores de IA em Ajustes |
+| `components/YoutubeIcon.tsx` | Projetos, Ajustes |
+| `styles/tokens.css` | tudo, nos dois temas (inclui `--menu*`) |
+| `styles/components.css` | moldura, sulco, pílula, menu |
+| `styles/base.css`, `discover.css`, `projects.css` | carregados em `main.tsx`: valem **globalmente** |
+| CSS das outras features | prefixos `br-`, `rs-`, `sc-`, `gd-`, `st-`, `ap-`; carregados sob demanda |
+
+`App.tsx` mantém montadas as etapas visitadas (só escondidas) e usa `projectKey` para zerar ao abrir outro projeto.
+
+## 3. Por área (`src/features`)
+
+| Área | Telas | Lógica | Exemplos do pen |
+|---|---|---|---|
+| discover | Discover (estado do funil), Outliers, Group, Title, Ficha, NicheMap, SavedIdeas, DiscoverPanel | `useLive.ts` (tarefas e filtros) → `api.ts` (yt-dlp + IA) | `data.ts`, `supportData.ts` |
+| projects | Projects + ProjectsPanel | `useProjects.ts` | `data.ts` |
+| briefing | Briefing | `api.ts` | `data.ts` |
+| research | Research, Triage, Sources, Findings, ResearchPanel | `api.ts` (`connectors` fixos) | `data.ts` |
+| script | Script, Before, Editor | `api.ts` | `data.ts` |
+| guide | Topics | `api.ts` | `data.ts` |
+| settings | Settings (6 seções) | `prefs.ts` | `data.ts` |
+| presentation | PresentationWindow e partes; janela própria (`main.tsx`) | nenhuma | `data.ts` |
+
+Sem dado real, as telas mostram os exemplos: mudar um **tipo** em `data.ts` quebra também o caminho real.
+Só exemplo hoje: NicheMap, SavedIdeas, apresentação, "Adicionar fonte". Atalhos não têm efeito, e os interruptores de Ajustes › Fontes não são lidos pela Pesquisa. A busca do Descobrir e os salvos não são gravados.
+
+## 4. O que fica gravado
+
+- **SQLite** (documentos JSON por coleção): `projects`, `profiles`.
+- **Cofre do Windows** (`secrets`): `openrouter` e a chave de cada fonte (id da fonte).
+- **localStorage:**
+
+| Chave | Grava | Lê |
+|---|---|---|
+| `libretto.theme` | App | App, apresentação |
+| `libretto.presentationBars` | Ajustes | Ajustes, apresentação |
+| `libretto.textSize`, `libretto.editorFont` | Ajustes | `settings/prefs.ts` (aplicado pelo App) |
+| `libretto.settings.aiMain`, `aiTasks`, `claudeModel` | Ajustes | `lib/ai.ts` |
+| `libretto.settings.activeProfile` | `lib/profile.ts` | idem |
+| `libretto.settings.sources`, `themeMode`, `shortcuts` | Ajustes | só Ajustes |
+
+## 5. Rust (`src-tauri/src`)
+
+| Módulo | Comandos | Chamado por |
+|---|---|---|
+| `db.rs` | `db_put/get/list/delete` | `projectDoc`, `profile` |
+| `secrets.rs` | `secret_set/has/delete` | Ajustes (a chave nunca volta para a interface) |
+| `ai.rs` | `ai_status/start/cancel` | `lib/ai.ts`, Ajustes |
+| `youtube.rs` | `youtube_search/channel_videos/details/comments`, `outlier_multiplier` | `discover/api.ts` |
+| `research.rs` | `research_search` | `research/api.ts` |
+| `proc.rs`, `lib.rs` | processos; registro dos comandos | os módulos acima |
+
+Comando novo: módulo → registrar em `lib.rs` → `lib/backend.ts`. Janela nova ou permissão: `capabilities/*.json`.
+
+## 6. Mudança visual
+
+1. O pen (`LibrettoDesign.pen`) é a fonte; o código copia os valores.
+2. Cor ou sombra por tema: `tokens.css`, nos **dois** temas.
+3. Componente compartilhado: conferir todas as telas da tabela 2.
+4. Registrar: SPEC §4.14, `DESIGN.md`, CLAUDE.md.
+
+## 7. Conferir antes de entregar
+
+`npx tsc --noEmit -p .` e `npx vite build`. Rust: `cargo test --lib` em `src-tauri`. O usuário testa o app.

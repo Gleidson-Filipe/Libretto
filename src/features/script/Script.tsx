@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from "react";
+import { CircleCheck, CircleDashed, RectangleHorizontal, Sparkles, Anchor, MessageSquare, Play } from "lucide-react";
+import type { ScreenProps } from "../../app/route";
+import { Before } from "./Before";
+import { Editor, useEditor, type EditorState } from "./Editor";
+import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
+import { writeScript } from "./api";
+import type { Comment, Doc } from "./Editor";
+import { doneSteps, type DurationMode, type Purpose } from "./data";
+import "./script.css";
+
+export type Setup = {
+  mode: DurationMode;
+  target: number;
+  /** Alvos em que o criador escolheu manter o tempo mesmo com o aviso do agente. */
+  kept: number[];
+  purpose: Purpose;
+};
+
+const kindLabel = { long: "Long-form", short: "Short", guia: "Guia" } as const;
+
+/** Etapa Roteiro: "Antes de escrever" → Editor (com o loading dentro do editor). */
+export default function Script(props: ScreenProps) {
+  const { panelOpen, project, go, ver } = props;
+  const startEditor = ver.includes("editor");
+  const [view, setView] = useState<"antes" | "editor">(startEditor ? "editor" : "antes");
+  const [writing, setWriting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<Setup>({ mode: "tempo", target: startEditor ? 9 : 3, kept: [], purpose: "documentario" });
+  const [saved, setSaved] = useState<ProjectDoc | null>(null);
+  const editor = useEditor();
+  const job = useRef<{ cancel: () => void } | null>(null);
+  const example = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    void loadProject(project.id).then((p) => {
+      if (!p) return;
+      setSaved(p);
+      const script = p.script as { doc: Doc; comments: Comment[]; setup: Setup } | undefined;
+      if (!script) return;
+      editor.load(script.doc, script.comments);
+      setSetup(script.setup);
+      setView("editor");
+    });
+    return () => {
+      window.clearTimeout(example.current);
+      job.current?.cancel();
+    };
+  }, [project.id]);
+
+  // Grava o roteiro a cada mudança (só projetos reais).
+  useEffect(() => {
+    if (saved && editor.doc.real) void patchProject(saved.id, { script: { doc: editor.doc, comments: editor.comments.filter((c) => !c.draft), setup } });
+  }, [editor.doc, editor.comments]);
+
+  async function write() {
+    setView("editor");
+    setError(null);
+    setWriting(true);
+    // Relê o projeto: o Briefing e a Pesquisa podem ter mudado depois que esta etapa abriu.
+    const current = await loadProject(project.id);
+    if (!current) {
+      editor.reset();
+      example.current = window.setTimeout(() => setWriting(false), 1600);
+      return;
+    }
+    setSaved(current);
+    const task = writeScript(current, setup);
+    job.current = task;
+    try {
+      const script = await task.done;
+      editor.load({ ...script, ignored: [], real: true });
+    } catch (e) {
+      editor.load({ blocks: [], sections: [], ignored: [] });
+      setError(e instanceof Error ? e.message : String(e));
+    }
+    setWriting(false);
+  }
+
+  function cancel() {
+    window.clearTimeout(example.current);
+    job.current?.cancel();
+    setWriting(false);
+    setError(null);
+    setView("antes");
+  }
+
+  const kind = kindLabel[project.kind];
+  const targetLabel = setup.mode === "tempo" ? `alvo de ${setup.target} min` : "duração livre";
+
+  return (
+    <>
+      {panelOpen && (
+        <aside className="panel" aria-label="Painel do projeto">
+          <div className="sc-project">
+            <p className="sc-project-title">{project.title}</p>
+            <p className="sc-project-line meta">
+              <RectangleHorizontal />
+              <span>{view === "antes" ? `${kind}  ·  duração no Roteiro` : `${kind}  ·  ${targetLabel}  ·  falado`}</span>
+            </p>
+            <p className="sc-project-line state">
+              <CircleDashed />
+              <span>Em andamento</span>
+            </p>
+          </div>
+
+          {view === "antes" ? (
+            <div className="sc-group">
+              <p className="sc-group-head">Até aqui</p>
+              {doneSteps.map((s) => (
+                <button key={s.step} type="button" className="sc-step" onClick={() => go({ area: "projeto", step: s.step })}>
+                  <CircleCheck className="done" />
+                  <span className="sc-step-text">
+                    <span className="name">{s.name}</span>
+                    <span className="detail">{saved ? "feito" : s.detail}</span>
+                  </span>
+                </button>
+              ))}
+              <div className="sc-step" aria-current="step">
+                <CircleDashed />
+                <span className="sc-step-text">
+                  <span className="name">Roteiro</span>
+                  <span className="detail">configurando</span>
+                </span>
+              </div>
+            </div>
+          ) : (
+            !writing && <EditorPanel s={editor} />
+          )}
+        </aside>
+      )}
+
+      {view === "antes" ? (
+        <Before setup={setup} setSetup={setSetup} onWrite={() => void write()} project={saved} />
+      ) : (
+        <Editor
+          s={editor}
+          writing={writing}
+          error={error}
+          title={project.title}
+          onCancel={cancel}
+          onExport={() => saved && void patchProject(saved.id, { done: true })}
+          target={setup.mode === "tempo" ? `alvo ${setup.target} min` : "livre"}
+        />
+      )}
+    </>
+  );
+}
+
+/** Painel do Editor: "Seções" e "Pendências dos revisores". */
+function EditorPanel({ s }: { s: EditorState }) {
+  return (
+    <>
+      <div className="sc-group">
+        <p className="sc-group-head">
+          Seções <span className="mono count">{s.timing.sections.length}</span>
+          <span className="total">{s.doc.real ? s.timing.total : "~9 min"}</span>
+        </p>
+        {s.timing.sections.map((sec) => (
+          <button
+            key={sec.n}
+            type="button"
+            className={"sc-row" + (s.activeSection === sec.n ? " on" : "")}
+            aria-current={s.activeSection === sec.n ? "true" : undefined}
+            onClick={() => s.goToSection(sec.n)}
+          >
+            <span className="mono n">{sec.n}</span>
+            <span className="label">{sec.title}</span>
+            <span className="mono time">{sec.time}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="sc-group">
+        <p className="sc-group-head">Pendências dos revisores</p>
+        <button type="button" className="sc-row rev" onClick={() => s.scrollTo("anti-ia")}>
+          <Sparkles />
+          <span className="label">Revisor anti-IA</span>
+          {s.antiAiCount > 0 && <span className="mono c caution">{s.antiAiCount}</span>}
+        </button>
+        <button type="button" className="sc-row rev" onClick={() => s.goToSection(1)}>
+          <Anchor />
+          <span className="label">Revisor de hooks</span>
+          {!s.doc.real && <span className="mono c">1</span>}
+        </button>
+        <button type="button" className="sc-row rev" onClick={() => s.scrollTo("comentarios")}>
+          <MessageSquare />
+          <span className="label">Seus comentários</span>
+          <span className="mono c">{s.comments.length}</span>
+        </button>
+        <button type="button" className="sc-row run">
+          <Play />
+          <span className="label">Rodar um revisor…</span>
+        </button>
+      </div>
+    </>
+  );
+}

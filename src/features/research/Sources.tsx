@@ -1,0 +1,120 @@
+import { Fragment, useState, type FormEvent } from "react";
+import { ArrowUp, CircleCheck, CircleDashed, FileText, Loader, UserRound } from "lucide-react";
+import { callGroups, liveFindings, type Call, type CallGroup, type CallStatus, type Request } from "./data";
+
+const statusIcon: Record<CallStatus, typeof CircleCheck> = { ok: CircleCheck, buscando: Loader, fila: CircleDashed };
+
+type Props = {
+  /** Pedidos feitos depois da triagem (Faltou algo? / Aprofundar um ponto): entram em "Seus pedidos", na fila. */
+  lateRequests: Request[];
+  onAddRequest: (text: string) => void;
+  real?: { groups: CallGroup[]; live: { text: string; source: string }[]; status: string; done: number; total: number };
+};
+
+/** Pen: "Colunas" das Fontes (aTNai). */
+export function Sources({ lateRequests, onAddRequest, real }: Props) {
+  const done = real?.done ?? 12;
+  const total = real?.total ?? 16;
+  const [draft, setDraft] = useState("");
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    onAddRequest(text);
+    setDraft("");
+  }
+
+  return (
+    <div className="rs-columns">
+      <div className="rs-scroll">
+        <section className="rs-card rs-progress">
+          <div className="rs-progress-line">
+            <Loader className="rs-ico15" />
+            <span className="rs-h15" role="status">{real?.status ?? "Pesquisando"}</span>
+            <span className="rs-progress-detail">{real ? `${done} de ${total} buscas` : "12 de 16 chamadas · cerca de 40 s"}</span>
+            <span className="rs-progress-level">{real ? "" : "profunda"}</span>
+          </div>
+          <div className="rs-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+            <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+          </div>
+        </section>
+
+        {(real?.groups ?? callGroups).map((g) => {
+          const calls: Call[] = g.mine
+            ? [
+                ...g.calls,
+                ...lateRequests.map((r) => ({
+                  source: r.link ? "Seu link" : "Seu pedido",
+                  brought: r.text,
+                  lang: "PT",
+                  count: "na fila",
+                  status: "fila" as CallStatus,
+                })),
+              ]
+            : g.calls;
+          return (
+            <section key={g.id} className="rs-group">
+              <div className="rs-group-head">
+                {g.mine && <UserRound className="rs-ico13" />}
+                <span className="rs-group-point">{g.point}</span>
+                <span className="rs-group-search">{g.search}</span>
+              </div>
+              {calls.map((c, i) => {
+                const Icon = statusIcon[c.status];
+                return (
+                  <Fragment key={i}>
+                    {i > 0 && <span className="rs-divider" />}
+                    <div className={`rs-call ${c.status}`}>
+                      <Icon className={`rs-ico15 rs-call-${c.status}`} />
+                      <span className="rs-call-source">{c.source}</span>
+                      <span className="rs-call-brought">{c.brought}</span>
+                      <span className="rs-call-lang">{c.lang}</span>
+                      <span className="rs-call-count mono">{c.count}</span>
+                    </div>
+                    {c.docs && (
+                      <div className="rs-docs">
+                        {c.docs.map((d) => (
+                          <div key={d.title} className={d.kept ? "rs-doc" : "rs-doc out"}>
+                            <FileText />
+                            <span className="rs-doc-title">{d.title}</span>
+                            <span className="rs-doc-meta mono">{d.meta}</span>
+                            <span className="rs-doc-use">{d.use}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
+
+      <aside className="rs-side">
+        <h2 className="rs-side-title">O que já apareceu</h2>
+        <p className="rs-side-detail">Achados em tempo real. O briefing organiza tudo no fim.</p>
+        {(real?.live ?? liveFindings).map((f) => (
+          <div key={f.text} className="rs-live">
+            <span className="rs-live-text">{f.text}</span>
+            <span className="rs-live-source">{f.source}</span>
+          </div>
+        ))}
+        <span className="spacer" />
+        <form className="rs-ask" onSubmit={submit}>
+          <label className="rs-ask-label" htmlFor="rs-ask-fontes">
+            Faltou algo?
+          </label>
+          <span className="rs-field">
+            <input id="rs-ask-fontes" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ex.: dados sobre burnout em devs" />
+            <button type="submit" aria-label="Enviar pedido">
+              <ArrowUp />
+            </button>
+          </span>
+          <p className="rs-note">O pedido passa pela triagem antes de virar busca.</p>
+        </form>
+      </aside>
+    </div>
+  );
+}

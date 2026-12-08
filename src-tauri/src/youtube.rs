@@ -1,0 +1,299 @@
+//! Coleta do YouTube (SPEC §6.3) via yt-dlp: busca, detalhes do vídeo (data, estatísticas)
+//! e comentários. Os dados voltam como JSON para a interface. O multiplicador de outlier é
+//! calculado aqui (views ÷ mediana do canal) quando a mediana é informada.
+
+use serde::{Deserialize, Serialize};
+use std::{process::Stdio, time::Duration};
+use tokio::{io::AsyncBufReadExt, io::BufReader, process::Command, sync::Semaphore};
+
+use crate::proc::{drain_tail, kill_tree, lossy_line, quiet};
+
+/// No máximo 3 yt-dlp ao mesmo tempo (a interface pode pedir vários detalhes de uma vez).
+static SLOTS: Semaphore = Semaphore::const_new(3);
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoHit {
+    pub id: String,
+    pub title: String,
+    pub channel: String,
+    pub channel_id: String,
+    pub views: u64,
+    pub duration_secs: u64,
+    pub thumbnail: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoDetails {
+    pub id: String,
+    pub title: String,
+    pub channel: String,
+    pub views: u64,
+    pub likes: u64,
+    pub comment_count: u64,
+    /// AAAAMMDD
+    pub upload_date: String,
+    pub description: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Comment {
+    pub author: String,
+    pub text: String,
+    pub likes: u64,
+}
+
+fn ytdlp() -> Command {
+    let mut cmd = Command::new(if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" });
+    // Saída sempre em UTF-8, sem ler configuração do usuário, e nunca uma playlist inteira.
+    cmd.args(["--ignore-config", "--no-playlist", "--encoding", "utf-8"]);
+    cmd.stdin(Stdio::null()).kill_on_drop(true);
+    quiet(&mut cmd);
+    cmd
+}
+
+/// Id de vídeo do YouTube: 11 caracteres de [A-Za-z0-9_-].
+fn valid_video_id(id: &str) -> bool {
+    id.len() == 11 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// Id de canal (UC + 22) ou @handle.
+fn valid_channel(id: &str) -> bool {
+    let body_ok = |s: &str| s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
+    if let Some(h) = id.strip_prefix('@') {
+        return !h.is_empty() && h.len() <= 60 && body_ok(h);
+    }
+    id.len() == 24 && id.starts_with("UC") && body_ok(id)
+}
+
+fn clean_query(q: &str) -> Result<String, String> {
+    let q = q.replace(['\n', '\r'], " ");
+    let q = q.trim();
+    if q.is_empty() || q.chars().count() > 200 {
+        return Err("a busca precisa ter de 1 a 200 caracteres".into());
+    }
+    Ok(q.to_string())
+}
+
+async fn run_lines(mut cmd: Command, secs: u64) -> Result<Vec<String>, String> {
+    let _slot = SLOTS.acquire().await.map_err(|e| e.to_string())?;
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("não achei o yt-dlp ({e}). Instale o yt-dlp ou ponha na pasta do app."))?;
+    let pid = child.id().unwrap_or(0);
+    let stdout = child.stdout.take().ok_or("sem stdout")?;
+    let stderr_task = tokio::spawn(drain_tail(child.stderr.take().ok_or("sem stderr")?, 2000));
+    let read = async {
+        let mut reader = BufReader::new(stdout);
+        let mut buf = Vec::new();
+        let mut out = Vec::new();
+        loop {
+            buf.clear();
+            if reader.read_until(b'\n', &mut buf).await.map_err(|e| e.to_string())? == 0 {
+                break;
+            }
+            let line = lossy_line(&buf);
+            if !line.is_empty() {
+                out.push(line);
+            }
+        }
+        Ok::<_, String>(out)
+    };
+    let lines = match tokio::time::timeout(Duration::from_secs(secs), read).await {
+        Ok(r) => r?,
+        Err(_) => {
+            kill_tree(pid);
+            return Err("o YouTube demorou demais para responder".into());
+        }
+    };
+    let status = child.wait().await.map_err(|e| e.to_string())?;
+    let stderr = stderr_task.await.unwrap_or_default();
+    if !status.success() && lines.is_empty() {
+        let last = stderr.lines().last().unwrap_or("").trim();
+        return Err(if last.is_empty() {
+            "o yt-dlp não conseguiu ler o YouTube. Tente atualizar com `yt-dlp -U`.".into()
+        } else {
+            format!("o yt-dlp não conseguiu ler o YouTube: {last}")
+        });
+    }
+    Ok(lines)
+}
+
+fn num(v: &serde_json::Value) -> u64 {
+    v.as_u64().or_else(|| v.as_f64().map(|f| f as u64)).unwrap_or(0)
+}
+
+fn parse_hit(line: &str) -> Option<VideoHit> {
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    Some(VideoHit {
+        id: v["id"].as_str()?.to_string(),
+        title: v["title"].as_str()?.to_string(),
+        channel: v["channel"].as_str().or(v["uploader"].as_str()).unwrap_or_default().to_string(),
+        channel_id: v["channel_id"].as_str().unwrap_or_default().to_string(),
+        views: num(&v["view_count"]),
+        duration_secs: num(&v["duration"]),
+        thumbnail: v["thumbnails"].as_array().and_then(|t| t.last()).and_then(|t| t["url"].as_str()).unwrap_or_default().to_string(),
+    })
+}
+
+fn parse_details(json: &str) -> Option<VideoDetails> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    Some(VideoDetails {
+        id: v["id"].as_str()?.to_string(),
+        title: v["title"].as_str().unwrap_or_default().to_string(),
+        channel: v["channel"].as_str().unwrap_or_default().to_string(),
+        views: num(&v["view_count"]),
+        likes: num(&v["like_count"]),
+        comment_count: num(&v["comment_count"]),
+        upload_date: v["upload_date"].as_str().unwrap_or_default().to_string(),
+        description: v["description"].as_str().unwrap_or_default().chars().take(2000).collect(),
+    })
+}
+
+fn parse_comments(json: &str) -> Vec<Comment> {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else { return vec![] };
+    v["comments"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|c| {
+                    Some(Comment {
+                        author: c["author"].as_str().unwrap_or_default().to_string(),
+                        text: c["text"].as_str()?.to_string(),
+                        likes: num(&c["like_count"]),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Busca rápida (sem data de publicação; a data vem de `youtube_details` só dos candidatos).
+#[tauri::command]
+pub async fn youtube_search(query: String, limit: Option<u32>) -> Result<Vec<VideoHit>, String> {
+    let n = limit.unwrap_or(20).clamp(1, 50);
+    let query = clean_query(&query)?;
+    let mut cmd = ytdlp();
+    cmd.args(["--flat-playlist", "--dump-json", "--no-warnings", "--skip-download", "--"]);
+    cmd.arg(format!("ytsearch{n}:{query}"));
+    Ok(run_lines(cmd, 90).await?.iter().filter_map(|l| parse_hit(l)).collect())
+}
+
+/// Últimos vídeos de um canal, para calcular a mediana de views.
+#[tauri::command]
+pub async fn youtube_channel_videos(channel_id: String, limit: Option<u32>) -> Result<Vec<VideoHit>, String> {
+    let n = limit.unwrap_or(15).clamp(1, 50);
+    if !valid_channel(&channel_id) {
+        return Err("canal inválido".into());
+    }
+    let url = match channel_id.strip_prefix('@') {
+        Some(handle) => format!("https://www.youtube.com/@{handle}/videos"),
+        None => format!("https://www.youtube.com/channel/{channel_id}/videos"),
+    };
+    let mut cmd = ytdlp();
+    cmd.args(["--flat-playlist", "--dump-json", "--no-warnings", "--skip-download", "--playlist-end"]);
+    cmd.arg(n.to_string());
+    cmd.arg("--").arg(url);
+    Ok(run_lines(cmd, 90).await?.iter().filter_map(|l| parse_hit(l)).collect())
+}
+
+#[tauri::command]
+pub async fn youtube_details(id: String) -> Result<VideoDetails, String> {
+    if !valid_video_id(&id) {
+        return Err("id de vídeo inválido".into());
+    }
+    let mut cmd = ytdlp();
+    cmd.args(["--dump-json", "--no-warnings", "--skip-download", "--"]);
+    cmd.arg(format!("https://www.youtube.com/watch?v={id}"));
+    let lines = run_lines(cmd, 90).await?;
+    lines.iter().find_map(|l| parse_details(l)).ok_or_else(|| "vídeo não encontrado".into())
+}
+
+/// Comentários mais curtidos (raio-x dos comentários, SPEC §4.3).
+#[tauri::command]
+pub async fn youtube_comments(id: String, limit: Option<u32>) -> Result<Vec<Comment>, String> {
+    let n = limit.unwrap_or(60).clamp(1, 300);
+    if !valid_video_id(&id) {
+        return Err("id de vídeo inválido".into());
+    }
+    let mut cmd = ytdlp();
+    cmd.args(["--dump-single-json", "--no-warnings", "--skip-download", "--write-comments"]);
+    cmd.args(["--extractor-args", &format!("youtube:comment_sort=top;max_comments={n},all,0,0")]);
+    cmd.arg("--").arg(format!("https://www.youtube.com/watch?v={id}"));
+    let lines = run_lines(cmd, 180).await?;
+    Ok(parse_comments(&lines.join("\n")))
+}
+
+/// Multiplicador de outlier: views ÷ mediana de views do canal (SPEC §4.3).
+pub fn median(mut values: Vec<u64>) -> Option<f64> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_unstable();
+    let mid = values.len() / 2;
+    Some(if values.len() % 2 == 0 { (values[mid - 1] + values[mid]) as f64 / 2.0 } else { values[mid] as f64 })
+}
+
+#[derive(Deserialize)]
+pub struct OutlierInput {
+    pub views: u64,
+    pub channel_views: Vec<u64>,
+}
+
+#[tauri::command]
+pub fn outlier_multiplier(input: OutlierInput) -> Option<f64> {
+    let m = median(input.channel_views)?;
+    (m > 0.0).then(|| (input.views as f64 / m * 10.0).round() / 10.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_ids() {
+        assert!(valid_video_id("yTLQn9K_kH0"));
+        assert!(!valid_video_id("yTLQn9K_kH0&list=PL1"));
+        assert!(!valid_video_id("--exec"));
+        assert!(valid_channel("UCqUotVdtX2F2smM9dDOUUYw"));
+        assert!(valid_channel("@mente.em-foco"));
+        assert!(!valid_channel("UC/../x"));
+        assert!(!valid_channel("@a/b"));
+    }
+
+    #[test]
+    fn cleans_queries() {
+        assert_eq!(clean_query("  a\nb ").unwrap(), "a b");
+        assert!(clean_query("   ").is_err());
+        assert!(clean_query(&"x".repeat(201)).is_err());
+    }
+
+    #[test]
+    fn median_works() {
+        assert_eq!(median(vec![]), None);
+        assert_eq!(median(vec![5, 1, 3]), Some(3.0));
+        assert_eq!(median(vec![1, 2, 3, 4]), Some(2.5));
+    }
+
+    #[test]
+    fn multiplier_rounds_to_one_decimal() {
+        let m = outlier_multiplier(OutlierInput { views: 48_000, channel_views: vec![1000, 1000, 1000] });
+        assert_eq!(m, Some(48.0));
+        assert_eq!(outlier_multiplier(OutlierInput { views: 10, channel_views: vec![0] }), None);
+    }
+
+    #[test]
+    fn parses_flat_hit() {
+        let hit = parse_hit(r#"{"id":"abc","title":"T","channel":"C","channel_id":"UC1","view_count":10,"duration":60,"thumbnails":[{"url":"u"}]}"#).unwrap();
+        assert_eq!(hit.views, 10);
+        assert_eq!(hit.thumbnail, "u");
+    }
+
+    #[test]
+    fn parses_comments() {
+        let c = parse_comments(r#"{"comments":[{"author":"a","text":"oi","like_count":3},{"author":"b"}]}"#);
+        assert_eq!(c, vec![Comment { author: "a".into(), text: "oi".into(), likes: 3 }]);
+    }
+}

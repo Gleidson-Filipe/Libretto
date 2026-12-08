@@ -629,6 +629,14 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
   
   Antes, foram testados e reprovados: o trilho rebaixado com várias bordas (linha chapada, aro grosso, linha preta, só curvatura, só luz) e o "relevo" feito com filetes nítidos.
 
+**Menu de escolha (aprovado em 2026-12-08, testado no app):** peça que flutua sobre a tela não usa neumorfismo e nunca usa o controle do sistema. São três níveis: a tela, o card do menu e a opção escolhida, cada um projetando sombra suave na diagonal (luz de cima à esquerda).
+- **Card:** um tom acima do fundo (#2C2E2B no escuro, #EFF0EC no claro), filete de 1 px, raio 12, sombra larga e macia.
+- **Opção escolhida:** bloco em contraste (claro no tema escuro, quase preto no claro), com sombra própria e check verde.
+- **Hover das outras:** véu bem leve (#FFFFFF0A / #0000000A).
+- Vale para os filtros e o "Ordenar por" dos Outliers e para os seletores de Ajustes.
+
+**Filtros dos Outliers (2026-12-08):** período (1, 3, **6** ou 12 meses), views (mil, **10 mil**, 50 mil, 100 mil), multiplicador mínimo (3, **5**, 10, 20×) e ordem (**multiplicador**, views, mais recentes). Apertar vale na hora; para ampliar, "Buscar de novo".
+
 ### 4.15 Fora do MVP (descartável por agora)
 - Teleprompter
 - Apresentação gerada a partir de roteiros Long-form ou Short (só o modo Guia gera apresentação)

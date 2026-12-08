@@ -1,0 +1,1051 @@
+import { useEffect, useState, type ReactNode, type SVGProps } from "react";
+import { Choice, type Option } from "../../components/Choice";
+import {
+  UsersRound, Sparkles, Library, SunMoon, Keyboard, Plus, Pencil, Copy, Ellipsis, Music2, Info, Languages, ChevronDown,
+  Link, ArrowRight, Terminal, Sparkle, Route as RouteIcon, CircleCheck, TriangleAlert, CircleDashed, CircleDot, Circle,
+  RefreshCw, KeyRound, Lock, ExternalLink, CircleOff, Sun, Moon, Monitor, Search, RotateCcw, ArrowLeft, ArrowUp, ArrowDown,
+  type LucideIcon,
+} from "lucide-react";
+import type { ScreenProps, SettingsSection } from "../../app/route";
+import { Button } from "../../components/Button";
+import { Pill } from "../../components/Pill";
+import { YoutubeIcon } from "../../components/YoutubeIcon";
+import {
+  appearances, claudeModels, formatsOf, languages, networkName, profilesSeed, providerName, serperNotice, shortcutGroups,
+  shortcutOverridesSeed, sourceGroups, tasks, tasksSeed, type Combo, type Network, type Profile, type ProviderId,
+  type Source, type TaskChoice, type TaskId,
+} from "./data";
+import "./settings.css";
+
+/* ---------- Persistência (localStorage por enquanto; o backend vem depois) ---------- */
+
+import { aiStatus, secrets } from "../../lib/backend";
+import { applyReadingPrefs } from "./prefs";
+import { saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
+
+function useStored<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? initial : (JSON.parse(raw) as T);
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
+  return [value, setValue];
+}
+
+/* ---------- Ícones de marca que saíram do lucide-react (mesmo traço do lucide) ---------- */
+
+function InstagramIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
+
+function FacebookIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  );
+}
+
+function NetworkIcon({ n }: { n: Network }) {
+  if (n === "youtube") return <YoutubeIcon />;
+  if (n === "tiktok") return <Music2 />;
+  if (n === "instagram") return <InstagramIcon />;
+  return <FacebookIcon />;
+}
+
+/* ---------- Peças compartilhadas da área ---------- */
+
+/** Interruptor do pen ("Chave / Ligada|Desligada"): aro saltado, trilho rebaixado (verde ligado), botão saltado. */
+function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={on ? "st-switch on" : "st-switch"} onClick={() => onChange(!on)}>
+      <span className="st-switch-track">
+        <span className="st-switch-knob" />
+      </span>
+    </button>
+  );
+}
+
+/** Botão de ícone com sulco (pen: "Sulco / Editar" > face 34 no claro, 30 no escuro). */
+function IconButton({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick?: () => void }) {
+  return (
+    <span className="groove st-ib">
+      <button type="button" className="btn secondary st-ib" aria-label={label} title={label} onClick={onClick}>
+        <Icon />
+      </button>
+    </span>
+  );
+}
+
+function Header({ title, sub, children }: { title: string; sub: string; children?: ReactNode }) {
+  return (
+    <header className="st-head">
+      <div className="st-head-text">
+        <h1 className="st-h1">{title}</h1>
+        <p className="st-sub">{sub}</p>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <div className="st-note">
+      <Info />
+      <p>{children}</p>
+    </div>
+  );
+}
+
+function SelectBox({ value, options, onChange, label, small }: { value: string; options: { v: string; label: string }[]; onChange: (v: string) => void; label: string; small?: boolean }) {
+  return (
+    <Choice className={small ? "st-select small" : "st-select"} label={label} value={value} options={options.map((o): Option => [o.v, o.label])} onChange={onChange}>
+      <span className="st-value">{options.find((o) => o.v === value)?.label}</span>
+      <ChevronDown />
+    </Choice>
+  );
+}
+
+/* ---------- Painel ---------- */
+
+const sections: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
+  { id: "perfis", label: "Perfis", icon: UsersRound },
+  { id: "ia", label: "Inteligência artificial", icon: Sparkles },
+  { id: "fontes", label: "Fontes de pesquisa", icon: Library },
+  { id: "aparencia", label: "Aparência", icon: SunMoon },
+  { id: "atalhos", label: "Atalhos", icon: Keyboard },
+];
+
+function SettingsPanel({ section, go, count }: { section: SettingsSection; go: (s: SettingsSection) => void; count: number }) {
+  const current = section === "novo-perfil" ? "perfis" : section;
+  return (
+    <>
+      <div className="st-panel-head">Ajustes</div>
+      <nav className="st-sections" aria-label="Seções dos Ajustes">
+        {sections.map((s) => {
+          const on = current === s.id;
+          const Icon = s.icon;
+          return (
+            <button key={s.id} type="button" className={on ? "st-section on" : "st-section"} aria-current={on ? "page" : undefined} onClick={() => go(s.id)}>
+              <Icon />
+              <span className="st-section-label">{s.label}</span>
+              {s.id === "perfis" && <span className="st-section-count">{count}</span>}
+            </button>
+          );
+        })}
+      </nav>
+    </>
+  );
+}
+
+/* ---------- Perfis ---------- */
+
+function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew }: {
+  profiles: Profile[];
+  activeId: string;
+  onUse: (id: string) => void;
+  onEdit: (p: Profile) => void;
+  onCopy: (p: Profile) => void;
+  onNew: () => void;
+}) {
+  return (
+    <>
+      <Header title="Perfis" sub="Cada perfil é uma conta em uma rede, com seus projetos, ideias e temas. O perfil ativo aparece no topo do painel lateral.">
+        <Button variant="primary" size="create" icon={<Plus />} onClick={onNew}>
+          Novo perfil
+        </Button>
+      </Header>
+      <div className="st-list">
+        {profiles.map((p) => {
+          const active = p.id === activeId;
+          return (
+            <article key={p.id} className={active ? "st-card st-profile active" : "st-card st-profile"}>
+              <span className="st-network">
+                <NetworkIcon n={p.network} />
+              </span>
+              <div className="st-profile-info">
+                <div className="st-profile-name">
+                  <h2>{p.name}</h2>
+                  {active && <span className="st-badge">ativo</span>}
+                </div>
+                <p className="st-profile-where">
+                  {networkName[p.network]} · {p.link} · {p.language}
+                </p>
+                <p className="st-profile-niche">
+                  <span>{p.niche}</span>
+                  <span className="st-dot">·</span>
+                  <span className="st-profile-look">{p.appearance}</span>
+                </p>
+                <div className="st-formats">
+                  {formatsOf(p.network).map((f) => (
+                    <span key={f} className="st-format">
+                      {f}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="st-numbers">
+                <span>{p.numbers}</span>
+                <span className="st-last">{p.lastUse}</span>
+              </div>
+              <div className="st-actions">
+                {!active && (
+                  <Button size="apply" onClick={() => onUse(p.id)}>
+                    Usar este
+                  </Button>
+                )}
+                <IconButton icon={Pencil} label="Editar" onClick={() => onEdit(p)} />
+                <IconButton icon={Copy} label="Criar a partir deste" onClick={() => onCopy(p)} />
+                <IconButton icon={Ellipsis} label="Mais" />
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <Note>“Criar a partir deste” copia nicho, público e gostos para outra rede, como fazer o perfil de cortes no TikTok a partir do canal do YouTube.</Note>
+    </>
+  );
+}
+
+/* ---------- Novo perfil ---------- */
+
+export type Draft = Omit<Profile, "id" | "numbers" | "lastUse">;
+
+export const blankDraft: Draft = {
+  name: "",
+  network: "youtube",
+  link: "",
+  language: "Português (Brasil)",
+  niche: "",
+  audience: "",
+  appearance: "Talking head",
+  likes: [],
+  recurring: "",
+  avoid: "",
+};
+
+function Field({ label, tag, tagTone, hint, children }: { label: string; tag?: string; tagTone?: "caution"; hint?: string; children: ReactNode }) {
+  return (
+    <div className="st-field">
+      <div className="st-label">
+        <span>{label}</span>
+        {tag && <span className={tagTone === "caution" ? "st-tag caution" : "st-tag"}>{tag}</span>}
+      </div>
+      {hint && <p className="st-hint">{hint}</p>}
+      {children}
+    </div>
+  );
+}
+
+function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; editing: boolean; onCancel: () => void; onSave: (d: Draft) => void }) {
+  const [d, setD] = useState<Draft>(initial);
+  const [extraLooks, setExtraLooks] = useState<string[]>([]);
+  const [addingLike, setAddingLike] = useState(false);
+  const [addingLook, setAddingLook] = useState(false);
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
+  const looks = [...appearances, ...extraLooks.filter((l) => !appearances.includes(l))];
+  if (d.appearance && !looks.includes(d.appearance)) looks.push(d.appearance);
+
+  const lookChip = (l: string) => (
+    <button key={l} type="button" className={d.appearance === l ? "st-chip on" : "st-chip"} aria-pressed={d.appearance === l} onClick={() => set("appearance", l)}>
+      {l}
+    </button>
+  );
+
+  return (
+    <>
+      <Header title={editing ? "Editar perfil" : "Novo perfil"} sub="Um perfil é uma conta em uma rede. Os agentes leem o perfil para buscar assuntos, pesquisar e escrever do seu jeito." />
+      <div className="st-cols">
+        <div className="st-col">
+          <section className="st-card">
+            <h2 className="st-h2">Canal</h2>
+            <Field label="Rede">
+              <div className="st-redes">
+                <Pill<Network>
+                  label="Rede"
+                  options={(["youtube", "tiktok", "instagram", "facebook"] as Network[]).map((n) => ({
+                    id: n,
+                    label: (
+                      <>
+                        <NetworkIcon n={n} />
+                        {networkName[n]}
+                      </>
+                    ),
+                  }))}
+                  value={d.network}
+                  onChange={(n) => set("network", n)}
+                  radius={12}
+                  pad={[12, 4]}
+                  fontSize={12.5}
+                  block
+                />
+              </div>
+              <p className="st-hint">No YouTube: Long-form, Short e Guia em tópicos. Nas outras redes, só Short.</p>
+            </Field>
+            <div className="st-row">
+              <Field label="Nome do perfil">
+                <label className="st-input">
+                  <input value={d.name} placeholder="Mente em Foco" onChange={(e) => set("name", e.target.value)} />
+                </label>
+              </Field>
+              <Field label="Idioma">
+                <Choice className="st-input" label="Idioma" value={d.language} options={languages.map((l): Option => [l, l])} onChange={(v) => set("language", v)}>
+                  <Languages className="st-in-icon" />
+                  <span className="st-value">{d.language}</span>
+                  <ChevronDown className="st-in-icon" />
+                </Choice>
+              </Field>
+            </div>
+            <Field label="Link do canal" tag="opcional" hint="Usado para comparar seus vídeos com os outliers (a coluna Lacuna).">
+              <label className="st-input">
+                <Link className="st-in-icon" />
+                <input value={d.link} placeholder="youtube.com/@mentemfoco" onChange={(e) => set("link", e.target.value)} />
+              </label>
+            </Field>
+          </section>
+
+          <section className="st-card">
+            <h2 className="st-h2">Como você aparece nos vídeos</h2>
+            <div className="st-chip-rows">
+            <div className="st-chips">
+              {looks.slice(0, 3).map((l) => lookChip(l))}
+            </div>
+            <div className="st-chips">
+              {looks.slice(3).map((l) => (
+                <button key={l} type="button" className={d.appearance === l ? "st-chip on" : "st-chip"} aria-pressed={d.appearance === l} onClick={() => set("appearance", l)}>
+                  {l}
+                </button>
+              ))}
+              {addingLook ? (
+                <AddInput
+                  placeholder="Outro"
+                  onDone={(v) => {
+                    setAddingLook(false);
+                    if (v) {
+                      setExtraLooks((p) => [...p, v]);
+                      set("appearance", v);
+                    }
+                  }}
+                />
+              ) : (
+                <button type="button" className="st-add" onClick={() => setAddingLook(true)}>
+                  <Plus />
+                  Outro
+                </button>
+              )}
+            </div>
+            </div>
+            <p className="st-hint">Muda como o roteiro é escrito: falas para câmera, narração sobre imagens, roteiro curto de UGC…</p>
+          </section>
+        </div>
+
+        <div className="st-col">
+          <section className="st-card">
+            <h2 className="st-h2">Nicho e público</h2>
+            <Field label="Nicho" tag="obrigatório" tagTone="caution" hint="É o território principal de toda busca. Nada desvia o perfil dele.">
+              <label className="st-input">
+                <input value={d.niche} placeholder="Produtividade e saúde mental no trabalho remoto" onChange={(e) => set("niche", e.target.value)} />
+              </label>
+            </Field>
+            <Field label="Público-alvo">
+              <label className="st-input area">
+                <textarea
+                  rows={2}
+                  value={d.audience}
+                  placeholder="Profissionais de 25 a 40 anos em trabalho remoto ou híbrido, cansados de estar sempre disponíveis."
+                  onChange={(e) => set("audience", e.target.value)}
+                />
+              </label>
+            </Field>
+          </section>
+
+          <section className="st-card">
+            <div className="st-card-head">
+              <h2 className="st-h2">Seu jeito</h2>
+              <span className="st-tag">opcional</span>
+            </div>
+            <Field label="Gostos e posições" hint="Tudo o que vai além do nicho entra aqui. Ajudam a achar ângulos e conexões, sem mudar o nicho.">
+              <div className="st-chips">
+                {d.likes.map((l) => (
+                  <button key={l} type="button" className="st-chip on" title="Tirar" onClick={() => set("likes", d.likes.filter((x) => x !== l))}>
+                    {l}
+                  </button>
+                ))}
+                {addingLike ? (
+                  <AddInput
+                    placeholder="Gosto"
+                    onDone={(v) => {
+                      setAddingLike(false);
+                      if (v && !d.likes.includes(v)) set("likes", [...d.likes, v]);
+                    }}
+                  />
+                ) : (
+                  <button type="button" className="st-add" onClick={() => setAddingLike(true)}>
+                    <Plus />
+                    Gosto
+                  </button>
+                )}
+              </div>
+            </Field>
+            <div className="st-row">
+              <Field label="Assuntos recorrentes">
+                <label className="st-input">
+                  <input value={d.recurring} placeholder="ex.: home office, burnout" onChange={(e) => set("recurring", e.target.value)} />
+                </label>
+              </Field>
+              <Field label="Evitar">
+                <label className="st-input">
+                  <input value={d.avoid} placeholder="ex.: política partidária" onChange={(e) => set("avoid", e.target.value)} />
+                </label>
+              </Field>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer className="st-foot">
+        <button type="button" className="st-ghost" onClick={onCancel}>
+          Cancelar
+        </button>
+        <span className="spacer" />
+        <Button variant="primary" size="create" iconEnd={<ArrowRight />} disabled={!d.niche.trim() || !d.name.trim()} onClick={() => onSave(d)}>
+          {editing ? "Salvar perfil" : "Criar perfil"}
+        </Button>
+      </footer>
+    </>
+  );
+}
+
+function AddInput({ placeholder, onDone }: { placeholder: string; onDone: (v: string) => void }) {
+  const [v, setV] = useState("");
+  return (
+    <input
+      className="st-add-input"
+      autoFocus
+      value={v}
+      placeholder={placeholder}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => onDone(v.trim())}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onDone(v.trim());
+        if (e.key === "Escape") onDone("");
+      }}
+    />
+  );
+}
+
+/* ---------- Inteligência artificial ---------- */
+
+function AiView() {
+  const [main, setMain] = useStored<ProviderId>("libretto.settings.aiMain", "claude");
+  const [model, setModel] = useStored("libretto.settings.claudeModel", claudeModels[0]);
+  const [taskAi, setTaskAi] = useStored<Record<TaskId, TaskChoice>>("libretto.settings.aiTasks", tasksSeed);
+  /* Detecção real das CLIs; fora do app (navegador) fica o estado de exemplo do pen. */
+  const [found, setFound] = useState<Awaited<ReturnType<typeof aiStatus>>>([]);
+  const detect = () => void aiStatus().then(setFound);
+  useEffect(detect, []);
+  const provider = (id: ProviderId) => found.find((x) => x.id === id);
+  const claudeOk = provider("claude")?.installed ?? true;
+  const geminiOk = provider("gemini")?.installed ?? false;
+  const [hasKey, setHasKey] = useState(false);
+  useEffect(() => void secrets.has("openrouter").then(setHasKey), []);
+  /* A chave fica só na memória desta tela; no backend vai para o cofre do Windows. Nunca vai para o localStorage. */
+  const [orKey, setOrKey] = useState("");
+
+  const ready: Record<ProviderId, boolean> = { claude: claudeOk, gemini: geminiOk, openrouter: hasKey };
+  const saveKey = () => {
+    if (!orKey.trim()) return;
+    void secrets.set("openrouter", orKey.trim()).then(() => {
+      setHasKey(true);
+      setOrKey("");
+    });
+  };
+  const taskOptions = [
+    { v: "principal", label: `Principal (${providerName[main]})` },
+    ...(["claude", "gemini", "openrouter"] as ProviderId[]).map((p) => ({ v: p, label: providerName[p] })),
+  ];
+
+  function principal(p: ProviderId) {
+    const on = main === p;
+    return (
+      <button type="button" className={on ? "st-principal on" : "st-principal"} aria-pressed={on} onClick={() => setMain(p)}>
+        {on ? <CircleDot /> : <Circle />}
+        {on ? "IA principal" : "Usar como principal"}
+      </button>
+    );
+  }
+
+  return (
+    <>
+      <Header title="Inteligência artificial" sub="O Libretto usa a IA que você já tem. As chaves ficam guardadas no cofre do Windows, nunca em arquivo." />
+      <div className="st-providers">
+        <section className={main === "claude" ? "st-card st-provider active" : "st-card st-provider"}>
+          <ProviderHead icon={Terminal} name="Claude Code" sub="usa a sua assinatura do Claude" />
+          {claudeOk ? <Status tone="ok" text="Instalado" /> : <Status tone="off" text="Não encontrado" />}
+          <span className="st-small-label">Modelo padrão</span>
+          <SelectBox value={model} label="Modelo padrão" options={claudeModels.map((m) => ({ v: m, label: m }))} onChange={setModel} />
+          <span className="st-detected">{provider("claude")?.version ?? "Detectado em C:\\Users\\…\\claude.exe"}</span>
+          <span className="spacer" />
+          {principal("claude")}
+        </section>
+
+        <section className={main === "gemini" ? "st-card st-provider active" : "st-card st-provider"}>
+          <ProviderHead icon={Sparkle} name="Gemini CLI" sub="usa a sua conta Google" />
+          {geminiOk ? (
+            <Status tone="ok" text="Instalado" />
+          ) : (
+            <>
+              <Status tone="warn" text="Não encontrado" />
+              <span className="st-run">Abra o terminal e rode:</span>
+              <div className="st-command">
+                <code>gemini auth login</code>
+                <button type="button" aria-label="Copiar comando" title="Copiar" onClick={() => navigator.clipboard?.writeText("gemini auth login")}>
+                  <Copy />
+                </button>
+              </div>
+              <div>
+                <Button size="head" icon={<RefreshCw />} onClick={detect}>
+                  Já entrei, verificar
+                </Button>
+              </div>
+            </>
+          )}
+          <span className="spacer" />
+          {principal("gemini")}
+        </section>
+
+        <section className={main === "openrouter" ? "st-card st-provider active" : "st-card st-provider"}>
+          <ProviderHead icon={RouteIcon} name="OpenRouter" sub="vários modelos, com a sua chave" />
+          {ready.openrouter ? <Status tone="ok" text="Chave no cofre" /> : <Status tone="off" text="Não configurado" />}
+          <span className="st-small-label">Chave da API</span>
+          <label className="st-select key">
+            <KeyRound />
+            <input type="password" autoComplete="off" spellCheck={false} value={orKey} placeholder="sk-or-…" aria-label="Chave da API do OpenRouter" onChange={(e) => setOrKey(e.target.value)} onBlur={saveKey} onKeyDown={(e) => e.key === "Enter" && saveKey()} />
+          </label>
+          <span className="st-vault">
+            <Lock />
+            guardada no cofre do Windows
+          </span>
+          <a className="st-ext" href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
+            Criar uma chave no OpenRouter
+            <ExternalLink />
+          </a>
+          <span className="spacer" />
+          {principal("openrouter")}
+        </section>
+      </div>
+
+      <Note>A IA principal faz tudo por padrão. Abaixo dá para escolher uma IA diferente por tarefa (pesquisa, escrita, revisão, design da apresentação).</Note>
+
+      <section className="st-card st-tasks">
+        <div className="st-tasks-head">
+          <h2 className="st-h2">IA por tarefa</h2>
+          <span className="st-tag">opcional</span>
+        </div>
+        {tasks.map((t) => {
+          const choice = taskAi[t.id];
+          const provider = choice === "principal" ? main : choice;
+          return (
+            <div key={t.id} className="st-task">
+              <span className="st-task-label">{t.label}</span>
+              {!ready[provider] && (
+                <span className="st-task-warn">
+                  <TriangleAlert />
+                  {provider === "gemini" ? "falta entrar no Gemini" : "falta a chave do OpenRouter"}
+                </span>
+              )}
+              <SelectBox small value={choice} label={t.label} options={taskOptions} onChange={(v) => setTaskAi((p) => ({ ...p, [t.id]: v as TaskChoice }))} />
+            </div>
+          );
+        })}
+      </section>
+
+      <span className="spacer" />
+      <footer className="st-foot">
+        <button type="button" className="st-ghost" onClick={detect}>
+          <RefreshCw />
+          Verificar de novo
+        </button>
+      </footer>
+    </>
+  );
+}
+
+function ProviderHead({ icon: Icon, name, sub }: { icon: LucideIcon; name: string; sub: string }) {
+  return (
+    <div className="st-provider-head">
+      <span className="st-logo">
+        <Icon />
+      </span>
+      <div>
+        <h2 className="st-h2">{name}</h2>
+        <span className="st-provider-sub">{sub}</span>
+      </div>
+    </div>
+  );
+}
+
+function Status({ tone, text }: { tone: "ok" | "warn" | "off"; text: string }) {
+  const Icon = tone === "ok" ? CircleCheck : tone === "warn" ? TriangleAlert : CircleDashed;
+  return (
+    <div className={`st-status ${tone}`}>
+      <Icon />
+      {text}
+    </div>
+  );
+}
+
+/* ---------- Fontes de pesquisa ---------- */
+
+function SourcesView() {
+  const [onMap, setOnMap] = useStored<Record<string, boolean>>(
+    "libretto.settings.sources",
+    Object.fromEntries(sourceGroups.flatMap((g) => g.sources.map((s) => [s.id, s.on]))),
+  );
+  /* Chave colada: só nesta tela (vai para o cofre no backend). */
+  const [keys, setKeys] = useState<Record<string, string>>({});
+  const [stored, setStored] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    sourceGroups.flatMap((g) => g.sources).forEach((s) => {
+      void secrets.has(s.id).then((has) => has && setStored((p) => new Set(p).add(s.id))).catch(() => {});
+    });
+  }, []);
+  const saveKey = (id: string) => {
+    const value = keys[id]?.trim();
+    if (value) void secrets.set(id, value).then(() => setStored((p) => new Set(p).add(id))).catch(() => {});
+  };
+
+  const all = sourceGroups.flatMap((g) => g.sources);
+  const isOn = (s: Source) => onMap[s.id] ?? s.on;
+  const missingKey = (s: Source) => s.key === "falta" && !stored.has(s.id) && !keys[s.id]?.trim();
+  const ready = all.filter((s) => isOn(s)).length;
+  const missing = all.filter((s) => !isOn(s) && missingKey(s)).length;
+  const off = all.filter((s) => !isOn(s) && !missingKey(s)).length;
+
+  return (
+    <>
+      <Header title="Fontes de pesquisa" sub="Todas gratuitas ou com cota gratuita. A triagem escolhe entre as ligadas; as desligadas nunca são usadas.">
+        <div className="st-summary">
+          <span className="st-seal ok">{ready} prontas</span>
+          <span className="st-seal warn">{missing} falta chave</span>
+          <span className="st-seal off">{off} desligadas</span>
+        </div>
+        <Button variant="primary" size="md" className="st-add-source" icon={<Plus />}>
+          Adicionar fonte
+        </Button>
+      </Header>
+      {isOn(all.find((s) => s.id === "serper")!) && (
+        <div className="st-warning">
+          <TriangleAlert />
+          <p>{serperNotice}</p>
+        </div>
+      )}
+      <section className="st-card st-sources">
+        <div className="st-src-row st-src-cols">
+          <span className="c-name">Fonte</span>
+          <span className="c-purpose">Para que serve</span>
+          <span className="c-usage">Uso do mês</span>
+          <span className="c-key">Chave</span>
+          <span className="c-switch" />
+        </div>
+        {sourceGroups.map((g) => (
+          <div key={g.name} className="st-src-group">
+            <div className="st-src-group-head">{g.name}</div>
+            {g.sources.map((s) => {
+              const on = isOn(s);
+              const StatusIcon = !on ? (missingKey(s) ? KeyRound : CircleOff) : s.warn ? TriangleAlert : CircleCheck;
+              const tone = !on ? (missingKey(s) ? "warn" : "off") : s.warn ? "warn" : "ok";
+              return (
+                <div key={s.id} className={on ? "st-src-row" : "st-src-row dim"}>
+                  <span className="c-name">
+                    <StatusIcon className={`st-src-status ${tone}`} />
+                    <strong>{s.name}</strong>
+                  </span>
+                  <span className="c-purpose">
+                    {s.purpose}
+                    {s.origin && <span className="st-origin">{s.origin}</span>}
+                  </span>
+                  <span className="c-usage">
+                    {s.used !== undefined && (
+                      <span className="st-bar">
+                        <span className={s.warn ? "warn" : ""} style={{ width: `${Math.round(s.used * 100)}%` }} />
+                      </span>
+                    )}
+                    <span className={s.warn ? "st-usage warn" : "st-usage"}>{s.usage}</span>
+                  </span>
+                  <span className="c-key">
+                    {s.key === "falta" && !stored.has(s.id) ? (
+                      <label className="st-key-input">
+                        <KeyRound />
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          value={keys[s.id] ?? ""}
+                          placeholder="colar chave"
+                          aria-label={`Chave da ${s.name}`}
+                          onChange={(e) => setKeys((p) => ({ ...p, [s.id]: e.target.value }))}
+                          onBlur={() => saveKey(s.id)}
+                        />
+                      </label>
+                    ) : s.key === "cofre" || stored.has(s.id) ? (
+                      <span className="st-key vault">
+                        <Lock />
+                        •••• no cofre
+                      </span>
+                    ) : (
+                      <span className="st-key">{s.key}</span>
+                    )}
+                  </span>
+                  <span className="c-switch">
+                    <Switch on={on} label={`Usar ${s.name}`} disabled={!on && missingKey(s)} onChange={(v) => setOnMap((p) => ({ ...p, [s.id]: v }))} />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}
+
+/* ---------- Aparência ---------- */
+
+type ThemeMode = "claro" | "escuro" | "sistema";
+
+function AppearanceView({ theme, setTheme }: Pick<ScreenProps, "theme" | "setTheme">) {
+  const [mode, setMode] = useStored<ThemeMode>("libretto.settings.themeMode", theme === "dark" ? "escuro" : "claro");
+  const [size, setSize] = useStored<"pequeno" | "medio" | "grande">("libretto.textSize", "medio");
+  const [font, setFont] = useStored<"geist" | "serifada" | "mono">("libretto.editorFont", "geist");
+  useEffect(applyReadingPrefs, [size, font]);
+  const [bars, setBarsState] = useState<"app" | "conteudo">(() => (localStorage.getItem("libretto.presentationBars") === "conteudo" ? "conteudo" : "app"));
+
+  // Mantém o modo coerente com o tema atual (ex.: aberto por ?ver=escuro).
+  useEffect(() => {
+    if (mode === "claro" && theme === "dark") setMode("escuro");
+    if (mode === "escuro" && theme === "light") setMode("claro");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (mode !== "sistema") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => setTheme(mq.matches ? "dark" : "light");
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [mode, setTheme]);
+
+  function choose(m: ThemeMode) {
+    setMode(m);
+    if (m === "claro") setTheme("light");
+    if (m === "escuro") setTheme("dark");
+  }
+
+  function setBars(v: "app" | "conteudo") {
+    setBarsState(v);
+    localStorage.setItem("libretto.presentationBars", v);
+  }
+
+  const themes: { id: ThemeMode; label: string; icon: LucideIcon }[] = [
+    { id: "claro", label: "Claro", icon: Sun },
+    { id: "escuro", label: "Escuro", icon: Moon },
+    { id: "sistema", label: "Seguir o sistema", icon: Monitor },
+  ];
+
+  return (
+    <>
+      <Header title="Aparência" sub="Vale para o app. O conteúdo de cada apresentação segue o estilo escolhido no painel Estilo dela." />
+      <section className="st-card">
+        <h2 className="st-h2">Tema</h2>
+        <div className="st-themes" role="radiogroup" aria-label="Tema">
+          {themes.map((t) => {
+            const on = mode === t.id;
+            const Icon = t.icon;
+            return (
+              <button key={t.id} type="button" role="radio" aria-checked={on} className={on ? "st-theme on" : "st-theme"} onClick={() => choose(t.id)}>
+                <span className={`st-preview ${t.id}`} aria-hidden="true">
+                  <span className="p-rail" />
+                  <span className="p-card c1" />
+                  <span className="p-card c2" />
+                  <span className="p-card c3" />
+                  <span className="p-text" />
+                </span>
+                <span className="st-theme-label">
+                  {on ? <CircleDot className="radio" /> : <Circle className="radio" />}
+                  <Icon className="kind" />
+                  {t.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="st-card">
+        <h2 className="st-h2">Leitura</h2>
+        <div className="st-pref">
+          <div className="st-pref-text">
+            <span className="st-pref-title">Tamanho do texto</span>
+            <span className="st-pref-sub">afeta o app todo, inclusive o editor de roteiro</span>
+          </div>
+          <Pill
+            label="Tamanho do texto"
+            options={[
+              { id: "pequeno", label: "Pequeno" },
+              { id: "medio", label: "Médio" },
+              { id: "grande", label: "Grande" },
+            ]}
+            value={size}
+            onChange={setSize}
+            radius={11}
+            pad={[9, 15]}
+            fontSize={12.5}
+          />
+        </div>
+        <div className="st-divider" />
+        <div className="st-pref">
+          <div className="st-pref-text">
+            <span className="st-pref-title">Fonte do editor</span>
+            <span className="st-pref-sub">só no texto do roteiro e do briefing</span>
+          </div>
+          <Pill
+            label="Fonte do editor"
+            options={[
+              { id: "geist", label: "Geist" },
+              { id: "serifada", label: "Serifada" },
+              { id: "mono", label: "Mono" },
+            ]}
+            value={font}
+            onChange={setFont}
+            radius={11}
+            pad={[9, 15]}
+            fontSize={12.5}
+          />
+        </div>
+      </section>
+
+      <section className="st-card">
+        <h2 className="st-h2">Apresentação</h2>
+        <div className="st-pref">
+          <div className="st-pref-text">
+            <span className="st-pref-title">Barras da apresentação</span>
+            <span className="st-pref-sub">topo, ferramentas e zoom; cada apresentação pode trocar no painel Estilo</span>
+          </div>
+          <Pill
+            label="Barras da apresentação"
+            options={[
+              { id: "app", label: "Tema do app" },
+              { id: "conteudo", label: "Acompanhar o conteúdo" },
+            ]}
+            value={bars}
+            onChange={setBars}
+            radius={11}
+            pad={[9, 15]}
+            fontSize={12.5}
+          />
+        </div>
+      </section>
+    </>
+  );
+}
+
+/* ---------- Atalhos ---------- */
+
+const keyIcon: Record<string, LucideIcon> = { "→": ArrowRight, "←": ArrowLeft, "↑": ArrowUp, "↓": ArrowDown };
+
+const keyNames: Record<string, string> = {
+  ArrowRight: "→", ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓", " ": "Espaço", Escape: "Esc", Delete: "Del",
+  PageDown: "PgDn", PageUp: "PgUp", Control: "Ctrl",
+};
+
+/** Lê a combinação de um keydown (inclui as teclas que um passador de slides manda: PgDn, PgUp, setas, F5, Esc, B, ponto). */
+function comboOf(e: KeyboardEvent): Combo | null {
+  if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return null;
+  const keys: string[] = [];
+  if (e.ctrlKey) keys.push("Ctrl");
+  if (e.altKey) keys.push("Alt");
+  if (e.shiftKey) keys.push("Shift");
+  const k = keyNames[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  keys.push(k);
+  return keys;
+}
+
+const sameCombos = (a: Combo[], b: Combo[]) => JSON.stringify(a) === JSON.stringify(b);
+
+function ShortcutsView() {
+  const [overrides, setOverrides] = useStored<Record<string, Combo[]>>("libretto.settings.shortcuts", shortcutOverridesSeed);
+  const [query, setQuery] = useState("");
+  const [capturing, setCapturing] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!capturing) return;
+    function onKey(e: KeyboardEvent) {
+      e.preventDefault();
+      e.stopPropagation();
+      const c = comboOf(e);
+      if (!c) return;
+      setOverrides((p) => ({ ...p, [capturing!]: [c] }));
+      setCapturing(null);
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [capturing, setOverrides]);
+
+  const q = query.trim().toLowerCase();
+
+  function group(col: "left" | "right") {
+    return shortcutGroups
+      .filter((g) => g.column === col)
+      .map((g) => {
+        const items = g.items.filter((i) => !q || i.label.toLowerCase().includes(q) || g.name.toLowerCase().includes(q));
+        if (!items.length) return null;
+        return (
+          <section key={g.name} className="st-card st-shortcuts">
+            <h2 className="st-h2">{g.name}</h2>
+            <div className="st-sc-space" />
+            {items.map((i, n) => {
+              const combos = overrides[i.id] ?? i.combos;
+              const changed = !sameCombos(combos, i.combos);
+              const cap = capturing === i.id;
+              return (
+                <div key={i.id}>
+                  {n > 0 && <div className="st-divider" />}
+                  <div className="st-sc">
+                    <span className="st-sc-label">{i.label}</span>
+                    {changed && <span className="st-changed">alterado</span>}
+                    <button
+                      type="button"
+                      className={cap ? "st-keys capturing" : "st-keys"}
+                      aria-label={`Trocar atalho: ${i.label}`}
+                      onClick={() => setCapturing(cap ? null : i.id)}
+                      onBlur={() => cap && setCapturing(null)}
+                    >
+                      {cap ? (
+                        <span className="st-capture">Pressione as teclas…</span>
+                      ) : (
+                        combos.map((c, ci) => (
+                          <span key={ci} className="st-combo">
+                            {ci > 0 && <span className="st-sep">ou</span>}
+                            {c.map((k, ki) => {
+                              const Icon = keyIcon[k];
+                              return (
+                                <span key={ki} className="st-combo">
+                                  {ki > 0 && <span className="st-sep">+</span>}
+                                  <kbd className="st-kbd">{Icon ? <Icon aria-label={k} /> : k}</kbd>
+                                </span>
+                              );
+                            })}
+                          </span>
+                        ))
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        );
+      });
+  }
+
+  return (
+    <>
+      <Header title="Atalhos" sub="Clique numa combinação para trocar. Na apresentação, um passador de slides (clicker) também funciona.">
+        <label className="st-search">
+          <Search />
+          <input value={query} placeholder="Buscar atalho" aria-label="Buscar atalho" onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <Button size="head" className="st-restore" icon={<RotateCcw />} onClick={() => setOverrides({})}>
+          Restaurar padrão
+        </Button>
+      </Header>
+      <div className="st-cols">
+        <div className="st-col">{group("left")}</div>
+        <div className="st-col">{group("right")}</div>
+      </div>
+    </>
+  );
+}
+
+/* ---------- Tela ---------- */
+
+export default function Settings(props: ScreenProps) {
+  const { route, go, panelOpen, theme, setTheme, ver } = props;
+  const section: SettingsSection = route.area === "ajustes" ? route.section : "perfis";
+  const goSection = (s: SettingsSection) => go({ area: "ajustes", section: s });
+
+  /* startRoute acha "ia" dentro de "aparencia" (?ver=…-ajustes-aparencia abre a IA); corrige uma vez ao abrir. */
+  useEffect(() => {
+    if (ver.includes("aparencia") && section === "ia") goSection("aparencia");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const { profiles, activeId } = useProfiles();
+  const setProfiles = (update: (current: Profile[]) => Profile[]) => void saveProfiles(update);
+  /* Formulário: novo (vazio), editar ou criar a partir de outro. Aberto por ?ver=…novo-perfil, vem com os textos do pen. */
+  const [form, setForm] = useState<{ draft: Draft; editId: string | null; key: number }>(() => ({
+    draft: ver.includes("novo-perfil") ? toDraft(profilesSeed[0]) : blankDraft,
+    editId: null,
+    key: 0,
+  }));
+
+  function openForm(draft: Draft, editId: string | null) {
+    setForm((f) => ({ draft, editId, key: f.key + 1 }));
+    goSection("novo-perfil");
+  }
+
+  function save(d: Draft) {
+    if (form.editId) {
+      setProfiles((ps) => ps.map((p) => (p.id === form.editId ? { ...p, ...d } : p)));
+    } else {
+      const id = `${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`;
+      setProfiles((ps) => [...ps, { ...d, id, numbers: "0 projetos · 0 ideias", lastUse: "último uso: agora" }]);
+    }
+    goSection("perfis");
+  }
+
+  return (
+    <>
+      {panelOpen && (
+        <aside className="panel st-panel" aria-label="Seções dos Ajustes">
+          <SettingsPanel section={section} go={(s) => (s === "perfis" ? goSection("perfis") : goSection(s))} count={profiles.length} />
+        </aside>
+      )}
+      <main className={`main st-main st-${section}`}>
+        {section === "perfis" && (
+          <ProfilesView
+            profiles={profiles}
+            activeId={activeId}
+            onUse={setActiveProfile}
+            onEdit={(p) => openForm(toDraft(p), p.id)}
+            onCopy={(p) => openForm({ ...toDraft(p), name: "", link: "", network: p.network === "youtube" ? "tiktok" : "youtube" }, null)}
+            onNew={() => openForm(blankDraft, null)}
+          />
+        )}
+        {section === "novo-perfil" && <ProfileForm key={form.key} initial={form.draft} editing={form.editId !== null} onCancel={() => goSection("perfis")} onSave={save} />}
+        {section === "ia" && <AiView />}
+        {section === "fontes" && <SourcesView />}
+        {section === "aparencia" && <AppearanceView theme={theme} setTheme={setTheme} />}
+        {section === "atalhos" && <ShortcutsView />}
+      </main>
+    </>
+  );
+}
+
+function toDraft(p: Profile): Draft {
+  const { id: _i, numbers: _n, lastUse: _l, ...d } = p;
+  return d;
+}

@@ -1,0 +1,657 @@
+/* Componentes e moldura. Cada bloco cita o nó do pen de onde vieram os valores. */
+
+/* ---------- Moldura (tela 1440×900: barra de título 40 + Corpo) ---------- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* "Barra de título": h 40, padding-left 20, gap 8 */
+.titlebar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding-left: 20px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  user-select: none;
+}
+
+.titlebar .brand {
+  color: var(--text-1);
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.titlebar .sep {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+}
+
+.titlebar .here {
+  color: var(--text-1);
+}
+
+.titlebar .win {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 40px;
+  color: var(--text-2);
+}
+
+.titlebar .win:first-of-type {
+  margin-left: auto;
+}
+
+/* "Corpo": gap 20, padding [4,20,20,16] */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 20px;
+  padding: 4px 20px 20px 16px;
+}
+
+/* ---------- Navegação (88 px, gap 14) ---------- */
+
+.nav {
+  width: 88px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* "Casa" e "Trilho de etapas": $rail, r 20, relevo 4/4 b10 */
+.rail-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--rail);
+  border-radius: 20px;
+  box-shadow: var(--relief-4);
+}
+
+.rail-block.home {
+  padding: 10px;
+}
+
+.rail-block.steps {
+  flex: 1;
+  gap: 4px;
+  padding: 14px 10px;
+}
+
+/* "Etapa / X": padding [11,0,9,0], gap 5, r 14, ícone 19, rótulo 10.5 */
+.rail-key {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 11px 0 9px;
+  border-radius: 14px;
+  color: var(--rail-text);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.rail-key svg {
+  width: 19px;
+  height: 19px;
+}
+
+.rail-key[aria-current="page"] {
+  background: var(--rail);
+  color: var(--rail-text-on);
+  font-weight: 600;
+  box-shadow: inset 3px 3px 6px var(--rail-sh-dark), inset -2px -2px 5px var(--rail-sh-light);
+}
+
+/* ---------- Painel da etapa (264 px, gap 26, padding-top 6) ---------- */
+
+.panel {
+  /* 264 + 10 de cada lado para o relevo dos cartões não ser cortado pela rolagem */
+  width: 284px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-height: 0;
+  overflow: hidden auto;
+  margin: -10px;
+  padding: 16px 10px 10px;
+}
+
+/* "Seletor de canal" */
+.channel {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+  text-align: left;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.channel .names {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.channel .name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.channel .detail {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.channel > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+}
+
+/* Grupos "Banco de ideias" e "Vídeos salvos": gap 4 */
+.panel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.panel-head .mono {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.panel-head .see-all {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+/* "Item": padding [9,12], gap 10, r 12, ícone 15 */
+.panel-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.panel-item > svg,
+.panel-item .row > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.panel-item .title {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-item .meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.panel-item .meta.evidence {
+  color: var(--evidence);
+}
+
+.panel-item.raised {
+  flex-direction: column;
+  align-items: flex-start;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+  color: var(--text-1);
+}
+
+.panel-item.raised .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.panel-item.raised .title {
+  font-weight: 500;
+}
+
+.panel-item .note {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.panel-item .actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* "Rodapé": padding [0,12], gap 8 */
+.panel-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.panel-foot svg {
+  width: 16px;
+  height: 16px;
+}
+
+.panel-foot .mono {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+/* ---------- Área principal (padding [6,4,0,4], gap 20) ---------- */
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 6px 4px 0;
+  container-type: inline-size;
+}
+
+/* "Topo": gap 16 */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* "Apoio": gap 4 */
+.support {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.support .label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.support button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.support svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Botão com sulco ---------- */
+
+.groove {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 2px;
+  background: var(--groove);
+  box-shadow: 0 1px 0.5px var(--groove-glint), 2px 2px 5px var(--sh-dark), inset 0 1px 2px var(--groove-inner);
+}
+
+/* Hover (pen: "Sulco / Criar título com este grupo"): #72C892, brilho b8, sombra interna #00000026 */
+.groove:has(.btn:hover:not(:disabled)) {
+  background: var(--signal);
+  box-shadow: 0 1px 0.5px var(--groove-glint), 0 0 8px var(--groove-hover-glow), inset 0 1px 2px #00000026;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.btn.secondary {
+  color: var(--text-1);
+  background: linear-gradient(var(--face-2-top), var(--face-2-bottom));
+  box-shadow: inset 0 1px 0.5px var(--face-2-glint), 0 1px 2px var(--face-2-drop);
+}
+
+.btn.primary {
+  color: var(--on-primary);
+  background: linear-gradient(var(--face-1-top), var(--face-1-bottom));
+  box-shadow: inset 0 1px 0.5px var(--face-1-glint), 0 1px 2px var(--face-1-drop);
+}
+
+/* sm: painel */
+.groove.sm { border-radius: 11px; }
+.btn.sm { gap: 6px; padding: 6px 10px; border-radius: 9px; font-size: 12px; }
+.btn.sm svg { width: 13px; height: 13px; }
+
+/* chip: "Gerar mais", "Usar no título", "Levar aos candidatos" */
+.groove.chip { border-radius: 12px; }
+.btn.chip { gap: 6px; padding: 6px 11px; border-radius: 10px; font-size: 12px; }
+.btn.chip svg { width: 13px; height: 13px; }
+
+/* apply: "Ver antes e depois" */
+.groove.apply { border-radius: 12px; }
+.btn.apply { gap: 6px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; }
+
+/* head: "Puxar parecidos" */
+.groove.head { border-radius: 13px; }
+.btn.head { gap: 7px; padding: 8px 12px; border-radius: 11px; font-size: 12.5px; }
+.btn.head svg { width: 14px; height: 14px; }
+
+/* create: "Criar projeto" */
+.groove.create { border-radius: 16px; }
+.btn.create { gap: 8px; height: 44px; padding: 0 18px; border-radius: 14px; font-size: 13px; }
+.btn.create svg { width: 16px; height: 16px; }
+
+/* md: barra de seleção */
+.groove.md { border-radius: 13px; }
+.btn.md { gap: 8px; height: 38px; padding: 0 14px; border-radius: 11px; font-size: 13px; }
+.btn.md svg { width: 15px; height: 15px; }
+
+/* lg: consulta */
+.groove.lg { border-radius: 16px; }
+.btn.lg { gap: 8px; height: 46px; padding: 0 18px; border-radius: 14px; font-size: 13px; }
+.btn.lg svg { width: 16px; height: 16px; }
+
+/* ---------- Pílula de teclas ---------- */
+
+.pill {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  --ar: calc(var(--r) + 1.5px);
+}
+
+.pill.block {
+  display: flex;
+  width: 100%;
+}
+
+.pill-shadows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pill-shadows span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--aro);
+  box-shadow: var(--drop-up);
+}
+
+.pill-shadows span.down {
+  box-shadow: var(--drop-down);
+}
+
+.pill-shadows span.first {
+  border-radius: var(--ar) 0 0 var(--ar);
+}
+
+.pill-shadows span.last {
+  border-radius: 0 var(--ar) var(--ar) 0;
+}
+
+/* "Aro / X": padding 1.5, r = trilho + 1.5, halo 0/-5 b16 */
+.pill-aro {
+  position: relative;
+  flex: 1;
+  display: flex;
+  padding: 1.5px;
+  border-radius: var(--ar);
+  background: var(--aro);
+  box-shadow: 0 -5px 16px var(--aro-halo);
+}
+
+/* Trilho: degradê, luz 0/1 b1 e sombra 0/-2 b3 por dentro */
+.pill-track {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--r);
+  background: linear-gradient(var(--track-top), var(--track-bottom));
+  box-shadow: inset 0 1px 1px var(--track-glint), inset 0 -2px 3px var(--track-shade);
+}
+
+.divider {
+  width: 1.5px;
+  flex-shrink: 0;
+  background: var(--divider);
+  box-shadow: 1px 0 0 var(--divider-glint);
+}
+
+.divider.wall {
+  background: linear-gradient(var(--wall-top), var(--wall-bottom));
+  box-shadow: none;
+}
+
+.key {
+  display: flex;
+  font-size: var(--fs);
+  font-weight: 500;
+  color: var(--tone);
+  white-space: nowrap;
+}
+
+.pill.block .key {
+  flex: 1;
+}
+
+.key.first { border-radius: var(--r) 0 0 var(--r); }
+.key.last { border-radius: 0 var(--r) var(--r) 0; }
+
+.key .face {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--pv) var(--ph);
+}
+
+.pill.block .key .face {
+  justify-content: center;
+}
+
+.key .count {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.key:disabled {
+  opacity: 0.55;
+  color: var(--text-3);
+}
+
+/* Tecla apertada: vão de 1,5 px e face com degradê invertido */
+.key.on {
+  padding: 1.5px;
+  background: var(--vao);
+  border-radius: 0;
+}
+
+.key.on.first { border-radius: var(--r) 0 0 var(--r); }
+.key.on.last { border-radius: 0 var(--r) var(--r) 0; }
+
+.key.on .face {
+  padding: calc(var(--pv) - 1.5px + var(--key-label-shift)) calc(var(--ph) - 1.5px) calc(var(--pv) - 1.5px - var(--key-label-shift));
+  border-radius: 3px;
+  background: linear-gradient(var(--key-top), var(--key-bottom));
+  color: var(--signal);
+  font-weight: 600;
+  text-shadow: var(--key-label-glow);
+}
+
+.key.on.first .face { border-radius: calc(var(--r) - 1.5px) 3px 3px calc(var(--r) - 1.5px); }
+.key.on.last .face { border-radius: 3px calc(var(--r) - 1.5px) calc(var(--r) - 1.5px) 3px; }
+
+/* Duas linhas (tipo de vídeo na Ficha): vertical, gap 2, alinhado à esquerda */
+.pill.stacked .key .face {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  white-space: normal;
+  text-align: left;
+}
+
+.key .sub {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.key.on .sub {
+  color: var(--signal);
+}
+
+/* ---------- Menu de escolha ---------- */
+
+.choice {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.choice > button {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  flex: 1;
+  text-align: left;
+}
+
+.choice > button.sort {
+  background: none;
+  padding: 0;
+}
+
+.choice-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 8px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: max(222px, 100%);
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--menu-line);
+  border-radius: 12px;
+  background: var(--menu);
+  box-shadow: 12px 16px 44px var(--menu-shadow), 3px 4px 12px #00000026;
+  white-space: nowrap;
+}
+
+.summary .choice {
+  margin-left: auto;
+}
+
+.summary .choice-menu {
+  left: auto;
+  right: 0;
+}
+
+.choice-menu button {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice-menu button:hover,
+.choice-menu button:focus-visible {
+  background: var(--menu-hover);
+  color: var(--text-1);
+  outline: none;
+}
+
+.choice-menu button[aria-pressed="true"],
+.choice-menu button[aria-pressed="true"]:hover {
+  background: var(--menu-on);
+  box-shadow: 4px 6px 14px var(--menu-on-shadow), 1px 2px 4px #00000026;
+  font-weight: 600;
+  color: var(--menu-on-text);
+}
+
+.choice-menu button[aria-pressed="true"]:focus-visible {
+  outline: 2px solid var(--evidence);
+  outline-offset: 1px;
+}
+
+.choice-menu svg {
+  width: 14px;
+  height: 14px;
+}
+
+.choice-menu button[aria-pressed="true"] svg {
+  color: var(--menu-check);
+}

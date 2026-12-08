@@ -1,0 +1,519 @@
+import { useEffect, useState } from "react";
+import {
+  Layers, CircleCheck, CirclePlus, Circle, CircleDot, CircleAlert, Repeat, Sparkles, Pencil, PenLine,
+  TriangleAlert, ArrowLeft, ArrowRight, ChevronDown, Compass, Search, X,
+} from "lucide-react";
+import { Button } from "../../components/Button";
+import { Pill } from "../../components/Pill";
+import { adapted as exampleAdapted, audience as exampleAudience, commentTypes as exampleTypes, groupFilters as exampleFilters, initialGoing, initialSignals, otherNiches, requests as exampleRequests, type Candidate, type Outlier } from "./data";
+import type { Live } from "./useLive";
+import type { OtherVideo } from "./api";
+
+const dobraThumb = "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=240&q=70";
+
+type Mode = "variaveis" | "angulo";
+
+type Props = {
+  view: "main" | "raiox" | "dobra";
+  onView: (v: "main" | "raiox" | "dobra") => void;
+  candidates: Candidate[];
+  chosenId: string;
+  onChoose: (id: string) => void;
+  onRename: (id: string, title: string) => void;
+  onAdd: (c: Candidate) => void;
+  onBuildFicha: () => void;
+  live: Live | null;
+  videos: Outlier[];
+  onGenerate: (signals: string[]) => void;
+};
+
+/** Pen: "Título — criar o título vencedor" (uXDD1), "— raio-x completo" (tZ4RH), "— dobra de nicho" (M9rE7). */
+export function Title(p: Props) {
+  const [mode, setMode] = useState<Mode>("variaveis");
+  const [signals, setSignals] = useState<Set<string>>(new Set(initialSignals));
+  const [going, setGoing] = useState<Set<string>>(new Set(initialGoing));
+  const chosen = p.candidates.find((c) => c.id === p.chosenId) ?? p.candidates[0] ?? { id: "", title: "", tags: [], notes: [] };
+  const audience = p.live?.raio.audience ?? exampleAudience;
+  const requests = p.live?.raio.requests ?? exampleRequests;
+  const adapted = p.live ? (p.live.adaptation?.titles ?? []) : exampleAdapted;
+  const toggleSignal = (id: string) => setSignals(toggleIn(signals, id));
+  const toggleGoing = (id: string) => setGoing(toggleIn(going, id));
+
+  const signalLabels = [
+    ...audience.filter((a) => signals.has(a.id)).map((a) => ({ id: a.id, label: a.short })),
+    ...requests.filter((r) => r.signal !== "c2" && signals.has(r.signal)).map((r) => ({ id: r.signal, label: r.short })),
+  ];
+
+  const marked = () => signalLabels.map((x) => x.label);
+  const generate = () => {
+    p.onGenerate(marked());
+    p.onView("main");
+  };
+  // Ao abrir a dobra num projeto real, procura os vídeos de outros nichos.
+  useEffect(() => {
+    if (p.view === "dobra") p.live?.others_(p.videos, "");
+  }, [p.view]);
+
+  function backFromDobra() {
+    adapted
+      .filter((a) => going.has(a.id) && !p.candidates.some((c) => c.title === a.title))
+      .forEach((a) => p.onAdd({ id: a.id, title: a.title, tags: a.tags, notes: [] }));
+    p.onView("main");
+  }
+
+  return (
+    <>
+      {p.view === "main" && <Main {...p} chosen={chosen} mode={mode} onMode={setMode} signals={signals} onSignal={toggleSignal} onMore={() => p.onGenerate(marked())} />}
+      {p.view === "raiox" && <RaioX live={p.live} onBack={() => p.onView("main")} signals={signals} onSignal={toggleSignal} />}
+      {p.view === "dobra" && <Dobra
+          live={p.live}
+          onBack={backFromDobra}
+          mode={mode}
+          onMode={setMode}
+          going={going}
+          onGoing={toggleGoing}
+          onPick={(v) => p.live?.adapt(v, mode, p.videos, marked(), p.candidates.map((c) => c.title))}
+          onSearch={(typed) => p.live?.others_(p.videos, typed)}
+        />}
+
+      {p.view === "main" && (
+        <div className="selection-bar title-bar">
+          <CircleCheck className="evidence" />
+          <span className="detail">Escolhido:</span>
+          <span className="count chosen">{chosen.title}</span>
+          <Button variant="primary" size="md" iconEnd={<ArrowRight />} onClick={p.onBuildFicha}>
+            Montar a ficha
+          </Button>
+        </div>
+      )}
+      {p.view === "raiox" && (
+        <div className="selection-bar title-bar">
+          <CircleCheck className="evidence" />
+          <span className="detail">No título:</span>
+          <span className="signals">
+            {signalLabels.map((s) => (
+              <span key={s.id} className="signal">
+                {s.label}
+                <button type="button" aria-label={`Tirar ${s.label}`} onClick={() => toggleSignal(s.id)}>
+                  <X />
+                </button>
+              </span>
+            ))}
+          </span>
+          <Button size="md" onClick={() => p.onView("main")}>
+            Voltar aos candidatos
+          </Button>
+          <Button variant="primary" size="md" icon={<Sparkles />} onClick={generate}>
+            Gerar candidatos
+          </Button>
+        </div>
+      )}
+      {p.view === "dobra" && (
+        <div className="selection-bar title-bar">
+          <CircleCheck className="evidence" />
+          <span className="detail">Vão para os candidatos:</span>
+          <span className="signals">
+            {adapted
+              .filter((a) => going.has(a.id))
+              .map((a) => (
+                <span key={a.id} className="signal">
+                  {a.short}
+                  <button type="button" aria-label={`Tirar ${a.short}`} onClick={() => toggleGoing(a.id)}>
+                    <X />
+                  </button>
+                </span>
+              ))}
+          </span>
+          <Button size="md" className="g6" onClick={backFromDobra}>
+            Voltar aos candidatos
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function toggleIn(set: Set<string>, id: string) {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
+function modeOptions() {
+  return [
+    { id: "variaveis" as const, label: "Trocar as variáveis" },
+    { id: "angulo" as const, label: "Trocar o ângulo" },
+  ];
+}
+
+function Main({
+  candidates, chosen, onChoose, onRename, onAdd, onView, mode, onMode, signals: marked, onSignal: toggle, onMore, live,
+}: Props & { onMore: () => void; chosen: Candidate; mode: Mode; onMode: (m: Mode) => void; signals: Set<string>; onSignal: (id: string) => void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [own, setOwn] = useState("");
+  const audience = live?.raio.audience ?? exampleAudience;
+
+  return (
+    <>
+      <div className="page-head">
+        <div className="text">
+          <h1>Título</h1>
+          <p>O raio-x dos comentários e a dobra de nicho sugerem caminhos. Você escolhe, mistura e edita.</p>
+        </div>
+        <span className="head-meta">
+          <Layers />
+          <span role="status">{live ? (live.status ?? `Grupo: ${live.raio.videos} vídeos · ${live.raio.total} comentários`) : "Grupo: 3 vídeos · 2.140 comentários"}</span>
+        </span>
+      </div>
+
+      <div className="columns">
+        <section className="ingredients">
+          <div className="col-head">
+            <h2>O que o público diz</h2>
+            <span>raio-x do grupo</span>
+          </div>
+          {audience.map((a) => {
+            const on = marked.has(a.id);
+            return (
+              <button key={a.id} type="button" className={on ? "finding on" : "finding"} aria-pressed={on} onClick={() => toggle(a.id)}>
+                <span className="text">
+                  <span className="kind">
+                    {a.kind} · {a.count} comentários
+                  </span>
+                  <span className="say">{a.text}</span>
+                </span>
+                {on ? <CircleCheck /> : <CirclePlus />}
+              </button>
+            );
+          })}
+          <button type="button" className="see-more" onClick={() => onView("raiox")}>
+            Ver o raio-x completo
+          </button>
+          <hr />
+          <div className="col-head">
+            <h2>Dobra de nicho</h2>
+            <span>outro nicho → o seu</span>
+          </div>
+          <button type="button" className="other-video" onClick={() => onView("dobra")}>
+            <img src={live ? (live.picked?.thumb ?? "") : dobraThumb} alt="" />
+            <span className="text">
+              <span className="t">{live ? (live.picked?.title ?? "Procurar um vídeo de outro nicho") : "Why I quit hustle culture"}</span>
+              <span className="m">{live ? (live.picked ? `${live.picked.niche} · ${live.picked.mult}×` : "") : "Finanças pessoais · 48× · salvo"}</span>
+            </span>
+            <Repeat />
+          </button>
+          <Pill label="Modo da dobra" value={mode} onChange={onMode} radius={11} pad={[9, 3]} fontSize={12} tone="text-2" block options={modeOptions()} />
+          <p className="dobra-line">
+            {live ? (live.adaptation?.titles[0]?.title ?? "") : mode === "variaveis"
+              ? "“Why I quit hustle culture” → “Por que eu larguei a cultura do sempre online”"
+              : "Mantém o tema validado e gera ângulos novos."}
+          </p>
+        </section>
+
+        <section className="candidates">
+          <div className="col-head">
+            <h2>Títulos candidatos</h2>
+            <Button size="chip" icon={<Sparkles />} onClick={onMore}>
+              Gerar mais
+            </Button>
+          </div>
+          {candidates.map((c) => {
+            const isOn = c.id === chosen.id;
+            return (
+              <div key={c.id} className={isOn ? "candidate on" : "candidate"} onClick={() => onChoose(c.id)}>
+                {isOn ? <CircleCheck className="pick evidence" /> : <Circle className="pick" />}
+                <span className="text">
+                  {editing === c.id ? (
+                    <input
+                      className="edit"
+                      autoFocus
+                      defaultValue={c.title}
+                      onClick={(e) => e.stopPropagation()}
+                      onBlur={(e) => {
+                        onRename(c.id, e.target.value.trim() || c.title);
+                        setEditing(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                        if (e.key === "Escape") setEditing(null);
+                      }}
+                      aria-label="Editar título"
+                    />
+                  ) : (
+                    <span className="t">{c.title}</span>
+                  )}
+                  {c.tags.length > 0 && (
+                    <span className="tags">
+                      {c.tags.map((t) => (
+                        <span key={t}>{t}</span>
+                      ))}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="edit-btn"
+                  aria-label="Editar"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditing(c.id);
+                  }}
+                >
+                  <Pencil />
+                </button>
+              </div>
+            );
+          })}
+          <label className="own-title">
+            <PenLine />
+            <input
+              value={own}
+              onChange={(e) => setOwn(e.target.value)}
+              placeholder="Escrever o meu título…"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && own.trim()) {
+                  onAdd({ id: `own-${Date.now()}`, title: own.trim(), tags: [], notes: [] });
+                  setOwn("");
+                }
+              }}
+            />
+          </label>
+          <span className="spacer" />
+          {chosen.anchor && (
+            <section className="reading">
+              <h3>Leitura do agente sobre o escolhido</h3>
+              <div className="pair">
+                <div>
+                  <span>Âncora</span>
+                  {chosen.anchor}
+                </div>
+                <div>
+                  <span>Aposta</span>
+                  {chosen.bet}
+                </div>
+              </div>
+              {chosen.notes.map((n) => (
+                <p key={n.text} className="point">
+                  {n.tone === "ok" ? <CircleCheck className="evidence" /> : <TriangleAlert className="caution" />}
+                  {n.text}
+                </p>
+              ))}
+            </section>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function RaioX({ live, onBack, signals, onSignal }: { live: Live | null; onBack: () => void; signals: Set<string>; onSignal: (id: string) => void }) {
+  const [filter, setFilter] = useState("todos");
+  const commentTypes = live?.raio.commentTypes ?? exampleTypes;
+  const groupFilters = live?.raio.groupFilters ?? exampleFilters;
+  const requests = live?.raio.requests ?? exampleRequests;
+
+  return (
+    <>
+      <div className="page-head">
+        <div className="text">
+          <button type="button" className="back" onClick={onBack}>
+            <ArrowLeft />
+            Título
+          </button>
+          <h1>Raio-x dos comentários</h1>
+          <p>O que o público do grupo pede, reclama e pergunta. Marque o que deve entrar nos títulos candidatos.</p>
+        </div>
+        <span className="head-meta">
+          <Layers />
+          {live ? (live.status ?? `Grupo: ${live.raio.videos} vídeos · ${live.raio.total} comentários lidos`) : "Grupo: 3 vídeos · 2.140 comentários lidos"}
+        </span>
+      </div>
+
+      <div className="columns">
+        <section className="side-list w268">
+          <h2>Tipos de comentário</h2>
+          {commentTypes.map((t, i) => (
+            <div key={t.id} className={i === 0 ? "type on" : "type"}>
+              <span className="text">
+                <span className="t">{t.label}</span>
+                <span className={t.caution ? "h caution" : "h"}>{t.hint}</span>
+              </span>
+              <span className="mono n">{t.count}</span>
+            </div>
+          ))}
+          <hr />
+          <h3>Vídeos do grupo</h3>
+          {groupFilters.map((f) => {
+            const on = filter === f.id;
+            return (
+              <button key={f.id} type="button" className={on ? "vfilter on" : "vfilter"} aria-pressed={on} onClick={() => setFilter(f.id)}>
+                {on ? <CircleDot /> : <Circle />}
+                <span className="t">{f.label}</span>
+                <span className="mono">{f.count}</span>
+              </button>
+            );
+          })}
+        </section>
+
+        <section className="findings">
+          <div className="col-head">
+            <h2>Pedidos · {commentTypes[0]?.count ?? 212} comentários</h2>
+            <span className="order">
+              Mais citados <ChevronDown />
+            </span>
+          </div>
+          {requests.map((r, i) => {
+            const on = signals.has(r.signal);
+            return (
+              <article key={r.id} className={i === 0 ? "request raised" : "request"}>
+                <div className="top">
+                  <div className="text">
+                    <h3>{r.title}</h3>
+                    <span className="meta">
+                      {r.meta}
+                      {r.used && <span className="evidence">{r.used}</span>}
+                      {r.gap && (
+                        <span className="gap">
+                          <CircleAlert />
+                          {r.gap}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  {on ? (
+                    <button type="button" className="marked" onClick={() => onSignal(r.signal)}>
+                      <CircleCheck />
+                      No título
+                    </button>
+                  ) : (
+                    <Button size="chip" className="i14" icon={<CirclePlus />} onClick={() => onSignal(r.signal)}>
+                      Usar no título
+                    </Button>
+                  )}
+                </div>
+                {r.quotes.map((q) => (
+                  <p key={q} className="quote">
+                    {q}
+                  </p>
+                ))}
+              </article>
+            );
+          })}
+          {!live && <span className="more">Ver os outros 3 pedidos</span>}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function Dobra({ live, onBack, mode, onMode, going, onGoing, onPick, onSearch }: { live: Live | null; onPick: (v: OtherVideo) => void; onSearch: (typed: string) => void; onBack: () => void; mode: Mode; onMode: (m: Mode) => void; going: Set<string>; onGoing: (id: string) => void }) {
+  const videos: OtherVideo[] = live ? (live.others ?? []) : (otherNiches as unknown as OtherVideo[]);
+  const picked = live?.picked;
+  const adapted = live ? (live.adaptation?.titles ?? []) : exampleAdapted;
+
+  return (
+    <>
+      <div className="page-head">
+        <div className="text">
+          <button type="button" className="back" onClick={onBack}>
+            <ArrowLeft />
+            Título
+          </button>
+          <h1>Dobra de nicho</h1>
+          <p>Um vídeo que deu certo em outro nicho, adaptado ao seu. Vídeos do seu próprio nicho não entram aqui.</p>
+        </div>
+        <span className="head-meta">
+          <Compass />
+          Seu nicho: produtividade e trabalho
+        </span>
+      </div>
+
+      <div className="columns">
+        <section className="side-list w280">
+          <h2>Vídeos de outros nichos</h2>
+          <span className="sub">Sugeridos pela fórmula do seu grupo</span>
+          <span className="gap6" />
+          {live?.status && <span className="sub" role="status">{live.status}</span>}
+          {videos.map((v, i) => (
+            <div key={v.id} className={(picked ? picked.id === v.id : !live && i === 0) ? "niche-video on" : "niche-video"} onClick={() => onPick(v)}>
+              <span className="text">
+                <span className="t">{v.title}</span>
+                <span className="m">{v.meta}</span>
+              </span>
+              <span className="mono n">{v.mult}×</span>
+            </div>
+          ))}
+          <span className="spacer" />
+          <label className="other-search">
+            <Search />
+            <input placeholder="Buscar em outro nicho…" onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())} />
+          </label>
+        </section>
+
+        <section className="adaptation">
+          <div className="chosen-video">
+            {picked ? <img className="thumb-empty" src={picked.thumb} alt="" /> : <span className="thumb-empty" />}
+            <div className="text">
+              <div className="top">
+                <h2>{live ? (picked?.title ?? "Escolha um vídeo na lista") : "Why I quit hustle culture"}</h2>
+                <span className="mono">{live ? (picked ? `${picked.mult}×` : "") : "48×"}</span>
+              </div>
+              <span className="m">{live ? (picked ? `${picked.channel} · ${picked.niche} · ${picked.views} de views` : "") : "Money Minimal · Finanças pessoais · 1,2 mi de views"}</span>
+              <div className="reading2">
+                <div>
+                  <span>Por que clicaram</span>
+                  {live ? (live.adaptation?.why ?? "—") : "Dá permissão para largar algo que todo mundo valoriza. Quem assiste pensa: e se eu também largasse?"}
+                </div>
+                <div>
+                  <span>Fórmula</span>
+                  <strong>{live ? (live.adaptation?.formula ?? "—") : "Why I quit [prática que todo mundo valoriza]"}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="mode">
+            <Pill label="Modo da dobra" value={mode} onChange={onMode} radius={12} pad={[11, 16]} fontSize={12.5} tone="text-2" options={modeOptions()} />
+            <p>
+              {mode === "variaveis"
+                ? "Mantém a fórmula e troca o que está entre colchetes por âncoras do seu nicho e sinais do raio-x."
+                : "Mantém o tema validado e gera ângulos novos."}
+            </p>
+          </div>
+          <div className="col-head results">
+            <h2>Títulos adaptados</h2>
+            <Button size="chip" icon={<Sparkles />} onClick={() => picked && onPick(picked)}>
+              Gerar mais
+            </Button>
+          </div>
+          {adapted.map((a) => {
+            const listed = going.has(a.id);
+            return (
+              <div key={a.id} className={listed ? "candidate on static" : "candidate static"}>
+                <span className="text">
+                  <span className="t">{a.title}</span>
+                  <span className="tags r6">
+                    {a.tags.map((t) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </span>
+                </span>
+                <Pencil className="edit-icon" />
+                {listed ? (
+                  <button type="button" className="marked" onClick={() => onGoing(a.id)}>
+                    <CircleCheck />
+                    Nos candidatos
+                  </button>
+                ) : (
+                  <Button size="chip" icon={<CirclePlus />} onClick={() => onGoing(a.id)}>
+                    Levar aos candidatos
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    </>
+  );
+}
