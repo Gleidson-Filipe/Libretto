@@ -4,8 +4,7 @@ import {
   Search, Plus, ChevronRight, ChevronDown, type LucideIcon,
 } from "lucide-react";
 import { Button } from "../../components/Button";
-import { YoutubeIcon } from "../../components/YoutubeIcon";
-import { channelOf, useProfiles as useChannels } from "../../lib/profile";
+import { ChannelSwitch } from "../../components/ChannelSwitch";
 import type { Format } from "./data";
 import { useProjects } from "./useProjects";
 
@@ -24,7 +23,6 @@ type Filters = {
 /** Pen: "Painel" de "Projetos — claro (50 roteiros)" (U7YvDd). */
 export function ProjectsPanel({ situation, onSituation, format, onFormat }: Filters) {
   const { counts } = useProjects();
-  const channel = channelOf(useChannels().active);
   const situations: { id: Situation; label: string; icon: LucideIcon; n: number }[] = [
     { id: "todos", label: "Todos", icon: Layers, n: counts.all },
     { id: "andamento", label: "Em andamento", icon: CircleDashed, n: counts.active },
@@ -38,17 +36,7 @@ export function ProjectsPanel({ situation, onSituation, format, onFormat }: Filt
 
   return (
     <>
-      <button type="button" className="channel">
-        <span className="avatar">{channel.initials}</span>
-        <span className="names g3">
-          <span className="name">{channel.name}</span>
-          <span className="detail net">
-            <YoutubeIcon />
-            {channel.network} · {channel.language}
-          </span>
-        </span>
-        <ChevronsUpDown />
-      </button>
+      <ChannelSwitch netIcon />
 
       <section className="panel-group">
         <div className="panel-head">Situação</div>

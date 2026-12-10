@@ -42,7 +42,8 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `lib/aiPatterns.ts` | detector anti-IA do Briefing e do Editor |
 | `components/Button.tsx` | quase todas as telas |
 | `components/Pill.tsx` | Descobrir, Tópicos, Pesquisa, Roteiro, Ajustes |
-| `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; Idioma e seletores de IA em Ajustes |
+| `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; ordenar do Mapa; origem das Ideias; "Rodar um revisor…" do Roteiro; `ChannelSwitch`; Idioma e seletores de IA em Ajustes |
+| `components/ChannelSwitch.tsx` (troca de perfil no topo dos painéis) | painel do Descobrir, painel de Projetos; chama `setActiveProfile` |
 | `components/YoutubeIcon.tsx` | Projetos, Ajustes |
 | `styles/tokens.css` | tudo, nos dois temas (inclui `--menu*`) |
 | `styles/components.css` | moldura, sulco, pílula, menu |
@@ -65,7 +66,7 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | presentation | PresentationWindow e partes; janela própria (`main.tsx`) | nenhuma | `data.ts` |
 
 Sem dado real, as telas mostram os exemplos: mudar um **tipo** em `data.ts` quebra também o caminho real.
-Só exemplo hoje: NicheMap, SavedIdeas, apresentação, "Adicionar fonte". Atalhos não têm efeito, e os interruptores de Ajustes › Fontes não são lidos pela Pesquisa. A busca do Descobrir e os salvos não são gravados.
+Só exemplo hoje: NicheMap, SavedIdeas, apresentação, "Adicionar fonte". Atalhos não têm efeito, e os interruptores de Ajustes › Fontes não são lidos pela Pesquisa. A busca do Descobrir e os salvos não são gravados. As buscas editadas em "Ver e editar as buscas" (`useLive.searches`) só valem na sessão e substituem as do agente quando não há tema. "Salvar como ideia" do Mapa só marca na tela. "Ver antes e depois" da Ficha usa `Ficha.after` (campo "depois" do prompt).
 
 ## 4. O que fica gravado
 

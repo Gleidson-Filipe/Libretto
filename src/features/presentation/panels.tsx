@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "./icons";
 import { Background } from "./canvases";
 import {
@@ -60,8 +60,18 @@ function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: (
   );
 }
 
+/** Tema salvo → estilo que ele aplica (os do pen apontam para o estilo de mesma cor de fundo). */
+type SavedTheme = { name: string; bg: string; accent: string; style: StyleId };
+const seedThemes: SavedTheme[] = savedThemes.map((t) => ({
+  ...t,
+  style: styles.find((s) => s.bg === t.bg)?.id ?? (styles.find((s) => s.accent.slice(0, 3) === t.accent.slice(0, 3))?.id ?? "grafite"),
+}));
+
 export function StylePanel({ style, setStyle }: { style: StyleId; setStyle: (s: StyleId) => void }) {
   const [opts, setOpts] = useState<Record<string, boolean>>(() => Object.fromEntries(styleOptions.map((o) => [o.id, o.on])));
+  const [themes, setThemes] = useState<SavedTheme[]>(seedThemes);
+  const current = styles.find((s) => s.id === style)!;
+  const alreadySaved = themes.some((t) => t.style === style && t.bg === current.bg && t.accent === current.accent);
   return (
     <aside className="ap-panel ap-style" aria-label="Estilo deste vídeo">
       <h2>Estilo deste vídeo</h2>
@@ -95,20 +105,25 @@ export function StylePanel({ style, setStyle }: { style: StyleId; setStyle: (s: 
       <div className="ap-themes">
         <div className="head">
           <span>Meus temas salvos</span>
-          <span className="n">{savedThemes.length}</span>
+          <span className="n">{themes.length}</span>
         </div>
         <div className="row">
-          {savedThemes.map((t) => (
-            <button key={t.name} type="button" className="ap-theme">
+          {themes.map((t) => (
+            <button key={t.name} type="button" className="ap-theme" title={`Aplicar o tema ${t.name}`} onClick={() => setStyle(t.style)}>
               <span className="sample" style={{ background: t.bg }}><b style={{ background: t.accent }} /></span>
               <span>{t.name}</span>
             </button>
           ))}
         </div>
       </div>
-      <button type="button" className="ap-outline">
-        <Icon name="bookmark-plus" size={14} />
-        Salvar este estilo como tema
+      <button
+        type="button"
+        className="ap-outline"
+        disabled={alreadySaved}
+        onClick={() => setThemes((ts) => [...ts, { name: current.name, bg: current.bg, accent: current.accent, style }])}
+      >
+        <Icon name={alreadySaved ? "check-check" : "bookmark-plus"} size={14} />
+        {alreadySaved ? "Este estilo já está nos temas" : "Salvar este estilo como tema"}
       </button>
       <button
         type="button"
@@ -127,7 +142,15 @@ export function StylePanel({ style, setStyle }: { style: StyleId; setStyle: (s: 
 
 /* ---------- Fundo (yG2mm › o4nWT) ---------- */
 
-export function BackgroundPanel({ bg, setBg, onClose }: { bg: BackgroundId; setBg: (b: BackgroundId) => void; onClose: () => void }) {
+export function BackgroundPanel({ bg, setBg, onClose, imported, onImport }: {
+  bg: BackgroundId;
+  setBg: (b: BackgroundId) => void;
+  onClose: () => void;
+  /** Arquivo importado (imagem ou vídeo vira o fundo "Vídeo importado"). */
+  imported: { name: string } | null;
+  onImport: (file: File) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<(typeof backgroundTabs)[number]>("Biblioteca");
   const [apply, setApply] = useState<(typeof applyOptions)[number]>("Este capítulo");
   const [motion, setMotion] = useState<(typeof motionOptions)[number]>("Segue as etapas");
@@ -184,9 +207,20 @@ export function BackgroundPanel({ bg, setBg, onClose }: { bg: BackgroundId; setB
         </div>
       </div>
       <span className="spacer" />
-      <button type="button" className="ap-import">
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".glsl,.frag,video/*,image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onImport(f);
+          e.target.value = "";
+        }}
+      />
+      <button type="button" className="ap-import" onClick={() => fileRef.current?.click()} title={imported ? `Importado: ${imported.name}` : undefined}>
         <Icon name="upload" size={14} />
-        Importar shader (.glsl), vídeo ou imagem
+        {imported ? `Importado: ${imported.name}` : "Importar shader (.glsl), vídeo ou imagem"}
       </button>
       <label className="ap-ask warm">
         <Icon name="sparkles" size={13} color="#F7B866" />
@@ -229,7 +263,7 @@ export function DesignerPanel({ onClose }: { onClose: () => void }) {
       <div className="sugg">
         <span className="label">Outras cenas para esta apresentação</span>
         {designer.suggestions.map((s) => (
-          <button key={s.label} type="button">
+          <button key={s.label} type="button" onClick={() => setAsk(s.label)}>
             <Icon name={s.icon} size={13} />
             <span>{s.label}</span>
           </button>

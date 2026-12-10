@@ -2,12 +2,14 @@ import { useState } from "react";
 import { ChevronDown, FolderPlus, GitFork, Map, MessageSquareText, Search, type LucideIcon } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
+import { Choice, type Option } from "../../components/Choice";
 import { ideaCounts, savedIdeas, type Origin } from "./supportData";
 import "./support.css";
 
 type Filter = "todas" | "salvas" | "projeto";
 
 const originIcon: Record<Origin, LucideIcon> = { dobra: GitFork, mapa: Map, raiox: MessageSquareText, candidato: Search };
+const origins: Option[] = [["todas", "Qualquer origem"], ["dobra", "Dobra de nicho"], ["mapa", "Mapa do nicho"], ["raiox", "Raio-x"], ["candidato", "Candidato não usado"]];
 const refLabels = ["Formato", "Âncora", "Aposta"];
 
 /** Pen: "Descobrir / Ideias salvas" (SsRKm/A8OBgI). */
@@ -15,10 +17,12 @@ export function SavedIdeas({ onContinue }: { onContinue: () => void }) {
   const [filter, setFilter] = useState<Filter>("todas");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState("s1");
+  const [origin, setOrigin] = useState("todas");
 
   const q = query.trim().toLowerCase();
   const rows = savedIdeas.filter(
     (i) =>
+      (origin === "todas" || i.origin === origin) &&
       (filter === "todas" || (filter === "salvas" ? i.situation === "Salva" : i.situation === "Em projeto")) &&
       (!q || [i.title, i.anchor, i.bet].some((t) => t.toLowerCase().includes(q))),
   );
@@ -52,10 +56,10 @@ export function SavedIdeas({ onContinue }: { onContinue: () => void }) {
           <Search />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar ideia" aria-label="Buscar ideia" />
         </label>
-        <button type="button" className="sp-origin">
-          Qualquer origem
+        <Choice className="sp-origin" label="Origem" value={origin} options={origins} onChange={setOrigin}>
+          {origins.find(([v]) => v === origin)?.[1]}
           <ChevronDown />
-        </button>
+        </Choice>
       </div>
 
       <div className="sp-table" role="table" aria-label="Banco de ideias">

@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./icons";
 import { asciiLines, cap5Steps, grainStripes, images, mosaicRows, type BackgroundId } from "./data";
 
@@ -372,6 +372,43 @@ export function Cap3Flow() {
   );
 }
 
+/* Player do trecho: toca o corte 0:12–0:24 em loop (o pen mostra o quadro parado em 0:12). */
+const clipStart = 12;
+const clipEnd = 24;
+const clipTotal = 38;
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+function Player() {
+  const [playing, setPlaying] = useState(false);
+  const [t, setT] = useState(clipStart);
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => setT((v) => (v + 1 > clipEnd ? clipStart : v + 1)), 1000);
+    return () => clearInterval(id);
+  }, [playing]);
+  return (
+    <div className="ap-player" style={{ backgroundImage: `url(${images.reportagem})` }}>
+      <span className="shade" />
+      <button
+        type="button"
+        className="play"
+        aria-label={playing ? "Pausar o trecho" : "Tocar o trecho"}
+        aria-pressed={playing}
+        onClick={() => setPlaying(!playing)}
+        style={playing ? { opacity: 0.35 } : undefined}
+      >
+        <Icon name={playing ? "pause" : "play"} size={24} />
+      </button>
+      <div className="controls">
+        <span>{mmss(t)}</span>
+        <span className="bar"><i style={playing || t !== clipStart ? { width: `${(t / clipTotal) * 100}%` } : undefined} /></span>
+        <span>{mmss(clipTotal)}</span>
+        <Icon name="volume-x" size={14} />
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Capítulo 4 · E no Brasil? (tTMsn, capítulo com vídeo) ---------- */
 
 export function Cap4() {
@@ -391,18 +428,7 @@ export function Cap4() {
       </Node>
       <Node x={520} y={110} w={520} step={2}>
         <Head icon="clapperboard" label="Vídeo · trecho de reportagem" />
-        <div className="ap-player" style={{ backgroundImage: `url(${images.reportagem})` }}>
-          <span className="shade" />
-          <button type="button" className="play" aria-label="Tocar o trecho">
-            <Icon name="play" size={24} />
-          </button>
-          <div className="controls">
-            <span>0:12</span>
-            <span className="bar"><i /></span>
-            <span>0:38</span>
-            <Icon name="volume-x" size={14} />
-          </div>
-        </div>
+        <Player />
         <div className="ap-chips">
           <span><Icon name="scissors" size={13} />Corte 0:12–0:24</span>
           <span><Icon name="volume-x" size={13} />Sem som na gravação</span>

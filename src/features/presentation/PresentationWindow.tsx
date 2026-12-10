@@ -88,6 +88,64 @@ export default function PresentationWindow() {
   const [style, setStyle] = useState<StyleId>("noite");
   const [sceneStep, setSceneStep] = useState(3);
   const [after, setAfter] = useState<string>("palavra");
+  const [imported, setImported] = useState<{ name: string; url: string; kind: "image" | "video" | "shader" } | null>(null);
+
+  /* Desfazer/Refazer: valem para as escolhas de template, fundo e estilo. */
+  type Snap = { template: string; bg: BackgroundId; style: StyleId };
+  const [past, setPast] = useState<Snap[]>([]);
+  const [future, setFuture] = useState<Snap[]>([]);
+  const snap = (): Snap => ({ template, bg, style });
+  const restore = (s: Snap) => {
+    setTemplate(s.template);
+    setBg(s.bg);
+    setStyle(s.style);
+  };
+  function record(patch: Partial<Snap>) {
+    const now = snap();
+    const next = { ...now, ...patch };
+    if (next.template === now.template && next.bg === now.bg && next.style === now.style) return;
+    setPast((p) => [...p, now]);
+    setFuture([]);
+    restore(next);
+  }
+  function undo() {
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    setFuture((f) => [snap(), ...f]);
+    setPast((p) => p.slice(0, -1));
+    restore(prev);
+  }
+  function redo() {
+    const next = future[0];
+    if (!next) return;
+    setPast((p) => [...p, snap()]);
+    setFuture((f) => f.slice(1));
+    restore(next);
+  }
+  const undoRef = useRef({ undo, redo });
+  undoRef.current = { undo, redo };
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!e.ctrlKey || (e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undoRef.current.undo();
+      } else if (k === "y" || (k === "z" && e.shiftKey)) {
+        e.preventDefault();
+        undoRef.current.redo();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function importFile(file: File) {
+    const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : "shader";
+    if (imported) URL.revokeObjectURL(imported.url);
+    setImported({ name: file.name, url: URL.createObjectURL(file), kind });
+    if (kind !== "shader") record({ bg: "video" });
+  }
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -171,7 +229,7 @@ export default function PresentationWindow() {
     const exact = chapter === 2 && step === 2 && template === "mapa";
     return (
       <div className={`${winClass} ap-presenting`} data-look={look}>
-        {exact ? <FocusCap3Dado /> : <FocusWorld look={look} bg={bg} step={step} chapter={chapter}>{canvasContent}</FocusWorld>}
+        {exact ? <FocusCap3Dado /> : <FocusWorld look={look} bg={bg} media={imported} step={step} chapter={chapter}>{canvasContent}</FocusWorld>}
         <ChapterBand chapter={chapter} step={step} />
         <PresentHint step={step} steps={steps} />
       </div>
@@ -200,8 +258,8 @@ export default function PresentationWindow() {
         </div>
         <div className="ap-top-right">
           <div className="ap-actions">
-            <IconButton label="Desfazer (Ctrl+Z)"><Undo2 size={15} /></IconButton>
-            <IconButton label="Refazer (Ctrl+Y)"><Redo2 size={15} /></IconButton>
+            <IconButton label="Desfazer (Ctrl+Z)" onClick={undo} disabled={!past.length}><Undo2 size={15} /></IconButton>
+            <IconButton label="Refazer (Ctrl+Y)" onClick={redo} disabled={!future.length}><Redo2 size={15} /></IconButton>
             <span className="ap-vsep" />
             <IconButton label="Biblioteca" on={left} onClick={() => setLeft(!left)}><LibraryBig size={15} /></IconButton>
             <IconButton label="Fundo" on={right === "fundo"} onClick={() => setRight(right === "fundo" ? null : "fundo")}><Wallpaper size={15} /></IconButton>
@@ -250,6 +308,7 @@ export default function PresentationWindow() {
         <Canvas
           look={look}
           bg={bg}
+          media={imported}
           zoom={zoom}
           pan={pan}
           setPan={setPan}
@@ -260,9 +319,11 @@ export default function PresentationWindow() {
           {canvasContent}
         </Canvas>
 
-        {left && <LibraryPanel applied={template} onApply={(id) => (id === "fluxo" || id === "mapa") && setTemplate(id)} />}
-        {right === "estilo" && <StylePanel style={style} setStyle={setStyle} />}
-        {right === "fundo" && <BackgroundPanel bg={bg} setBg={setBg} onClose={() => setRight(null)} />}
+        {left && <LibraryPanel applied={template} onApply={(id) => (id === "fluxo" || id === "mapa") && record({ template: id })} />}
+        {right === "estilo" && <StylePanel style={style} setStyle={(s) => record({ style: s })} />}
+        {right === "fundo" && (
+          <BackgroundPanel bg={bg} setBg={(b) => record({ bg: b })} onClose={() => setRight(null)} imported={imported} onImport={importFile} />
+        )}
         {right === "designer" && <DesignerPanel onClose={() => setRight(null)} />}
 
         {!right && (
@@ -287,10 +348,10 @@ export default function PresentationWindow() {
 
 /* ---------- Botão de ícone com sulco (Sulco / X: r12, padding 2; face 32×30, r10) ---------- */
 
-function IconButton({ label, on, onClick, children }: { label: string; on?: boolean; onClick?: () => void; children: React.ReactNode }) {
+function IconButton({ label, on, onClick, disabled, children }: { label: string; on?: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
     <span className={on ? "groove ap-g is-on" : "groove ap-g"}>
-      <button type="button" className="btn secondary ap-ib" aria-label={label} title={label} aria-pressed={on} onClick={onClick}>
+      <button type="button" className="btn secondary ap-ib" aria-label={label} title={label} aria-pressed={on} onClick={onClick} disabled={disabled}>
         {children}
       </button>
     </span>
@@ -417,8 +478,17 @@ function Minimap({ pan, zoom }: { pan: { x: number; y: number }; zoom: number })
 
 /* ---------- Canvas (RuhGu: r18, rebaixado) ---------- */
 
-function Canvas({ look, bg, zoom, pan, setPan, hand, shift, shiftY = 0, children }: {
-  look: Look; bg: BackgroundId; zoom: number; pan: { x: number; y: number }; setPan: (p: { x: number; y: number }) => void;
+type Media = { url: string; kind: "image" | "video" | "shader" } | null;
+
+/** Fundo do canvas: o importado (imagem ou vídeo) entra no lugar de "Vídeo importado". */
+function Backdrop({ bg, media }: { bg: BackgroundId; media: Media }) {
+  if (bg === "video" && media?.kind === "video") return <video className="ap-bg full ap-imported" src={media.url} autoPlay muted loop playsInline />;
+  if (bg === "video" && media?.kind === "image") return <img className="ap-bg full ap-imported" src={media.url} alt="" />;
+  return <Background id={bg} full />;
+}
+
+function Canvas({ look, bg, media, zoom, pan, setPan, hand, shift, shiftY = 0, children }: {
+  look: Look; bg: BackgroundId; media: Media; zoom: number; pan: { x: number; y: number }; setPan: (p: { x: number; y: number }) => void;
   hand: boolean; shift: number; shiftY?: number; children: React.ReactNode;
 }) {
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
@@ -448,7 +518,7 @@ function Canvas({ look, bg, zoom, pan, setPan, hand, shift, shiftY = 0, children
       onPointerUp={onUp}
       onPointerCancel={onUp}
     >
-      {look === "granulado" && <Background id={bg} full />}
+      {look === "granulado" && <Backdrop bg={bg} media={media} />}
       <div className="ap-world" style={{ transform: `translate(${tx}px, ${ty}px) scale(${s})` }}>
         {children}
       </div>
@@ -458,7 +528,7 @@ function Canvas({ look, bg, zoom, pan, setPan, hand, shift, shiftY = 0, children
 
 /* ---------- Modo Apresentar genérico: a etapa atual em foco ---------- */
 
-function FocusWorld({ look, bg, step, chapter, children }: { look: Look; bg: BackgroundId; step: number; chapter: number; children: React.ReactNode }) {
+function FocusWorld({ look, bg, media, step, chapter, children }: { look: Look; bg: BackgroundId; media: Media; step: number; chapter: number; children: React.ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const [t, setT] = useState("translate(0px, 0px) scale(1)");
@@ -490,7 +560,7 @@ function FocusWorld({ look, bg, step, chapter, children }: { look: Look; bg: Bac
   }, [step, chapter]);
   return (
     <div className="ap-canvas ap-focus" data-look={look} ref={wrap}>
-      {look === "granulado" && <Background id={bg} full />}
+      {look === "granulado" && <Backdrop bg={bg} media={media} />}
       <div className="ap-world" ref={world} style={{ transform: t }}>
         {children}
       </div>

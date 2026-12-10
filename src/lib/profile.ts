@@ -64,6 +64,14 @@ export async function saveProfiles(update: (current: Profile[]) => Profile[]): P
   await persist(profiles);
 }
 
+/** Apaga um perfil do banco (nunca o ativo nem o último). */
+export async function deleteProfile(id: string): Promise<void> {
+  await loadProfiles();
+  if (id === pick(state).id || state.profiles.length < 2) return;
+  emit({ ...state, profiles: state.profiles.filter((p) => p.id !== id) });
+  await db.delete(COLLECTION, id);
+}
+
 export function setActiveProfile(id: string) {
   localStorage.setItem(ACTIVE_KEY, JSON.stringify(id));
   emit({ ...state, activeId: id });

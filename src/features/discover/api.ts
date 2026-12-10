@@ -168,10 +168,13 @@ async function measure<T extends { hit: VideoHit }>(job: Job, found: T[], maxCha
   return measured.flatMap((m) => m ?? []).sort((a, b) => b.mult - a.mult);
 }
 
-export async function searchOutliers(job: Job, theme: string, filters: Filters, onStatus: (s: string) => void): Promise<SearchOut> {
+export async function searchOutliers(
+  job: Job, theme: string, filters: Filters, onStatus: (s: string) => void, custom: string[] = [],
+): Promise<SearchOut> {
   const profile = activeProfile();
   onStatus("Montando as buscas a partir do perfil…");
-  const queries = await buildQueries(job, profile, theme);
+  // Buscas escritas pelo criador ("Ver e editar as buscas") valem para o nicho todo.
+  const queries = !theme && custom.length ? custom.map((q) => ({ territory: q, q: q.slice(0, 180) })) : await buildQueries(job, profile, theme);
 
   onStatus(`Rodando ${queries.length} buscas no YouTube…`);
   const results = await pool(job, queries, 3, async (query) => ({ query, hits: await youtube.search(query.q, 15) }));
@@ -464,9 +467,9 @@ export async function buildFicha(job: Job, input: { candidate: Candidate; videos
     `${profileText(activeProfile())}\n\nTítulo vencedor: “${candidate.title}”\nÂncora sugerida: ${candidate.anchor ?? "—"}\nAposta sugerida: ${candidate.bet ?? "—"}\n` +
       `Grupo de referência:\n${groupText(videos)}\nO público diz:\n${raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}\n\n` +
       `Monte a ficha. Cada campo tem "titulo" (curto) e "texto" (1 frase): ancora (o que o público já assiste), aposta (o elemento novo), tensao (a pergunta em aberto), movimento (como o vídeo vira a expectativa), formato (a fórmula do título; no texto, estrutura do vídeo e padrão da thumbnail).\n` +
-      `"verificacoes": 4 booleanos nesta ordem: específica; o criador assistiria; o valor é óbvio; é novo para este público. Seja exigente. "jogada": se alguma falhar, o motivo e a jogada sugerida em 2 frases; senão "".\n` +
+      `"verificacoes": 4 booleanos nesta ordem: específica; o criador assistiria; o valor é óbvio; é novo para este público. Seja exigente. "jogada": se alguma falhar, o motivo e a jogada sugerida em 2 frases; senão "". "depois": o título com a jogada aplicada, no idioma do canal; senão "".\n` +
       `Escada de sofisticação (índices 0 a 5): ${ladder.map((l, i) => `${i} ${l}`).join(", ")}. "degrauNicho" é onde o nicho está hoje e "degrauIdeia" onde esta ideia fica.\n` +
-      `JSON: {"ancora":{"titulo":"","texto":""},"aposta":{},"tensao":{},"movimento":{},"formato":{},"verificacoes":[true,true,true,false],"jogada":"","degrauNicho":0,"degrauIdeia":1}`,
+      `JSON: {"ancora":{"titulo":"","texto":""},"aposta":{},"tensao":{},"movimento":{},"formato":{},"verificacoes":[true,true,true,false],"jogada":"","depois":"","degrauNicho":0,"degrauIdeia":1}`,
   );
   const rows = [["Âncora", "ancora"], ["Aposta", "aposta"], ["Tensão", "tensao"], ["Movimento", "movimento"], ["Formato", "formato"]].map(
     ([label, key]) => {
@@ -487,6 +490,7 @@ export async function buildFicha(job: Job, input: { candidate: Candidate; videos
     rows,
     checks: seedFicha.checks.map((c, i) => ({ text: c.text, ok: checks[i] === true })),
     checkNote: str(raw.jogada),
+    after: str(raw.depois),
     ladder,
     ladderNiche: niche,
     ladderIdea: clamp(raw.degrauIdeia, 5, Math.min(5, niche + 1)),

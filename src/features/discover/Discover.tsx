@@ -199,6 +199,8 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
           onCompare={compare}
           saved={s.saved}
           onToggleSaved={(id) => s.setSaved(toggleIn(s.saved, id))}
+          searches={live.searches}
+          onSearches={live.setSearches}
         />
       )}
       {step === "grupo" && (

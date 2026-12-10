@@ -469,6 +469,27 @@
   color: var(--text-2);
 }
 
+/* Buscas editáveis (não desenhado no pen: campo rebaixado, como os outros campos). */
+.invite .searches-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.invite .searches-edit textarea {
+  resize: vertical;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-1);
+}
+
 .invite .last-run {
   display: flex;
   align-items: center;
@@ -1751,6 +1772,25 @@ input.edit.big {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-2);
+}
+
+/* "Ver antes e depois" aberto (não desenhado no pen: segue o texto da sugestão). */
+.before-after {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.before-after dt {
+  color: var(--text-3);
+}
+.before-after dd {
+  color: var(--text-1);
+}
+.before-after dd:first-of-type {
+  color: var(--text-2);
+  text-decoration: line-through;
 }
 
 /* "Escada de sofisticação": gap 8, padding [0,4] */

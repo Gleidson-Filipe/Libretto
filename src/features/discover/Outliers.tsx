@@ -26,10 +26,15 @@ type Props = {
   onCompare: () => void;
   saved: Set<string>;
   onToggleSaved: (id: string) => void;
+  /** Buscas do nicho todo escritas pelo criador, uma por linha. */
+  searches: string;
+  onSearches: (s: string) => void;
 };
 
 /** Pen: "Descobrir / Outliers — sem tema" (pNhnF) e "— nicho todo" (JcCJG). */
-export function Outliers({ searched, onSearch, onReset, source, selected, onToggle, onClear, onCompare, saved, onToggleSaved, live, onShowLast, filters, onFilters }: Props) {
+export function Outliers({ searched, onSearch, onReset, source, selected, onToggle, onClear, onCompare, saved, onToggleSaved, live, onShowLast, filters, onFilters, searches, onSearches }: Props) {
+  const [editSearches, setEditSearches] = useState(false);
+  const customCount = searches.split("\n").filter((l) => l.trim()).length;
   const all = live?.videos ?? examples;
   const outliers = useMemo(
     () =>
@@ -129,9 +134,21 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
               </div>
               <p>Os seus gostos (economia, bitcoin) entram como ângulos em alguns territórios.</p>
             </div>
-            <button type="button" className="edit-searches">
-              Ver e editar as 48 buscas
+            <button type="button" className="edit-searches" aria-expanded={editSearches} onClick={() => setEditSearches(!editSearches)}>
+              {editSearches ? "Fechar as buscas" : customCount ? `Ver e editar as ${customCount} buscas` : "Ver e editar as buscas"}
             </button>
+            {editSearches && (
+              <label className="searches-edit">
+                <span>Uma busca por linha, como alguém digitaria no YouTube. Em branco, o agente monta as buscas a partir do perfil.</span>
+                <textarea
+                  value={searches}
+                  onChange={(e) => onSearches(e.target.value)}
+                  rows={6}
+                  autoFocus
+                  aria-label="Buscas do nicho todo"
+                />
+              </label>
+            )}
             <div className="last-run">
               <History />
               Última varredura há 3 dias: 52 outliers.

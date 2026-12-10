@@ -8,6 +8,8 @@ export type Ficha = {
   checks: { ok: boolean; text: string }[];
   /** Jogada sugerida para a verificação que falhou ("" quando as quatro passam). */
   checkNote: string;
+  /** O título com a jogada aplicada ("Ver antes e depois"); vazio quando não há jogada. */
+  after?: string;
   ladder: string[];
   ladderNiche: number;
   ladderIdea: number;

@@ -344,6 +344,33 @@
   gap: 6px;
 }
 
+/* Menu "Mais": abre para a esquerda, porque o botão fica na borda do cartão. */
+.st-actions .choice-menu {
+  left: auto;
+  right: 0;
+}
+
+/* Confirmação de "Excluir perfil" (não desenhada no pen): faixa rebaixada no pé do cartão. */
+.st-profile:has(.st-confirm) {
+  flex-wrap: wrap;
+}
+.st-confirm {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+}
+.st-confirm p {
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
 /* ---------- Novo perfil ---------- */
 
 .st-cols {

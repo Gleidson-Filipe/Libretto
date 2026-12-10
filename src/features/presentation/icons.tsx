@@ -2,7 +2,7 @@ import {
   AppWindow, ArrowLeft, ArrowRight, ArrowUp, AudioWaveform, BellRing, BookmarkPlus, CalendarX2, ChartNoAxesColumn, CheckCheck,
   CircleCheck, CircleDashed, CircleGauge, Clapperboard, ClockArrowUp, Columns2, Crop, DoorOpen, Ellipsis, ExternalLink,
   Film, Hand, Hash, History, Image, LayoutTemplate, Link, ListChecks, ListTree, MessageCircle, MessageSquare,
-  MessageSquarePlus, MousePointer2, PenTool, Play, Quote, Repeat, Scale, Scissors, Search, Share2, Shuffle, SmilePlus,
+  MessageSquarePlus, MousePointer2, Pause, PenTool, Play, Quote, Repeat, Scale, Scissors, Search, Share2, Shuffle, SmilePlus,
   Smartphone, Sparkle, Sparkles, Spline, Square, SquareCheck, StickyNote, Timer, Type, Upload, UserRound, VolumeX,
   Wallpaper, Workflow, X, type LucideIcon, type LucideProps,
 } from "lucide-react";
@@ -16,7 +16,7 @@ const map: Record<string, LucideIcon> = {
   "columns-2": Columns2, crop: Crop, "door-open": DoorOpen, ellipsis: Ellipsis, "external-link": ExternalLink,
   film: Film, hand: Hand, hash: Hash, history: History, image: Image, "layout-template": LayoutTemplate, link: Link,
   "list-checks": ListChecks, "list-tree": ListTree, "message-circle": MessageCircle, "message-square": MessageSquare,
-  "message-square-plus": MessageSquarePlus, "mouse-pointer-2": MousePointer2, "pen-tool": PenTool, play: Play,
+  "message-square-plus": MessageSquarePlus, "mouse-pointer-2": MousePointer2, "pen-tool": PenTool, pause: Pause, play: Play,
   quote: Quote, repeat: Repeat, scale: Scale, scissors: Scissors, search: Search, "share-2": Share2, shuffle: Shuffle,
   "smile-plus": SmilePlus, smartphone: Smartphone, sparkle: Sparkle, sparkles: Sparkles, spline: Spline,
   square: Square, "square-check": SquareCheck, "sticky-note": StickyNote, timer: Timer, type: Type, upload: Upload,

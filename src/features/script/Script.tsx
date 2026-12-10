@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { CircleCheck, CircleDashed, RectangleHorizontal, Sparkles, Anchor, MessageSquare, Play } from "lucide-react";
 import type { ScreenProps } from "../../app/route";
 import { Before } from "./Before";
-import { Editor, useEditor, type EditorState } from "./Editor";
+import { Editor, reviewers, useEditor, type EditorState } from "./Editor";
+import { Choice, type Option } from "../../components/Choice";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
 import { writeScript } from "./api";
 import type { Comment, Doc } from "./Editor";
@@ -188,10 +189,16 @@ function EditorPanel({ s }: { s: EditorState }) {
           <span className="label">Seus comentários</span>
           <span className="mono c">{s.comments.length}</span>
         </button>
-        <button type="button" className="sc-row run">
+        <Choice
+          className="sc-row run"
+          label="Rodar um revisor"
+          value=""
+          options={[["anti-ia", "Revisor anti-IA"], ...Object.entries(reviewers).map(([k, r]) => [k, r.label] as Option)]}
+          onChange={s.runReviewer}
+        >
           <Play />
-          <span className="label">Rodar um revisor…</span>
-        </button>
+          <span className="label">{s.busy ?? "Rodar um revisor…"}</span>
+        </Choice>
       </div>
     </>
   );

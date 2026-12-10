@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ChevronDown, CircleDashed, Lightbulb, Minus, Play, TrendingDown, TrendingUp } from "lucide-react";
+import { Check, ChevronDown, CircleDashed, Lightbulb, Minus, Play, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
-import { anchors, formats, mapHead, mapSummary, trendLabel, type Trend } from "./supportData";
+import { Choice, type Option } from "../../components/Choice";
+import { anchors, bets, betsSummary, formats, mapHead, mapSummary, trendLabel, type Trend } from "./supportData";
 import "./support.css";
 
 export type MapTab = "ancoras" | "apostas" | "formatos";
@@ -13,13 +14,26 @@ type Props = {
   onSeeOutliers: () => void;
 };
 
+type Sort = "score" | "mediana" | "videos" | "canais";
+const sorts: Option[] = [["score", "score"], ["mediana", "mediana"], ["videos", "vídeos"], ["canais", "canais"]];
+const num = (s: string) => parseFloat(s.replace(",", ".")) || 0;
+/** "score" é a ordem do agente (a do mapa); as outras ordenam do maior para o menor. */
+function sortRows<T extends { median: string; videos: string; channels: string }>(rows: T[], by: Sort) {
+  if (by === "score") return rows;
+  const key = by === "mediana" ? "median" : by === "videos" ? "videos" : "channels";
+  return [...rows].sort((a, b) => num(b[key]) - num(a[key]));
+}
+
 const trendIcon: Record<Trend, typeof TrendingUp> = { alta: TrendingUp, estavel: Minus, saturando: TrendingDown };
 
 /** Pen: "Descobrir / Mapa do nicho" (n5imW/GYads) e "— formatos" (mUPve/ukMxR). */
 export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
   const [openAnchor, setOpenAnchor] = useState("a1");
   const [openFormat, setOpenFormat] = useState("f1");
+  const [sort, setSort] = useState<Sort>("score");
+  const [savedIdeas, setSavedIdeas] = useState<Set<string>>(new Set());
   const isFormats = tab === "formatos";
+  const isBets = tab === "apostas";
 
   return (
     <>
@@ -31,8 +45,7 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
         <Pill
           label="Visão do mapa"
           value={tab}
-          // "Apostas" ainda não tem tela no pen.
-          onChange={(t) => t !== "apostas" && onTab(t)}
+          onChange={onTab}
           radius={14}
           pad={[11, 18]}
           fontSize={12.5}
@@ -45,18 +58,18 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
       </div>
 
       <div className="sp-summary">
-        <span className="sp-sum-text">{isFormats ? mapSummary.formats : mapSummary.anchors}</span>
+        <span className="sp-sum-text">{isFormats ? mapSummary.formats : isBets ? betsSummary : mapSummary.anchors}</span>
         <span className="sp-grow" />
-        <button type="button" className="sp-order">
-          Ordenar por <strong>score</strong>
+        <Choice className="sp-order" label="Ordenar por" value={sort} options={sorts} onChange={(v) => setSort(v as Sort)}>
+          Ordenar por <strong>{sorts.find(([v]) => v === sort)?.[1]}</strong>
           <ChevronDown />
-        </button>
+        </Choice>
       </div>
 
       {!isFormats ? (
-        <div className="sp-table" role="table" aria-label="Tabela de âncoras">
+        <div className="sp-table" role="table" aria-label={isBets ? "Tabela de apostas" : "Tabela de âncoras"}>
           <div className="sp-row sp-th sp-anchor" role="row">
-            <span className="c-name">Grupo</span>
+            <span className="c-name">{isBets ? "Aposta" : "Grupo"}</span>
             <span className="c-ingr">Ingrediente</span>
             <span className="c-videos">Vídeos</span>
             <span className="c-channels">Canais</span>
@@ -66,8 +79,8 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
             <span className="c-yours">Seu canal</span>
           </div>
           <div className="sp-rows">
-            {anchors.map((a) => {
-              const open = a.id === openAnchor;
+            {sortRows(isBets ? bets : anchors, sort).map((a) => {
+              const open = a.id === openAnchor || (isBets && a.id === "b1" && !openAnchor.startsWith("b"));
               return (
                 <div key={a.id} className={open ? "sp-line sp-anchor open" : "sp-line sp-anchor"} role="row" onClick={() => setOpenAnchor(a.id)}>
                   <div className="sp-cells">
@@ -96,7 +109,13 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
                       <Button icon={<Play />} onClick={onSeeOutliers}>
                         Ver os {a.outlierCount} outliers
                       </Button>
-                      <Button icon={<Lightbulb />}>Salvar como ideia</Button>
+                      <Button
+                        icon={savedIdeas.has(a.id) ? <Check /> : <Lightbulb />}
+                        onClick={() => setSavedIdeas((s) => new Set(s).add(a.id))}
+                        disabled={savedIdeas.has(a.id)}
+                      >
+                        {savedIdeas.has(a.id) ? "Salva nas ideias" : "Salvar como ideia"}
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -115,7 +134,7 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
             <span className="c-trend">Situação</span>
           </div>
           <div className="sp-rows">
-            {formats.map((f) => {
+            {sortRows(formats, sort).map((f) => {
               const open = f.id === openFormat;
               const Icon = trendIcon[f.trend];
               return (
@@ -140,7 +159,7 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
                   {open && f.detail && (
                     <div className="sp-detail sp-format-detail" onClick={(e) => e.stopPropagation()}>
                       <p>{f.detail}</p>
-                      <Button icon={<Play />}>Ver os {f.videos} vídeos deste formato</Button>
+                      <Button icon={<Play />} onClick={onSeeOutliers}>Ver os {f.videos} vídeos deste formato</Button>
                     </div>
                   )}
                 </div>

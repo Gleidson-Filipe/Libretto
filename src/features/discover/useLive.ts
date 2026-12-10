@@ -24,6 +24,8 @@ const start = {
 export function useLive() {
   const [data, setData] = useState(start);
   const [filters, setFilters] = useState<Filters>(defaultFilters);
+  /** Buscas do nicho todo escritas pelo criador, uma por linha; vazio = o agente monta. */
+  const [searches, setSearches] = useState("");
   const job = useRef<Job>(newJob());
   const set = (patch: Partial<typeof start>) => setData((d) => ({ ...d, ...patch }));
 
@@ -44,6 +46,8 @@ export function useLive() {
     ...data,
     filters,
     setFilters,
+    searches,
+    setSearches,
     reset() {
       job.current.cancel();
       setData(start);
@@ -51,7 +55,8 @@ export function useLive() {
     search(theme: string) {
       set({ live: true, videos: [], scanned: 0, channels: 0, common: null, raio: emptyRaio, others: null, picked: null, adaptation: null });
       void run("Buscando…", async (j) => {
-        const out = await searchOutliers(j, theme, filters, (status) => set({ status }));
+        const custom = searches.split("\n").map((l) => l.trim()).filter(Boolean);
+        const out = await searchOutliers(j, theme, filters, (status) => set({ status }), custom);
         set({ videos: out.outliers, scanned: out.scanned, channels: out.channels });
       });
     },

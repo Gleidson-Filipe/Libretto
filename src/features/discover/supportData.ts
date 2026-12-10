@@ -44,6 +44,22 @@ export const anchors: Anchor[] = [
   { id: "a8", name: "Hábitos de 1%", ingredient: "Mecanismo", videos: "19", channels: "14", outliers: "4 de 19", outlierCount: 4, median: "6×", lift: "0,8", gap: false },
 ];
 
+/** Aba "Apostas" (não desenhada no pen): mesma tabela das âncoras, com o elemento novo de cada vídeo. */
+export const betsSummary = "6 apostas que já deram certo no nicho, a partir de 214 vídeos de 38 canais · coleta de hoje, 14:20";
+
+export const bets: Anchor[] = [
+  {
+    id: "b1", name: "Fazer menos e render mais", opportunity: true, ingredient: "Contradição", videos: "11", channels: "8",
+    outliers: "7 de 11", outlierCount: 7, median: "19×", lift: "2,1", gap: true,
+    detail: "Vídeos em que a pessoa corta uma obrigação e conta o que melhorou. O público comenta que quer tentar e pergunta como convencer o chefe.",
+  },
+  { id: "b2", name: "Experimento de 30 dias", ingredient: "Formato", videos: "15", channels: "11", outliers: "8 de 15", outlierCount: 8, median: "16×", lift: "1,8", gap: true },
+  { id: "b3", name: "Regra com horário", ingredient: "Mecanismo", videos: "7", channels: "5", outliers: "4 de 7", outlierCount: 4, median: "15×", lift: "1,7", gap: true },
+  { id: "b4", name: "Confissão de chefe", ingredient: "Personagem", videos: "6", channels: "5", outliers: "3 de 6", outlierCount: 3, median: "12×", lift: "1,4", gap: true },
+  { id: "b5", name: "Dados de pesquisa no título", ingredient: "Prova", videos: "13", channels: "9", outliers: "5 de 13", outlierCount: 5, median: "9×", lift: "1,1", gap: false },
+  { id: "b6", name: "Antes e depois da rotina", ingredient: "Formato", videos: "18", channels: "14", outliers: "4 de 18", outlierCount: 4, median: "6×", lift: "0,8", gap: false },
+];
+
 export type Trend = "alta" | "estavel" | "saturando";
 
 export type FormatRow = {

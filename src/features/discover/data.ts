@@ -341,6 +341,7 @@ export const ficha = {
     { ok: false, text: "É novo para este público" },
   ],
   checkNote: "O público já ouviu “desconecte-se” muitas vezes. Jogada sugerida: dar nome ao método.",
+  after: "A regra das 22h: parei de responder o chefe e meu trabalho melhorou",
   ladder: ["Resultado cru", "Resultado com restrição", "Mecanismo com nome", "Corrida de mecanismos", "Colapso da promessa", "Nova promessa"],
   ladderNiche: 3,
   ladderIdea: 4,

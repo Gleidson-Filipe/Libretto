@@ -19,6 +19,8 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
   const ficha = data ?? (status ? { ...example, rows: [], checks: [], checkNote: status, quotes: [] } : example);
   const [type, setType] = useState<VideoType>("long");
   const [editing, setEditing] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const after = "after" in ficha ? ficha.after : undefined;
 
   return (
     <>
@@ -116,10 +118,30 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
                 {c.text}
               </p>
             ))}
-            <div className="suggestion">
-              <p>{ficha.checkNote}</p>
-              <Button size="apply">Ver antes e depois</Button>
-            </div>
+            {ficha.checkNote && (
+              <div className="suggestion">
+                <p>{ficha.checkNote}</p>
+                {after && after !== title && (
+                  compare ? (
+                    <>
+                      <dl className="before-after">
+                        <dt>Antes</dt>
+                        <dd>{title}</dd>
+                        <dt>Depois</dt>
+                        <dd>{after}</dd>
+                      </dl>
+                      <Button size="apply" onClick={() => { onRename(after); setCompare(false); }}>
+                        Usar o depois
+                      </Button>
+                    </>
+                  ) : (
+                    <Button size="apply" onClick={() => setCompare(true)}>
+                      Ver antes e depois
+                    </Button>
+                  )
+                )}
+              </div>
+            )}
           </section>
 
           <section className="ladder">

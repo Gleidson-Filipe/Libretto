@@ -25,6 +25,25 @@ export type Comment = { id: string; text: string; reply?: string; draft?: boolea
 const startDoc: Doc = { blocks: initialBlocks, sections: exampleSections, ignored: [] };
 const startComments: Comment[] = [{ id: "c1", text: firstComment.text, reply: firstComment.reply }];
 
+/** Revisores sob demanda (SPEC: fora da escrita, revisões sob demanda). */
+export const reviewers: Record<string, { label: string; request: string; note: string }> = {
+  hook: {
+    label: "Revisor de hooks",
+    request: "Revise a abertura como revisor de hooks: precisa prender em até 10 segundos, com a tensão clara logo de cara e sem enrolação.",
+    note: "Revisor de hooks",
+  },
+  ritmo: {
+    label: "Revisor de ritmo (seção atual)",
+    request: "Revise o ritmo para ser falado em voz alta: frases mais curtas, respiração natural, sem perder nenhuma informação.",
+    note: "Revisor de ritmo",
+  },
+  clareza: {
+    label: "Revisor de clareza (seção atual)",
+    request: "Revise a clareza: troque termos vagos por concretos e corte redundâncias, mantendo o tom.",
+    note: "Revisor de clareza",
+  },
+};
+
 /** Estado do editor (fica no Script para o painel e o editor lerem o mesmo). */
 export function useEditor() {
   const [doc, setDoc] = useState<Doc>(startDoc);
@@ -118,6 +137,23 @@ export function useEditor() {
     }
   }
 
+  /** "Rodar um revisor…": o anti-IA pede sugestão; os outros reescrevem o 1º parágrafo da seção (o hook, na seção 1). */
+  function runReviewer(kind: string) {
+    if (kind === "anti-ia") {
+      scrollTo("anti-ia");
+      if (flagged[0]) void suggest();
+      return;
+    }
+    const r = reviewers[kind];
+    if (!r) return;
+    const n = kind === "hook" ? 1 : activeSection;
+    const start = doc.blocks.findIndex((b) => b.kind === "section" && b.n === n);
+    const target = doc.blocks.slice(start + 1).find((b) => b.kind === "p" || b.kind === "diff");
+    if (!target) return;
+    goToSection(n);
+    void revise(target.id, r.request, r.note);
+  }
+
   function scrollTo(target: "anti-ia" | "comentarios") {
     setTab("roteiro");
     requestAnimationFrame(() => document.getElementById(`sc-m-${target}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
@@ -175,7 +211,7 @@ export function useEditor() {
   return {
     doc, comments, suggestion, setSuggestion, activeSection, tab, setTab, barAt, setBarAt,
     flagged, busy, load, revise, suggest, timing: timed(doc.sections, doc.blocks), antiAiCount: flagged.length, canUndo: past.length > 0, canRedo: future.length > 0,
-    undo, redo, setText, decide, resolveAntiAi, scrollTo, goToSection, addComment, saveComment, reset,
+    undo, redo, setText, decide, resolveAntiAi, scrollTo, runReviewer, goToSection, addComment, saveComment, reset,
   };
 }
 

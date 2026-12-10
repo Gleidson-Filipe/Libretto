@@ -1,6 +1,6 @@
-import { ChevronsUpDown, Lightbulb, Play, ArrowRight, GitFork, MessageSquareText, PanelLeftClose } from "lucide-react";
+import { Lightbulb, Play, ArrowRight, GitFork, MessageSquareText, PanelLeftClose } from "lucide-react";
 import { Button } from "../../components/Button";
-import { channelOf, useProfiles } from "../../lib/profile";
+import { ChannelSwitch } from "../../components/ChannelSwitch";
 import { ideas, savedVideos } from "./data";
 
 type Props = {
@@ -8,31 +8,23 @@ type Props = {
   onDobra: () => void;
   onRaioX: () => void;
   onCollapse: () => void;
+  onSeeIdeas: () => void;
+  onSeeSaved: () => void;
 };
 
 /** Pen: "Painel da etapa" das telas do Descobrir. */
-export function DiscoverPanel({ onContinueIdea, onDobra, onRaioX, onCollapse }: Props) {
+export function DiscoverPanel({ onContinueIdea, onDobra, onRaioX, onCollapse, onSeeIdeas, onSeeSaved }: Props) {
   const [idea, ...otherIdeas] = ideas;
   const [video, ...otherVideos] = savedVideos;
 
-  const channel = channelOf(useProfiles().active);
   return (
     <>
-      <button type="button" className="channel">
-        <span className="avatar">{channel.initials}</span>
-        <span className="names">
-          <span className="name">{channel.name}</span>
-          <span className="detail">
-            {channel.network} · {channel.language}
-          </span>
-        </span>
-        <ChevronsUpDown />
-      </button>
+      <ChannelSwitch />
 
       <section className="panel-group">
         <div className="panel-head">
           Banco de ideias <span className="mono">7</span>
-          <button type="button" className="see-all">
+          <button type="button" className="see-all" onClick={onSeeIdeas}>
             Ver tudo
           </button>
         </div>
@@ -58,7 +50,7 @@ export function DiscoverPanel({ onContinueIdea, onDobra, onRaioX, onCollapse }: 
       <section className="panel-group">
         <div className="panel-head">
           Vídeos salvos <span className="mono">12</span>
-          <button type="button" className="see-all">
+          <button type="button" className="see-all" onClick={onSeeSaved}>
             Ver tudo
           </button>
         </div>

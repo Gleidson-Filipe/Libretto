@@ -567,6 +567,12 @@
   flex-shrink: 0;
 }
 
+/* Menus que ocupam a linha toda do painel (canal, "Rodar um revisor…"). */
+.choice:has(> .channel),
+.choice:has(> .sc-row) {
+  display: flex;
+}
+
 .choice > button {
   border: 0;
   font-family: inherit;

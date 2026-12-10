@@ -21,7 +21,7 @@ import "./settings.css";
 
 import { aiStatus, secrets } from "../../lib/backend";
 import { applyReadingPrefs } from "./prefs";
-import { saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
+import { deleteProfile, saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
 
 function useStored<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
@@ -153,14 +153,17 @@ function SettingsPanel({ section, go, count }: { section: SettingsSection; go: (
 
 /* ---------- Perfis ---------- */
 
-function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew }: {
+function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove, onDelete }: {
   profiles: Profile[];
   activeId: string;
   onUse: (id: string) => void;
   onEdit: (p: Profile) => void;
   onCopy: (p: Profile) => void;
   onNew: () => void;
+  onMove: (id: string, by: -1 | 1) => void;
+  onDelete: (id: string) => void;
 }) {
+  const [confirming, setConfirming] = useState<string | null>(null);
   return (
     <>
       <Header title="Perfis" sub="Cada perfil é uma conta em uma rede, com seus projetos, ideias e temas. O perfil ativo aparece no topo do painel lateral.">
@@ -169,7 +172,7 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew }: {
         </Button>
       </Header>
       <div className="st-list">
-        {profiles.map((p) => {
+        {profiles.map((p, i) => {
           const active = p.id === activeId;
           return (
             <article key={p.id} className={active ? "st-card st-profile active" : "st-card st-profile"}>
@@ -209,8 +212,33 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew }: {
                 )}
                 <IconButton icon={Pencil} label="Editar" onClick={() => onEdit(p)} />
                 <IconButton icon={Copy} label="Criar a partir deste" onClick={() => onCopy(p)} />
-                <IconButton icon={Ellipsis} label="Mais" />
+                <span className="groove st-ib">
+                  <Choice
+                    className="btn secondary st-ib"
+                    label={`Mais ações de ${p.name}`}
+                    value=""
+                    options={[
+                      ...(i > 0 ? [["up", "Mover para cima"] as Option] : []),
+                      ...(i < profiles.length - 1 ? [["down", "Mover para baixo"] as Option] : []),
+                      ...(!active && profiles.length > 1 ? [["delete", "Excluir perfil"] as Option] : []),
+                    ]}
+                    onChange={(v) => (v === "delete" ? setConfirming(p.id) : onMove(p.id, v === "up" ? -1 : 1))}
+                  >
+                    <Ellipsis />
+                  </Choice>
+                </span>
               </div>
+              {confirming === p.id && (
+                <div className="st-confirm" role="alert">
+                  <p>Excluir “{p.name}”? Os projetos dele continuam salvos, mas o perfil some da lista.</p>
+                  <Button size="apply" onClick={() => setConfirming(null)}>
+                    Cancelar
+                  </Button>
+                  <Button size="apply" onClick={() => { setConfirming(null); onDelete(p.id); }}>
+                    Excluir
+                  </Button>
+                </div>
+              )}
             </article>
           );
         })}
@@ -1033,6 +1061,17 @@ export default function Settings(props: ScreenProps) {
             onEdit={(p) => openForm(toDraft(p), p.id)}
             onCopy={(p) => openForm({ ...toDraft(p), name: "", link: "", network: p.network === "youtube" ? "tiktok" : "youtube" }, null)}
             onNew={() => openForm(blankDraft, null)}
+            onMove={(id, by) =>
+              setProfiles((ps) => {
+                const i = ps.findIndex((p) => p.id === id);
+                const j = i + by;
+                if (i < 0 || j < 0 || j >= ps.length) return ps;
+                const next = [...ps];
+                [next[i], next[j]] = [next[j], next[i]];
+                return next;
+              })
+            }
+            onDelete={(id) => void deleteProfile(id)}
           />
         )}
         {section === "novo-perfil" && <ProfileForm key={form.key} initial={form.draft} editing={form.editId !== null} onCancel={() => goSection("perfis")} onSave={save} />}

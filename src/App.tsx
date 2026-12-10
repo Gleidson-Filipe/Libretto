@@ -203,6 +203,12 @@ export function App() {
                   onDobra={() => openTitle("dobra")}
                   onRaioX={() => openTitle("raiox")}
                   onCollapse={() => setPanelOpen(false)}
+                  onSeeIdeas={() => discover.setStep("ideias")}
+                  onSeeSaved={() => {
+                    discover.setSearched(true);
+                    discover.setSource("salvos");
+                    discover.setStep("outliers");
+                  }}
                 />
               </aside>
             )}

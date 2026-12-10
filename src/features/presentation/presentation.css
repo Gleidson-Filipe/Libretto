@@ -2155,6 +2155,13 @@
   overflow: hidden;
 }
 
+/* Imagem ou vídeo importado como fundo. */
+.ap-bg.ap-imported {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .ap-bg > i {
   position: absolute;
 }
