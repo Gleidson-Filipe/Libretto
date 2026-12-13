@@ -160,7 +160,7 @@ export const sourceGroups: { name: string; sources: Source[] }[] = [
     name: "ACADÊMICAS",
     sources: [
       { id: "openalex", name: "OpenAlex", purpose: "estudos mais citados, acesso aberto", usage: "US$ 0,12 de 1 por dia", used: 25 / 210, key: "cofre", on: true },
-      { id: "semantic", name: "Semantic Scholar", purpose: "resumos e artigos relacionados (chave grátis)", usage: "sem cota", key: "falta", on: true },
+      { id: "core", name: "CORE", purpose: "artigos abertos com o texto completo", usage: "sem cota", key: "falta", on: true },
       { id: "europepmc", name: "Europe PMC", purpose: "saúde, cérebro e comportamento", usage: "sem cota", key: "sem chave", on: true },
       { id: "crossref", name: "Crossref", purpose: "confere referências (checador de fatos)", usage: "sem cota", key: "sem chave", on: true },
       { id: "pubmed", name: "PubMed", purpose: "estudos médicos", usage: "3 por segundo sem chave", key: "sem chave", on: false },

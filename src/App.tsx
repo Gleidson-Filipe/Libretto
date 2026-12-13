@@ -8,7 +8,7 @@ import { DiscoverPanel } from "./features/discover/DiscoverPanel";
 import { channelOf, useProfiles } from "./lib/profile";
 import { Projects, ProjectsPanel, type Situation } from "./features/projects/Projects";
 import type { Format } from "./features/projects/data";
-import { appWindow } from "./lib/window";
+import { appWindow, inTauri } from "./lib/window";
 import { applyReadingPrefs } from "./features/settings/prefs";
 import { loadProject, patchProject, type ProjectDoc } from "./lib/projectDoc";
 import { startRoute, ver, type OpenProject, type ProjectStep, type Route, type ScreenProps, type Theme } from "./app/route";
@@ -115,6 +115,15 @@ export function App() {
   }
 
   useEffect(applyReadingPrefs, []);
+
+  /* App montado e pintado: mostra a janela principal e fecha a de abertura (splash.html). */
+  useEffect(() => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (inTauri) void import("@tauri-apps/api/core").then(({ invoke }) => invoke("finish_loading")).catch(() => {});
+      }),
+    );
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

@@ -105,7 +105,7 @@ O **perfil** é a entidade central do app. Todo projeto pertence a um perfil, e 
     - **chave:** "•••• no cofre", "colar chave", "sem chave" ou "embutido";
     - **ligada / desligada.**
     
-    **Fontes próprias, sem IA (decisão do usuário em 2026-12-12, substitui a de 2026-12-02):** conectar fontes é sempre o mesmo trabalho, então é feito por **algoritmo**, sem agente nem MCP ("não quero gasto com IA desnecessário no app"). Cada fonte da tabela tem conector fixo no Rust. O criador **cola a chave**, e o app **testa sozinho** com uma busca curta e avisa: na coluna de uso aparece "funcionando · N resultados no teste" ou o motivo da falha ("a chave foi recusada", "cota esgotada"), e um aviso no topo lista as fontes que falharam. O teste roda também ao abrir a tela e ao ligar uma fonte. **Adicionar fonte** (a única entrada, no topo) abre um **catálogo** de conectores prontos e gratuitos (Hacker News, DOAJ, The Guardian, NewsAPI, CORE); as escolhidas vão para **Suas fontes** e valem para a triagem como as outras. O Our World in Data não tem busca por palavra e avisa isso no teste. Os números de cota do pen (ex.: "340 de 1.000 créditos") saíram: as APIs não informam a cota de forma uniforme. O card do catálogo não está desenhado no pen.
+    **Fontes próprias, sem IA (decisão do usuário em 2026-12-12, substitui a de 2026-12-02):** conectar fontes é sempre o mesmo trabalho, então é feito por **algoritmo**, sem agente nem MCP ("não quero gasto com IA desnecessário no app"). Cada fonte da tabela tem conector fixo no Rust. O criador **cola a chave**, e o app **testa sozinho** com uma busca curta e avisa: na coluna de uso aparece "funcionando · N resultados no teste" ou o motivo da falha ("a chave foi recusada", "cota esgotada"), e um aviso no topo lista as fontes que falharam. O teste roda também ao abrir a tela e ao ligar uma fonte. **Adicionar fonte** (a única entrada, no topo; decisão de 2026-12-14) pede **nome da API, link da documentação (opcional) e chave (opcional)**. O app lê a documentação (pelo link ou, só com o nome, achando a página pelas buscas web ligadas), a IA monta o conector **uma vez** (GET em JSON) e o app testa com a chave; se o teste falhar, a IA corrige uma vez com o erro. Daí em diante a busca roda como script, sem IA. A chave vai para o cofre. As fontes importantes chegam como conector fixo nas atualizações do app. As adicionadas vão para **Suas fontes** e valem para a triagem como as outras. Os números de cota do pen (ex.: "340 de 1.000 créditos") saíram: as APIs não informam a cota de forma uniforme. O card do catálogo não está desenhado no pen.
 
     A triagem só usa as fontes ligadas. O idioma da pesquisa não aparece aqui: é automático, o idioma do perfil como principal e o inglês como apoio. Os pedidos personalizados continuam na triagem de cada projeto.
   - **Ajustes / Aparência (desenho de 2026-12-02, em validação):** vale só para o app; o visual de cada apresentação fica no painel Estilo dela.
@@ -709,7 +709,6 @@ Coleta de dados públicos do YouTube: buscas, estatísticas de vídeos e canais,
 | Fonte | Uso | Gratuidade | Prioridade |
 |---|---|---|---|
 | **OpenAlex** | Grafo acadêmico amplo, trabalhos mais citados, acesso aberto | US$ 1/dia de uso, com chave | P0 |
-| **Semantic Scholar** | Resumos, citações e trabalhos relacionados a um artigo | Gratuita (chave opcional) | P0 |
 | **Europe PMC** | Biomédica, saúde, cérebro e comportamento, com textos completos | Gratuita, sem chave | P0 |
 | **Crossref** | Verificar referências, DOI e publicação original | Gratuita, sem cadastro | P0, usada pelo checador de fatos |
 | **PubMed (NCBI)** | Estudos médicos | 3 req/s sem chave, 10 com chave | P1 |
@@ -732,7 +731,7 @@ Coleta de dados públicos do YouTube: buscas, estatísticas de vídeos e canais,
 | **Google Books** | Livros e trechos disponíveis | Gratuita, com cotas | P1 |
 
 **Roteamento (exemplos).** O roteamento só é aplicado depois que a triagem decide que a pesquisa é necessária (§4.5).
-- Saúde, comportamento ou cérebro → Europe PMC, Semantic Scholar e OpenAlex, mais a busca web
+- Saúde, comportamento ou cérebro → Europe PMC, PubMed e OpenAlex, mais a busca web
 - Acontecimento recente → GDELT, Tavily e Exa
 - Economia ou sociedade → World Bank, Our World in Data e OpenAlex
 - História ou biografia → Wikipedia, Wikidata, Internet Archive e Open Library
@@ -780,7 +779,7 @@ Lint:   npm run lint && cargo clippy -- -D warnings
 1. A partir do perfil do canal, a etapa de Assunto gera buscas por território e ângulo, encontra outliers com o multiplicador calculado, monta as tabelas de Âncoras e Apostas (com canais, mediana e lacuna) e entrega pelo menos 20 ideias que passaram pelas quatro verificações
 2. "Explorar tema" com "produtividade" traz os outliers recentes desse tema, e a "dobra de nicho" transforma um vídeo de outro nicho em ideias para o canal
 3. O raio-x de comentários de 3 vídeos selecionados entrega perguntas, objeções e linguagem do público com exemplos reais, gera novos ângulos e aparece no briefing
-4. Quando a opinião do criador já cobre um assunto direto, a triagem decide **não pesquisar**, e nenhuma API de pesquisa é chamada. Quando a opinião se beneficia de dados ou contrapontos, a triagem pesquisa só o que complementa. Num tema de saúde, ela escolhe fontes acadêmicas (Europe PMC, Semantic Scholar ou OpenAlex). Em todos os casos, a decisão vem justificada.
+4. Quando a opinião do criador já cobre um assunto direto, a triagem decide **não pesquisar**, e nenhuma API de pesquisa é chamada. Quando a opinião se beneficia de dados ou contrapontos, a triagem pesquisa só o que complementa. Num tema de saúde, ela escolhe fontes acadêmicas (Europe PMC, PubMed ou OpenAlex). Em todos os casos, a decisão vem justificada.
 5. Um canal configurado em polonês gera a pesquisa em polonês e inglês e o roteiro em polonês, e o modo de tradução mostra o texto em PT-BR
 6. Quando há pesquisa num Long-form de 10 min, ela cita **pelo menos 3 fontes diferentes**
 7. Os pontos descartados no briefing **não aparecem** no roteiro

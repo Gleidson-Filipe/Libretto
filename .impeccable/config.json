@@ -8,6 +8,15 @@
         "value": "geist mono",
         "createdAt": "2026-12-13T01:15:57.026Z",
         "reason": "decisão do projeto registrada no CLAUDE.md/SPEC §4.14: Geist (UI) e Geist Mono (só números)"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "public/splash.html"
+        ],
+        "createdAt": "2026-12-13T21:26:11.100Z",
+        "reason": "Claude: barra de progresso indeterminada da janela de abertura, pedida pelo usuário como loading; sem conteúdo rolando"
       }
     ]
   }

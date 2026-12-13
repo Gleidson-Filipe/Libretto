@@ -22,7 +22,8 @@ import "./settings.css";
 /* ---------- Persistência (localStorage por enquanto; o backend vem depois) ---------- */
 
 import { aiStatus, secrets, type Connector } from "../../lib/backend";
-import { checkSource, readerLocal, deleteConnector, detectConnector, listConnectors, saveConnector, type Detected } from "../../lib/connectors";
+import { checkSource, readerLocal, deleteConnector, connectorDocs, tryConnector, listConnectors, saveConnector, sourceUsage, onUsage, googleConnected, googleConnect, type Usage } from "../../lib/connectors";
+import { runAi, parseJson } from "../../lib/ai";
 import { applyReadingPrefs } from "./prefs";
 import { comboOf } from "../../lib/shortcuts";
 import { deleteProfile, lastUseLabel, saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
@@ -698,7 +699,44 @@ function SourcesView() {
   const [custom, setCustom] = useState<Connector[]>([]);
   const [adding, setAdding] = useState(false);
   /* Verificação automática: "testando", número de resultados ou o motivo da falha. */
-  const [checks, setChecks] = useState<Record<string, { state: "testando" | "ok" | "falhou"; text: string; quiet?: boolean }>>({});
+  /* O último resultado fica guardado: abrir a tela não testa de novo (cada teste gasta cota). */
+  type Check = { state: "testando" | "ok" | "falhou"; text: string; quiet?: boolean };
+  const [checks, setChecksRaw] = useState<Record<string, Check>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("libretto.settings.sourceChecks") ?? "{}") as Record<string, Check>;
+      return Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, { ...v, quiet: true }]));
+    } catch {
+      return {};
+    }
+  });
+  const setChecks = (fn: (p: Record<string, Check>) => Record<string, Check>) =>
+    setChecksRaw((p) => {
+      const next = fn(p);
+      const done = Object.fromEntries(Object.entries(next).filter(([, v]) => v.state !== "testando"));
+      localStorage.setItem("libretto.settings.sourceChecks", JSON.stringify(done));
+      return next;
+    });
+
+  /* Créditos: recarrega ao abrir e a cada gasto (evento do backend), com um respiro entre gastos seguidos. */
+  const [credits, setCredits] = useState<Record<string, Usage>>({});
+  const loadCredits = () => void sourceUsage().then((l) => setCredits(Object.fromEntries(l.map((u) => [u.id, u])))).catch(() => {});
+  useEffect(() => {
+    const load = loadCredits;
+    load();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const off = onUsage(() => {
+      clearTimeout(t);
+      t = setTimeout(load, 1200);
+    });
+    return () => {
+      clearTimeout(t);
+      void off.then((f) => f());
+    };
+  }, []);
+  const creditText = (u: Usage) => {
+    const f = (n: number) => (u.unit === "US$" ? `US$ ${n.toFixed(2).replace(".", ",")}` : Math.round(n).toLocaleString("pt-BR"));
+    return `${f(u.used)} de ${f(u.limit)}${u.unit === "US$" ? "" : ` ${u.unit}`} · ${u.renews}`;
+  };
 
   /* Firecrawl Local instalado: a linha Firecrawl lê páginas sem chave; a chave só libera a busca na nuvem. */
   const [local, setLocal] = useState(false);
@@ -709,6 +747,7 @@ function SourcesView() {
 
   /* As mensagens do teste somem sozinhas; a falha fica só no ícone âmbar da linha (o motivo no tooltip). */
   function verify(id: string, c?: Connector) {
+    if (id === "youtube-api") askGoogle();
     setChecks((p) => ({ ...p, [id]: { state: "testando", text: "testando a conexão…" } }));
     const quiet = () => setTimeout(() => setChecks((p) => (p[id] ? { ...p, [id]: { ...p[id], quiet: true } } : p)), 8000);
     checkSource(id, c ?? customOf(id))
@@ -730,10 +769,7 @@ function SourcesView() {
       setStored(has);
       const loc = await readerLocal().catch(() => false);
       setLocal(loc);
-      // Testa as ligadas que têm o que precisam (chave no cofre, sem chave ou leitura local).
-      const on = JSON.parse(localStorage.getItem("libretto.settings.sources") ?? "{}") as Record<string, boolean>;
-      fixed.filter((s) => (on[s.id] ?? s.on) && (!needsKey(s) || has.has(s.id) || (s.id === "firecrawl" && loc))).forEach((s) => verify(s.id));
-      list.filter((c) => on[c.id] !== false && (!c.needs_key || has.has(`fonte-${c.id}`))).forEach((c) => verify(c.id, c));
+      // Sem teste automático ao abrir: só ao colar a chave, ao ligar a fonte ou no ↻.
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -746,8 +782,29 @@ function SourcesView() {
       setKeys((p) => ({ ...p, [id]: "" }));
       setOnMap((p) => ({ ...p, [id]: true }));
       verify(id);
+      if (id === "youtube-api") askGoogle();
     }).catch((e) => setChecks((p) => ({ ...p, [id]: { state: "falhou", text: String(e) } })));
   };
+
+  /* Chave do YouTube: abre a permissão do Google para ler a cota oficial do projeto. */
+  const askGoogle = () => {
+    void googleConnected().then((ok) => {
+      if (ok) return;
+      googleConnect()
+        .then(() => {
+          localStorage.setItem("libretto.googlePermission", "1");
+          loadCredits();
+        })
+        // Sem permissão (recusada ou bloqueada): o ↻ da linha do YouTube pede de novo.
+        .catch(() => {});
+    });
+  };
+  // Chave já colada antes desta versão: pede a permissão uma vez.
+  useEffect(() => {
+    if (localStorage.getItem("libretto.googlePermission")) return;
+    void secrets.has("youtube-api").then((h) => h && askGoogle());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const customRows: Source[] = custom.map((c) => ({
     id: c.id,
@@ -824,10 +881,11 @@ function SourcesView() {
             {g.sources.map((s) => {
               const on = isOn(s);
               const check = checks[s.id];
+              const credit = on ? credits[s.id] : undefined;
               const bad = on && check?.state === "falhou";
               const StatusIcon = !on ? (missingKey(s) ? KeyRound : CircleOff) : bad ? TriangleAlert : CircleCheck;
               const tone = !on ? (missingKey(s) ? "warn" : "off") : bad ? "warn" : "ok";
-              const usage = s.id === "yt-dlp" ? s.usage : check && !check.quiet ? check.text : missingKey(s) ? "cole a chave para conectar" : bad ? "falhou no último teste" : isLocal(s) ? (stored.has("firecrawl") ? "lê nesta máquina · busca na nuvem só no fim" : "lê nesta máquina, sem custo") : "";
+              const usage = s.id === "yt-dlp" ? s.usage : check && !check.quiet ? check.text : missingKey(s) ? "cole a chave para conectar" : bad ? "falhou no último teste" : credit ? creditText(credit) : isLocal(s) ? (stored.has("firecrawl") ? "lê nesta máquina · busca na nuvem só no fim" : "lê nesta máquina, sem custo") : "";
               return (
                 <div key={s.id} className={on ? "st-src-row" : "st-src-row dim"}>
                   <span className="c-name">
@@ -839,7 +897,12 @@ function SourcesView() {
                     {s.origin && <span className="st-origin">{s.origin}</span>}
                   </span>
                   <span className="c-usage">
-                    <span className={bad ? "st-usage warn" : "st-usage"}>{usage}</span>
+                    <span
+                      className={bad || (credit && credit.used >= credit.limit * 0.8) ? "st-usage warn" : "st-usage"}
+                      title={credit ? (credit.real ? "saldo informado pela própria API" : "custo informado pela API em cada busca, somado pelo app") : undefined}
+                    >
+                      {usage}
+                    </span>
                     {on && check && check.state !== "testando" && (
                       <button type="button" className="st-recheck" aria-label={`Testar ${s.name} de novo`} onClick={() => verify(s.id)}>
                         <RotateCcw />
@@ -897,23 +960,69 @@ function SourcesView() {
 }
 
 /** "Adicionar fonte": um campo para qualquer API de busca; o algoritmo reconhece sozinho (sem IA). */
-function AddSource({ have, onClose, onAdded }: { have: string[]; onClose: () => void; onAdded: (c: Connector, key: string | null) => void }) {
-  const [url, setUrl] = useState("");
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [found, setFound] = useState<Detected | null>(null);
+const CONNECTOR_SYSTEM = `Você monta conectores de busca a partir da documentação de uma API.
+Responda só com um JSON, sem texto em volta:
+{"name": "...", "purpose": "para que serve, em até 6 palavras, em português", "url": "...", "key_header": null, "needs_key": true, "results": "...", "title": "...", "snippet": "...", "link": "..."}
+Regras:
+- "url": endereço GET completo da busca, que responda em JSON. Use {q} no lugar do termo buscado e {key} onde vai a chave, se ela for na URL. Peça até 5 resultados se a API permitir.
+- "key_header": se a chave vai num cabeçalho, ex.: "Authorization: Bearer {key}" ou "x-api-key: {key}"; senão null.
+- "needs_key": true se a busca exige chave.
+- "results": caminho com ponto até a lista de resultados na resposta (ex.: "response.results"); "" se a resposta já é a lista.
+- "title", "snippet": caminhos dentro de cada item (ex.: "webTitle", "author.0.name").
+- "link": caminho do link no item, ou modelo com {campo} (ex.: "https://site.com/item/{id}").
+Só GET e JSON. Se a API só aceita POST ou não responde em JSON, devolva {"erro": "motivo curto em português"}.`;
 
-  async function detect() {
-    setBusy(true);
+type Found = { connector: Connector; key: string | null; sample: { title: string }[] };
+
+function AddSource({ have, onClose, onAdded }: { have: string[]; onClose: () => void; onAdded: (c: Connector, key: string | null) => void }) {
+  const [name, setName] = useState("");
+  const [link, setLink] = useState("");
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [found, setFound] = useState<Found | null>(null);
+
+  async function build() {
     setError("");
     setFound(null);
     try {
-      setFound(await detectConnector(url, key.trim()));
+      setBusy("Lendo a documentação…");
+      const docs = await connectorDocs(name, link);
+      let feedback = "";
+      for (let attempt = 0; attempt < 2; attempt++) {
+        setBusy(attempt ? "Corrigindo o conector…" : "Montando o conector…");
+        const prompt = `API: ${name}${link ? ` (${link})` : ""}\nO usuário ${key.trim() ? "tem" : "não tem"} chave.${feedback}\n\nDocumentação:\n${docs}`;
+        const raw = parseJson<Partial<Connector> & { erro?: string }>(await runAi("busca", { system: CONNECTOR_SYSTEM, prompt }).done);
+        if (raw.erro) throw new Error(raw.erro);
+        const c: Connector = {
+          id: (raw.name || name).toLowerCase().replace(/[^a-z0-9]/g, "") || "fonte",
+          name: raw.name || name,
+          purpose: raw.purpose || "busca adicionada por você",
+          url: raw.url ?? "",
+          results: raw.results ?? "",
+          title: raw.title ?? "title",
+          snippet: raw.snippet || undefined,
+          link: raw.link ?? "",
+          key_header: raw.key_header || undefined,
+          needs_key: !!raw.needs_key,
+        };
+        setBusy("Testando…");
+        try {
+          const sample = await tryConnector(c, key, "sleep");
+          if (!sample.length) throw new Error("a busca de teste não trouxe resultados");
+          setFound({ connector: c, key: c.needs_key ? key.trim() : null, sample });
+          setBusy("");
+          return;
+        } catch (e) {
+          const msg = String(e instanceof Error ? e.message : e);
+          if (attempt === 1) throw new Error(msg);
+          feedback = `\n\nSua tentativa anterior foi ${JSON.stringify(c)} e falhou com: ${msg}. Corrija.`;
+        }
+      }
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
     }
-    setBusy(false);
+    setBusy("");
   }
 
   function add() {
@@ -923,21 +1032,14 @@ function AddSource({ have, onClose, onAdded }: { have: string[]; onClose: () => 
     onAdded({ ...found.connector, id }, found.key);
   }
 
+  const ready = name.trim() && !busy;
   return (
     <div className="st-addsrc" role="dialog" aria-label="Adicionar fonte" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <p className="st-addsrc-sub">Cole a URL de uma busca da API, com uma palavra buscada e a chave, se houver. O app reconhece o resto e testa.</p>
-      <input
-        autoFocus
-        className="st-addsrc-input"
-        value={url}
-        placeholder="ex.: https://api.exemplo.com/search?q=sono&key=…"
-        aria-label="URL de busca da API"
-        spellCheck={false}
-        onChange={(e) => setUrl(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && url.trim() && !busy && void detect()}
-      />
-      <input className="st-addsrc-input" type="password" autoComplete="off" value={key} placeholder="chave, se não estiver na URL (opcional)" aria-label="Chave da API" onChange={(e) => setKey(e.target.value)} />
-      {busy && <p className="st-addsrc-note">Reconhecendo e testando…</p>}
+      <p className="st-addsrc-sub">Diga qual API você quer. O app lê a documentação, monta a busca e testa.</p>
+      <input autoFocus className="st-addsrc-input" value={name} placeholder="nome da API (ex.: The Guardian)" aria-label="Nome da API" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ready && void build()} />
+      <input className="st-addsrc-input" value={link} placeholder="link da documentação (opcional)" aria-label="Link da documentação" spellCheck={false} onChange={(e) => setLink(e.target.value)} />
+      <input className="st-addsrc-input" type="password" autoComplete="off" value={key} placeholder="chave da API, se ela pedir (opcional)" aria-label="Chave da API" onChange={(e) => setKey(e.target.value)} />
+      {busy && <p className="st-addsrc-note">{busy}</p>}
       {error && <p className="st-addsrc-note warn">{error}</p>}
       {found && (
         <div className="st-addsrc-result">
@@ -956,7 +1058,7 @@ function AddSource({ have, onClose, onAdded }: { have: string[]; onClose: () => 
         {found ? (
           <Button variant="primary" size="sm" onClick={add}>Adicionar</Button>
         ) : (
-          <Button variant="primary" size="sm" disabled={!url.trim() || busy} onClick={() => void detect()}>Reconhecer</Button>
+          <Button variant="primary" size="sm" disabled={!ready} onClick={() => void build()}>Montar e testar</Button>
         )}
       </div>
     </div>

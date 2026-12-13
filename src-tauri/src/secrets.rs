@@ -6,7 +6,7 @@ use keyring::Entry;
 const SERVICE: &str = "app.libretto.desktop";
 
 /// Só estes nomes existem no cofre (uma chave por serviço).
-const ALLOWED: &[&str] = &["openrouter", "tavily", "exa", "firecrawl", "serper", "openalex", "semanticscholar", "semantic", "pubmed", "youtube", "youtube-api"];
+const ALLOWED: &[&str] = &["openrouter", "tavily", "exa", "firecrawl", "serper", "openalex", "core","pubmed", "youtube", "youtube-api", "google-refresh"];
 
 fn entry(name: &str) -> Result<Entry, String> {
     // "fonte-…": chave de um conector criado em "Adicionar fonte".

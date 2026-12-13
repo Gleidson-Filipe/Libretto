@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.local
 src-tauri/target/
+# Cliente OAuth do Google (LIBRETTO_GOOGLE_CLIENT_ID/SECRET), lido na compilação
+src-tauri/.cargo/

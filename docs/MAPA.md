@@ -73,7 +73,7 @@ Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O Niche
 
 ## 4. O que fica gravado
 
-- **SQLite** (documentos JSON por coleção): `projects`, `profiles`, `ideas` (banco de ideias), `connectors` (fontes do catálogo de "Adicionar fonte").
+- **SQLite** (documentos JSON por coleção): `projects`, `profiles`, `ideas` (banco de ideias), `connectors` (fontes montadas em "Adicionar fonte": `connector_docs` + IA + `connector_try` no `research.rs`).
 - **Cofre do Windows** (`secrets`): `openrouter`, a chave de cada fonte fixa (id da fonte em `settings/data.ts`) e `fonte-{id}` para as do catálogo.
 - **localStorage:**
 
@@ -98,6 +98,9 @@ Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O Niche
 | `youtube.rs` | `youtube_search/channel_videos/details/comments`, `outlier_multiplier`; `keep_updated` (copia o yt-dlp embutido para a pasta de dados e roda `-U` 1×/dia) | `discover/api.ts`; `lib.rs` (setup) |
 | `research.rs` | `research_search` (conectores fixos + genérico; busca do Firecrawl na nuvem só se as outras vierem vazias; `enrich` lê até 4 páginas da web pelo `reader.rs` quando a linha Firecrawl está ligada), `source_check` (teste; Firecrawl sem chave lê wikipedia.org localmente, com chave confere o saldo), `connector_test`. `run_source` repete 1× em erro de rede; `pace` põe GDELT (5,5 s) e Semantic Scholar (1,2 s) em fila. World Bank = API Data360; OWID = `/api/search` | `research/api.ts`, `lib/connectors.ts` (Ajustes › Fontes) |
 | `reader.rs` | Firecrawl Local: sobe `firecrawl-local serve` (127.0.0.1:3002) sob demanda, `read(url)` → markdown, `excerpt`, `stop()` no `RunEvent::Exit`; comandos `page_read`, `reader_status` | `research.rs`; `lib/connectors.ts` `readerLocal()` (linha Firecrawl de Ajustes) |
+| `usage.rs` | créditos das fontes com cota: `spend`/`spend_amount` a cada busca (arquivo `uso-fontes.json` na pasta de dados; evento `source-usage`), `source_usage` com saldo real (OpenAlex, Firecrawl, Tavily, Serper; YouTube via `google.rs`) | `research.rs` (`run_source`, `exa`, `serper`); coluna "Uso do mês" em Ajustes › Fontes (`sourceUsage`, `onUsage`) |
+| `google.rs` | OAuth desktop do Google (retorno em 127.0.0.1, token `google-refresh` no cofre; cliente por `LIBRETTO_GOOGLE_CLIENT_ID/SECRET` em `src-tauri/.cargo/config.toml`, fora do git), projeto da chave (`lookupKey`) e cota do YouTube no Cloud Monitoring | `usage.rs`; Ajustes › Fontes abre a permissão ao colar a chave do YouTube ou no ↻ |
+| `lib.rs` `finish_loading` + `on_page_load` | janela de abertura `splashscreen` (`public/splash.html`, `splash.js`) aparece com a página pronta; `main` nasce escondida e aparece quando o `App` monta; cor do WebView2 e `set_background_color` | `tauri.conf.json` (duas janelas), `App.tsx` |
 | `proc.rs` `bundled(nome)` | acha o programa embutido ao lado do executável, senão o do PATH | `youtube.rs`, `reader.rs` |
 | `scripts/sidecars.mjs` + `tauri.conf.json` `externalBin` | prepara `src-tauri/binaries/` (yt-dlp baixado, firecrawl-local copiado/recompilado se houver versão nova); roda no `beforeDevCommand`/`beforeBuildCommand`. Licenças em `THIRD_PARTY.md` | instalador |
 | `proc.rs`, `lib.rs` | processos; registro dos comandos | os módulos acima |

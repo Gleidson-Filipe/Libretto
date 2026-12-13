@@ -226,7 +226,12 @@ fn enc(s: &str) -> String {
 }
 
 pub async fn run_connector(c: &Connector, q: &str, lang: &str) -> Result<Vec<Finding>, String> {
-    let key = if c.needs_key { secrets::get(&format!("fonte-{}", c.id)).ok_or("falta a chave desta fonte")? } else { String::new() };
+    let key = if c.needs_key { Some(secrets::get(&format!("fonte-{}", c.id)).ok_or("falta a chave desta fonte")?) } else { None };
+    run_connector_with(c, q, lang, key).await
+}
+
+async fn run_connector_with(c: &Connector, q: &str, lang: &str, key: Option<String>) -> Result<Vec<Finding>, String> {
+    let key = key.unwrap_or_default();
     let url = c.url.replace("{q}", &enc(q)).replace("{lang}", lang).replace("{key}", &enc(&key));
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("endereço inválido".into());
@@ -237,11 +242,14 @@ pub async fn run_connector(c: &Connector, q: &str, lang: &str) -> Result<Vec<Fin
         req = req.header(name.trim(), value.trim().replace("{key}", &key));
     }
     let resp = req.send().await.map_err(|e| e.to_string())?;
-    if !resp.status().is_success() {
-        return Err(format!("a fonte respondeu {}", resp.status()));
+    let status = resp.status();
+    let body = resp.text().await.map_err(|e| e.to_string())?;
+    let head: String = body.chars().take(600).collect();
+    if !status.is_success() {
+        return Err(format!("a fonte respondeu {status}: {head}"));
     }
-    let v: serde_json::Value = resp.json().await.map_err(|e| format!("resposta não é JSON: {e}"))?;
-    let items = pick(&v, &c.results).as_array().ok_or("não achei a lista de resultados na resposta")?;
+    let v: serde_json::Value = serde_json::from_str(&body).map_err(|_| format!("resposta não é JSON: {head}"))?;
+    let items = pick(&v, &c.results).as_array().ok_or_else(|| format!("não achei a lista de resultados em \"{}\": {head}", c.results))?;
     Ok(items
         .iter()
         .take(5)
@@ -440,6 +448,67 @@ pub async fn connector_test(connector: Connector, query: String) -> Result<Vec<F
     run_connector(&connector, &query, "pt").await
 }
 
+/* ───── "Adicionar fonte" pelo nome, link e chave ─────
+   O app junta o texto da documentação; a IA (na interface) monta o conector uma vez;
+   `connector_try` testa com a chave digitada, antes de ela ir para o cofre. */
+
+/// Texto de uma página: pelo Firecrawl Local, se houver; senão, o HTML sem as tags.
+async fn page_text(url: &str) -> Result<String, String> {
+    if crate::reader::available() {
+        if let Ok(md) = crate::reader::read(url).await {
+            return Ok(md);
+        }
+    }
+    let html = client()?.get(url).send().await.map_err(|e| e.to_string())?.text().await.map_err(|e| e.to_string())?;
+    Ok(strip_tags(&html))
+}
+
+/// Documentação da API. Com link, lê a página; só com o nome, acha as páginas pelas buscas web ligadas.
+#[tauri::command]
+pub async fn connector_docs(name: String, link: Option<String>) -> Result<String, String> {
+    let mut urls: Vec<String> = Vec::new();
+    if let Some(l) = link.map(|l| l.trim().to_string()).filter(|l| !l.is_empty()) {
+        if !l.starts_with("http") {
+            return Err("o link precisa começar com https://".into());
+        }
+        urls.push(l);
+    } else {
+        let q = format!("{} API search endpoint documentation", name.trim());
+        for id in ["serper", "tavily", "exa"] {
+            if let Ok(found) = run_source(id, &q, "en", None).await {
+                urls.extend(found.into_iter().map(|f| f.url).filter(|u| u.starts_with("http")).take(2));
+                if !urls.is_empty() {
+                    break;
+                }
+            }
+        }
+        if urls.is_empty() {
+            return Err("não achei a documentação; cole o link da página da API".into());
+        }
+    }
+    let mut out = String::new();
+    for u in &urls {
+        if let Ok(t) = page_text(u).await {
+            out.push_str(&format!("\n\n=== {u} ===\n"));
+            out.extend(t.chars().take(30_000));
+        }
+    }
+    if out.trim().is_empty() {
+        return Err("não consegui ler a documentação; tente outro link".into());
+    }
+    Ok(out)
+}
+
+/// Testa um conector com a chave digitada (ainda fora do cofre).
+#[tauri::command]
+pub async fn connector_try(connector: Connector, key: Option<String>, query: String) -> Result<Vec<Finding>, String> {
+    let key = key.filter(|k| !k.trim().is_empty()).map(|k| k.trim().to_string());
+    if connector.needs_key && key.is_none() {
+        return Err("esta API pede chave; cole a chave".into());
+    }
+    run_connector_with(&connector, &query, "pt", key).await
+}
+
 #[derive(Serialize)]
 pub struct SourceError {
     source: String,
@@ -460,6 +529,9 @@ async fn read_json(resp: reqwest::Response) -> Result<serde_json::Value, String>
     if status.as_u16() == 401 || status.as_u16() == 403 {
         return Err("a chave foi recusada".into());
     }
+    if status.as_u16() == 402 {
+        return Err("os créditos acabaram".into());
+    }
     if status.as_u16() == 429 {
         return Err("cota esgotada ou muitas chamadas seguidas".into());
     }
@@ -473,8 +545,7 @@ async fn read_json(resp: reqwest::Response) -> Result<serde_json::Value, String>
     })
 }
 
-/// Fontes sem chave que limitam o ritmo (GDELT: uma chamada a cada 5 s; Semantic Scholar: cerca
-/// de uma por segundo). A pesquisa roda várias buscas em paralelo, então cada uma espera a vez.
+/// Fontes sem chave que limitam o ritmo (GDELT: uma chamada a cada 5 s). A pesquisa roda várias buscas em paralelo, então cada uma espera a vez.
 async fn pace(slot: &'static tokio::sync::Mutex<Option<std::time::Instant>>, gap: Duration) {
     let mut last = slot.lock().await;
     if let Some(t) = *last {
@@ -486,7 +557,6 @@ async fn pace(slot: &'static tokio::sync::Mutex<Option<std::time::Instant>>, gap
     *last = Some(std::time::Instant::now());
 }
 static GDELT_SLOT: tokio::sync::Mutex<Option<std::time::Instant>> = tokio::sync::Mutex::const_new(None);
-static SEMANTIC_SLOT: tokio::sync::Mutex<Option<std::time::Instant>> = tokio::sync::Mutex::const_new(None);
 
 fn need_key(name: &str) -> Result<String, String> {
     secrets::get(name).ok_or_else(|| "falta a chave".to_string())
@@ -518,6 +588,8 @@ async fn exa(q: &str) -> Result<Vec<Finding>, String> {
     let key = need_key("exa")?;
     let v = read_json(client()?.post("https://api.exa.ai/search").header("x-api-key", key)
         .json(&serde_json::json!({"query": q, "numResults": 5, "contents": {"text": {"maxCharacters": 400}}})).send().await.map_err(|e| e.to_string())?).await?;
+    // O Exa informa o custo de cada busca na resposta.
+    crate::usage::spend_amount("exa", v["costDollars"]["total"].as_f64().unwrap_or(0.007));
     Ok(map_items(&v["results"], "Exa", "title", "text", "url"))
 }
 
@@ -532,6 +604,8 @@ async fn serper(q: &str, lang: &str) -> Result<Vec<Finding>, String> {
     let key = need_key("serper")?;
     let v = read_json(client()?.post("https://google.serper.dev/search").header("X-API-KEY", key)
         .json(&serde_json::json!({"q": q, "hl": lang, "num": 5})).send().await.map_err(|e| e.to_string())?).await?;
+    // O Serper informa os créditos gastos na resposta.
+    crate::usage::spend_amount("serper", v["credits"].as_f64().unwrap_or(1.0));
     Ok(map_items(&v["organic"], "Serper", "title", "snippet", "link"))
 }
 
@@ -544,14 +618,15 @@ async fn openalex(q: &str) -> Result<Vec<Finding>, String> {
     Ok(map_items(&v["results"], "OpenAlex", "display_name", "primary_location.source.display_name", "id"))
 }
 
-async fn semantic(q: &str) -> Result<Vec<Finding>, String> {
-    pace(&SEMANTIC_SLOT, Duration::from_millis(1200)).await;
-    let mut req = client()?.get("https://api.semanticscholar.org/graph/v1/paper/search").query(&[("query", q), ("limit", "5"), ("fields", "title,abstract,url,year")]);
-    if let Some(k) = secrets::get("semantic") {
-        req = req.header("x-api-key", k);
+/// CORE: artigos de acesso aberto com o texto completo. Funciona sem chave (5 buscas a cada 10 s);
+/// com a chave grátis de uso pessoal, fica mais rápido.
+async fn core(q: &str) -> Result<Vec<Finding>, String> {
+    let mut req = client()?.get("https://api.core.ac.uk/v3/search/works").query(&[("q", q), ("limit", "5")]);
+    if let Some(k) = secrets::get("core") {
+        req = req.bearer_auth(k);
     }
     let v = read_json(req.send().await.map_err(|e| e.to_string())?).await?;
-    Ok(map_items(&v["data"], "Semantic Scholar", "title", "abstract", "url"))
+    Ok(map_items(&v["results"], "CORE", "title", "abstract", "https://core.ac.uk/works/{id}"))
 }
 
 async fn pubmed(q: &str) -> Result<Vec<Finding>, String> {
@@ -621,6 +696,15 @@ async fn youtube_api(q: &str) -> Result<Vec<Finding>, String> {
 /// Erro de rede (a fonte não respondeu ou caiu no meio): tenta mais uma vez e, se falhar de novo,
 /// troca a mensagem técnica do reqwest por uma frase curta.
 async fn run_source(id: &str, q: &str, lang: &str, custom: Option<Connector>) -> Result<Vec<Finding>, String> {
+    let r = run_source_retry(id, q, lang, custom.clone()).await;
+    // Exa e Serper registram o custo informado na própria resposta.
+    if r.is_ok() && custom.is_none() && id != "exa" && id != "serper" {
+        crate::usage::spend(id);
+    }
+    r
+}
+
+async fn run_source_retry(id: &str, q: &str, lang: &str, custom: Option<Connector>) -> Result<Vec<Finding>, String> {
     let network = |e: &str| e.contains("error sending request") || e.contains("timed out") || e.contains("error decoding") || e.contains("connection");
     match run_source_once(id, q, lang, custom.clone()).await {
         Err(e) if network(&e) => match run_source_once(id, q, lang, custom).await {
@@ -644,14 +728,7 @@ async fn run_source_once(id: &str, q: &str, lang: &str, custom: Option<Connector
         "firecrawl" => firecrawl(q).await,
         "serper" => serper(q, lang).await,
         "openalex" => openalex(q).await,
-        // Sem chave, as duas limitam chamadas seguidas (GDELT: uma a cada 5 s): tenta de novo uma vez.
-        "semantic" => match semantic(q).await {
-            Err(_) => {
-                tokio::time::sleep(Duration::from_secs(3)).await;
-                semantic(q).await
-            }
-            ok => ok,
-        },
+        "core" => core(q).await,
         "pubmed" => pubmed(q).await,
         "gdelt" => match gdelt(q).await {
             Err(_) => {
@@ -710,7 +787,10 @@ pub async fn research_search(query: String, sources: Vec<String>, lang: Option<S
     }
     if last && findings.is_empty() && secrets::get("firecrawl").is_some() {
         match firecrawl(&query).await {
-            Ok(mut f) => findings.append(&mut f),
+            Ok(mut f) => {
+                crate::usage::spend("firecrawl");
+                findings.append(&mut f)
+            }
             Err(message) => errors.push(SourceError { source: "firecrawl".into(), message }),
         }
     }
@@ -722,7 +802,7 @@ pub async fn research_search(query: String, sources: Vec<String>, lang: Option<S
 }
 
 /// Fontes que já trazem resumo próprio (artigos, dados); as outras são páginas da web.
-const SUMMARIZED: [&str; 9] = ["Wikipedia", "Europe PMC", "Crossref", "OpenAlex", "Semantic Scholar", "PubMed", "World Bank", "YouTube Data API", "Our World in Data"];
+const SUMMARIZED: [&str; 9] = ["Wikipedia", "Europe PMC", "Crossref", "OpenAlex", "CORE", "PubMed", "World Bank", "YouTube Data API", "Our World in Data"];
 
 /// Troca o trecho curto das páginas da web pelo começo do texto real, lido pelo Firecrawl Local.
 /// Até 4 páginas, em paralelo; se a leitura falhar, fica o trecho da busca.
