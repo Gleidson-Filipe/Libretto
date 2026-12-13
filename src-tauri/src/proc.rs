@@ -11,6 +11,17 @@ pub fn quiet(cmd: &mut Command) {
     let _ = cmd;
 }
 
+/// Programa embutido no app (Tauri externalBin fica ao lado do executável); se não estiver lá,
+/// devolve só o nome, para achar o instalado no PATH.
+pub fn bundled(name: &str) -> std::path::PathBuf {
+    let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.join(&file)))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| file.into())
+}
+
 /// Encerra o processo e todos os filhos. Chame com o processo ainda vivo.
 pub fn kill_tree(pid: u32) {
     if pid == 0 {

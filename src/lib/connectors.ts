@@ -14,6 +14,12 @@ export const saveConnector = (c: Connector) => db.put(COLLECTION, c.id, c);
 export const deleteConnector = (id: string) => db.delete(COLLECTION, id);
 
 /** Roda uma busca curta na fonte. Resolve com o número de resultados; rejeita com o motivo. */
+/** Firecrawl Local instalado nesta máquina (lê páginas sem chave). */
+export function readerLocal(): Promise<boolean> {
+  if (!inTauri) return Promise.resolve(false);
+  return invoke<boolean>("reader_status");
+}
+
 export function checkSource(id: string, custom?: Connector): Promise<number> {
   if (!inTauri) return Promise.reject(new Error("a verificação só roda dentro do app"));
   return invoke<number>("source_check", { id, custom });

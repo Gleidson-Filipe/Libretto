@@ -701,7 +701,7 @@ Coleta de dados públicos do YouTube: buscas, estatísticas de vídeos e canais,
 |---|---|---|---|
 | **Tavily** | Busca otimizada para agentes, trechos relevantes, extração de páginas | 1.000 créditos/mês | P0 |
 | **Exa** | Busca **semântica** (pelo significado) e páginas semelhantes a uma referência | US$ 10/mês em créditos | P0 |
-| **Firecrawl** | Ler páginas em Markdown, percorrer e mapear sites | 1.000 créditos/mês | P0 |
+| **Firecrawl** | Ler páginas em Markdown pelo **Firecrawl Local** (binário `firecrawl-local`, sem Docker, grátis; o app o liga sozinho e lê até 4 páginas por busca). A busca na nuvem gasta crédito e só roda **se todas as outras fontes não trouxerem nada** (decisão de 2026-12-13) | 1.000 créditos/mês (só a nuvem) | P0 |
 | **Serper** | Resultados do Google, notícias, imagens e vídeos | 2.500 consultas iniciais (não renova) | P1 |
 | **SearXNG** | Metabuscador sem cota | Grátis, mas exige hospedagem própria | P1 |
 

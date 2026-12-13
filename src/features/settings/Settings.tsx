@@ -22,7 +22,7 @@ import "./settings.css";
 /* ---------- Persistência (localStorage por enquanto; o backend vem depois) ---------- */
 
 import { aiStatus, secrets, type Connector } from "../../lib/backend";
-import { checkSource, deleteConnector, detectConnector, listConnectors, saveConnector, type Detected } from "../../lib/connectors";
+import { checkSource, readerLocal, deleteConnector, detectConnector, listConnectors, saveConnector, type Detected } from "../../lib/connectors";
 import { applyReadingPrefs } from "./prefs";
 import { comboOf } from "../../lib/shortcuts";
 import { deleteProfile, lastUseLabel, saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
@@ -700,6 +700,9 @@ function SourcesView() {
   /* Verificação automática: "testando", número de resultados ou o motivo da falha. */
   const [checks, setChecks] = useState<Record<string, { state: "testando" | "ok" | "falhou"; text: string; quiet?: boolean }>>({});
 
+  /* Firecrawl Local instalado: a linha Firecrawl lê páginas sem chave; a chave só libera a busca na nuvem. */
+  const [local, setLocal] = useState(false);
+  const isLocal = (s: Source) => s.id === "firecrawl" && local;
   const customOf = (id: string) => custom.find((c) => c.id === id);
   const vaultName = (id: string) => (customOf(id) ? `fonte-${id}` : id);
   const needsKey = (s: Source) => s.key === "cofre" || s.key === "falta";
@@ -725,9 +728,11 @@ function SourcesView() {
         ...list.map((c) => secrets.has(`fonte-${c.id}`).then((h) => h && has.add(`fonte-${c.id}`)).catch(() => {})),
       ]);
       setStored(has);
-      // Testa as ligadas que têm o que precisam (chave no cofre ou sem chave).
+      const loc = await readerLocal().catch(() => false);
+      setLocal(loc);
+      // Testa as ligadas que têm o que precisam (chave no cofre, sem chave ou leitura local).
       const on = JSON.parse(localStorage.getItem("libretto.settings.sources") ?? "{}") as Record<string, boolean>;
-      fixed.filter((s) => (on[s.id] ?? s.on) && (!needsKey(s) || has.has(s.id))).forEach((s) => verify(s.id));
+      fixed.filter((s) => (on[s.id] ?? s.on) && (!needsKey(s) || has.has(s.id) || (s.id === "firecrawl" && loc))).forEach((s) => verify(s.id));
       list.filter((c) => on[c.id] !== false && (!c.needs_key || has.has(`fonte-${c.id}`))).forEach((c) => verify(c.id, c));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -756,7 +761,7 @@ function SourcesView() {
   const groups = sourceGroups.map((g) => (g.name === "SUAS FONTES" ? { ...g, sources: customRows } : g)).filter((g) => g.sources.length);
 
   const all = groups.flatMap((g) => g.sources);
-  const hasKey = (s: Source) => !needsKey(s) || stored.has(vaultName(s.id));
+  const hasKey = (s: Source) => !needsKey(s) || stored.has(vaultName(s.id)) || isLocal(s);
   const isOn = (s: Source) => (onMap[s.id] ?? s.on) && hasKey(s);
   const missingKey = (s: Source) => !hasKey(s);
   const failed = all.filter((s) => isOn(s) && checks[s.id]?.state === "falhou" && !checks[s.id].quiet);
@@ -822,7 +827,7 @@ function SourcesView() {
               const bad = on && check?.state === "falhou";
               const StatusIcon = !on ? (missingKey(s) ? KeyRound : CircleOff) : bad ? TriangleAlert : CircleCheck;
               const tone = !on ? (missingKey(s) ? "warn" : "off") : bad ? "warn" : "ok";
-              const usage = s.id === "yt-dlp" ? s.usage : check && !check.quiet ? check.text : missingKey(s) ? "cole a chave para conectar" : bad ? "falhou no último teste" : "";
+              const usage = s.id === "yt-dlp" ? s.usage : check && !check.quiet ? check.text : missingKey(s) ? "cole a chave para conectar" : bad ? "falhou no último teste" : isLocal(s) ? (stored.has("firecrawl") ? "lê nesta máquina · busca na nuvem só no fim" : "lê nesta máquina, sem custo") : "";
               return (
                 <div key={s.id} className={on ? "st-src-row" : "st-src-row dim"}>
                   <span className="c-name">
@@ -847,14 +852,14 @@ function SourcesView() {
                     )}
                   </span>
                   <span className="c-key">
-                    {missingKey(s) ? (
-                      <label className="st-key-input">
+                    {missingKey(s) || (isLocal(s) && !stored.has("firecrawl")) ? (
+                      <label className="st-key-input" title={isLocal(s) ? "Opcional: a chave libera a busca na nuvem (gasta crédito), usada só quando as outras fontes não trazem nada." : undefined}>
                         <KeyRound />
                         <input
                           type="password"
                           autoComplete="off"
                           value={keys[s.id] ?? ""}
-                          placeholder="colar chave"
+                          placeholder={isLocal(s) ? "chave (opcional)" : "colar chave"}
                           aria-label={`Chave da ${s.name}`}
                           onChange={(e) => setKeys((p) => ({ ...p, [s.id]: e.target.value }))}
                           onBlur={() => saveKey(s.id)}

@@ -1,6 +1,7 @@
 mod ai;
 mod db;
 mod proc;
+mod reader;
 mod research;
 mod secrets;
 mod youtube;
@@ -21,6 +22,9 @@ pub fn run() {
       }
       let db = db::open(app.handle())?;
       app.manage(db);
+      if let Ok(dir) = app.path().app_local_data_dir() {
+        youtube::keep_updated(dir);
+      }
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
@@ -43,7 +47,14 @@ pub fn run() {
       research::connector_test,
       research::source_check,
       research::connector_detect,
+      reader::page_read,
+      reader::reader_status,
     ])
-    .run(tauri::generate_context!())
-    .expect("error while building tauri application");
+    .build(tauri::generate_context!())
+    .expect("error while building tauri application")
+    .run(|_, event| {
+      if let tauri::RunEvent::Exit = event {
+        reader::stop();
+      }
+    });
 }

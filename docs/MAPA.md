@@ -95,8 +95,11 @@ Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O Niche
 | `db.rs` | `db_put/get/list/delete` | `projectDoc`, `profile` |
 | `secrets.rs` | `secret_set/has/delete` | Ajustes (a chave nunca volta para a interface) |
 | `ai.rs` | `ai_status/start/cancel` | `lib/ai.ts`, Ajustes |
-| `youtube.rs` | `youtube_search/channel_videos/details/comments`, `outlier_multiplier` | `discover/api.ts` |
-| `research.rs` | `research_search` (conectores fixos de todas as fontes da tabela + conector genérico GET/JSON do catálogo), `source_check` (busca curta de teste), `connector_test` | `research/api.ts`, `lib/connectors.ts` (Ajustes › Fontes) |
+| `youtube.rs` | `youtube_search/channel_videos/details/comments`, `outlier_multiplier`; `keep_updated` (copia o yt-dlp embutido para a pasta de dados e roda `-U` 1×/dia) | `discover/api.ts`; `lib.rs` (setup) |
+| `research.rs` | `research_search` (conectores fixos + genérico; busca do Firecrawl na nuvem só se as outras vierem vazias; `enrich` lê até 4 páginas da web pelo `reader.rs` quando a linha Firecrawl está ligada), `source_check` (teste; Firecrawl sem chave lê wikipedia.org localmente, com chave confere o saldo), `connector_test`. `run_source` repete 1× em erro de rede; `pace` põe GDELT (5,5 s) e Semantic Scholar (1,2 s) em fila. World Bank = API Data360; OWID = `/api/search` | `research/api.ts`, `lib/connectors.ts` (Ajustes › Fontes) |
+| `reader.rs` | Firecrawl Local: sobe `firecrawl-local serve` (127.0.0.1:3002) sob demanda, `read(url)` → markdown, `excerpt`, `stop()` no `RunEvent::Exit`; comandos `page_read`, `reader_status` | `research.rs`; `lib/connectors.ts` `readerLocal()` (linha Firecrawl de Ajustes) |
+| `proc.rs` `bundled(nome)` | acha o programa embutido ao lado do executável, senão o do PATH | `youtube.rs`, `reader.rs` |
+| `scripts/sidecars.mjs` + `tauri.conf.json` `externalBin` | prepara `src-tauri/binaries/` (yt-dlp baixado, firecrawl-local copiado/recompilado se houver versão nova); roda no `beforeDevCommand`/`beforeBuildCommand`. Licenças em `THIRD_PARTY.md` | instalador |
 | `proc.rs`, `lib.rs` | processos; registro dos comandos | os módulos acima |
 
 Comando novo: módulo → registrar em `lib.rs` → `lib/backend.ts`. Janela nova ou permissão: `capabilities/*.json`.

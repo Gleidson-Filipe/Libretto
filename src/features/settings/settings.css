@@ -1045,8 +1045,20 @@
 
 .st-src-row .c-usage {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+}
+.st-src-row .c-usage .st-usage {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.st-src-row .c-usage .st-recheck {
+  flex: none;
 }
 
 /* "Barra": h 5, $sunken, r 3; "Usado" $text-2 (âmbar quando não renova) */

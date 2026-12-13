@@ -466,8 +466,27 @@ async fn read_json(resp: reqwest::Response) -> Result<serde_json::Value, String>
     if !status.is_success() {
         return Err(format!("a fonte respondeu {status}"));
     }
-    resp.json().await.map_err(|e| format!("resposta inesperada: {e}"))
+    let body = resp.text().await.map_err(|e| e.to_string())?;
+    serde_json::from_str(&body).map_err(|e| {
+        // O GDELT responde 200 com texto puro quando recebe chamadas demais.
+        if body.starts_with("Please limit") { "muitas chamadas seguidas".to_string() } else { format!("resposta inesperada: {e}") }
+    })
 }
+
+/// Fontes sem chave que limitam o ritmo (GDELT: uma chamada a cada 5 s; Semantic Scholar: cerca
+/// de uma por segundo). A pesquisa roda várias buscas em paralelo, então cada uma espera a vez.
+async fn pace(slot: &'static tokio::sync::Mutex<Option<std::time::Instant>>, gap: Duration) {
+    let mut last = slot.lock().await;
+    if let Some(t) = *last {
+        let wait = gap.saturating_sub(t.elapsed());
+        if !wait.is_zero() {
+            tokio::time::sleep(wait).await;
+        }
+    }
+    *last = Some(std::time::Instant::now());
+}
+static GDELT_SLOT: tokio::sync::Mutex<Option<std::time::Instant>> = tokio::sync::Mutex::const_new(None);
+static SEMANTIC_SLOT: tokio::sync::Mutex<Option<std::time::Instant>> = tokio::sync::Mutex::const_new(None);
 
 fn need_key(name: &str) -> Result<String, String> {
     secrets::get(name).ok_or_else(|| "falta a chave".to_string())
@@ -504,9 +523,9 @@ async fn exa(q: &str) -> Result<Vec<Finding>, String> {
 
 async fn firecrawl(q: &str) -> Result<Vec<Finding>, String> {
     let key = need_key("firecrawl")?;
-    let v = read_json(client()?.post("https://api.firecrawl.dev/v1/search").bearer_auth(key)
+    let v = read_json(client()?.post("https://api.firecrawl.dev/v2/search").bearer_auth(key)
         .json(&serde_json::json!({"query": q, "limit": 5})).send().await.map_err(|e| e.to_string())?).await?;
-    Ok(map_items(&v["data"], "Firecrawl", "title", "description", "url"))
+    Ok(map_items(&v["data"]["web"], "Firecrawl", "title", "description", "url"))
 }
 
 async fn serper(q: &str, lang: &str) -> Result<Vec<Finding>, String> {
@@ -526,6 +545,7 @@ async fn openalex(q: &str) -> Result<Vec<Finding>, String> {
 }
 
 async fn semantic(q: &str) -> Result<Vec<Finding>, String> {
+    pace(&SEMANTIC_SLOT, Duration::from_millis(1200)).await;
     let mut req = client()?.get("https://api.semanticscholar.org/graph/v1/paper/search").query(&[("query", q), ("limit", "5"), ("fields", "title,abstract,url,year")]);
     if let Some(k) = secrets::get("semantic") {
         req = req.header("x-api-key", k);
@@ -565,21 +585,24 @@ async fn pubmed(q: &str) -> Result<Vec<Finding>, String> {
 }
 
 async fn gdelt(q: &str) -> Result<Vec<Finding>, String> {
+    pace(&GDELT_SLOT, Duration::from_millis(5500)).await;
     let v = read_json(client()?.get("https://api.gdeltproject.org/api/v2/doc/doc").query(&[("query", q), ("mode", "artlist"), ("maxrecords", "5"), ("format", "json")])
         .send().await.map_err(|e| e.to_string())?).await?;
     Ok(map_items(&v["articles"], "GDELT", "title", "domain", "url"))
 }
 
 async fn worldbank(q: &str) -> Result<Vec<Finding>, String> {
-    let v = read_json(client()?.get("https://search.worldbank.org/api/v3/wds").query(&[("format", "json"), ("qterm", q), ("rows", "5"), ("fl", "display_title,docdt,url")])
+    // A busca de documentos (search.worldbank.org) bloqueia programas pelo Cloudflare; o Data360
+    // busca os indicadores (séries históricas) e responde sem chave.
+    let v = read_json(client()?.post("https://data360api.worldbank.org/data360/searchv2").json(&serde_json::json!({"search": q, "top": 5}))
         .send().await.map_err(|e| e.to_string())?).await?;
-    let docs: Vec<serde_json::Value> = v["documents"].as_object().map(|o| o.values().filter(|d| d.get("display_title").is_some()).cloned().collect()).unwrap_or_default();
-    Ok(map_items(&serde_json::Value::Array(docs), "World Bank", "display_title", "docdt", "url"))
+    Ok(map_items(&v["value"], "World Bank", "series_description.name", "series_description.definition_long", "https://data360.worldbank.org/en/indicator/{series_description.idno}"))
 }
 
-async fn owid(_q: &str) -> Result<Vec<Finding>, String> {
-    // O OWID não tem API pública de busca por palavra; só baixa gráficos por endereço.
-    Err("o Our World in Data não tem busca por palavra; use para baixar um gráfico pelo link".into())
+async fn owid(q: &str) -> Result<Vec<Finding>, String> {
+    let v = read_json(client()?.get("https://ourworldindata.org/api/search").query(&[("q", q)]).send().await.map_err(|e| e.to_string())?).await?;
+    let top: Vec<serde_json::Value> = v["results"].as_array().map(|a| a.iter().take(5).cloned().collect()).unwrap_or_default();
+    Ok(map_items(&serde_json::Value::Array(top), "Our World in Data", "title", "subtitle", "url"))
 }
 
 async fn ibge(q: &str) -> Result<Vec<Finding>, String> {
@@ -595,7 +618,20 @@ async fn youtube_api(q: &str) -> Result<Vec<Finding>, String> {
     Ok(map_items(&v["items"], "YouTube Data API", "snippet.title", "snippet.channelTitle", "https://www.youtube.com/watch?v={id.videoId}"))
 }
 
+/// Erro de rede (a fonte não respondeu ou caiu no meio): tenta mais uma vez e, se falhar de novo,
+/// troca a mensagem técnica do reqwest por uma frase curta.
 async fn run_source(id: &str, q: &str, lang: &str, custom: Option<Connector>) -> Result<Vec<Finding>, String> {
+    let network = |e: &str| e.contains("error sending request") || e.contains("timed out") || e.contains("error decoding") || e.contains("connection");
+    match run_source_once(id, q, lang, custom.clone()).await {
+        Err(e) if network(&e) => match run_source_once(id, q, lang, custom).await {
+            Err(e) if network(&e) => Err("não respondeu; tente de novo mais tarde".into()),
+            other => other,
+        },
+        other => other,
+    }
+}
+
+async fn run_source_once(id: &str, q: &str, lang: &str, custom: Option<Connector>) -> Result<Vec<Finding>, String> {
     if let Some(c) = custom {
         return run_connector(&c, q, lang).await;
     }
@@ -608,9 +644,22 @@ async fn run_source(id: &str, q: &str, lang: &str, custom: Option<Connector>) ->
         "firecrawl" => firecrawl(q).await,
         "serper" => serper(q, lang).await,
         "openalex" => openalex(q).await,
-        "semantic" => semantic(q).await,
+        // Sem chave, as duas limitam chamadas seguidas (GDELT: uma a cada 5 s): tenta de novo uma vez.
+        "semantic" => match semantic(q).await {
+            Err(_) => {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                semantic(q).await
+            }
+            ok => ok,
+        },
         "pubmed" => pubmed(q).await,
-        "gdelt" => gdelt(q).await,
+        "gdelt" => match gdelt(q).await {
+            Err(_) => {
+                tokio::time::sleep(Duration::from_secs(6)).await;
+                gdelt(q).await
+            }
+            ok => ok,
+        },
         "worldbank" => worldbank(q).await,
         "owid" => owid(q).await,
         "ibge" => ibge(q).await,
@@ -622,6 +671,15 @@ async fn run_source(id: &str, q: &str, lang: &str, custom: Option<Connector>) ->
 /// Verificação automática: roda uma busca curta e diz se a fonte responde (com a chave do cofre).
 #[tauri::command]
 pub async fn source_check(id: String, custom: Option<Connector>) -> Result<usize, String> {
+    if id == "firecrawl" && custom.is_none() {
+        // Sem chave: testa a leitura local. Com chave: confere pelo saldo, sem gastar crédito.
+        let Some(key) = secrets::get("firecrawl") else {
+            let md = crate::reader::read("https://www.wikipedia.org").await?;
+            return Ok(usize::from(!md.is_empty()));
+        };
+        read_json(client()?.get("https://api.firecrawl.dev/v2/team/credit-usage").bearer_auth(key).send().await.map_err(|e| e.to_string())?).await?;
+        return Ok(1);
+    }
     run_source(&id, "sleep", "pt", custom).await.map(|f| f.len())
 }
 
@@ -630,6 +688,9 @@ pub async fn source_check(id: String, custom: Option<Connector>) -> Result<usize
 pub async fn research_search(query: String, sources: Vec<String>, lang: Option<String>, custom: Option<Vec<Connector>>) -> SearchResult {
     let lang = lang.unwrap_or_else(|| "pt".into());
     let custom = custom.unwrap_or_default();
+    // A busca do Firecrawl gasta crédito: só entra se as outras fontes não trouxerem nada.
+    let last = sources.iter().any(|s| s == "firecrawl");
+    let sources: Vec<String> = sources.into_iter().filter(|s| s != "firecrawl").collect();
     let tasks = sources.into_iter().map(|s| {
         let q = query.clone();
         let l = lang.clone();
@@ -647,7 +708,47 @@ pub async fn research_search(query: String, sources: Vec<String>, lang: Option<S
             Err(message) => errors.push(SourceError { source, message }),
         }
     }
+    if last && findings.is_empty() && secrets::get("firecrawl").is_some() {
+        match firecrawl(&query).await {
+            Ok(mut f) => findings.append(&mut f),
+            Err(message) => errors.push(SourceError { source: "firecrawl".into(), message }),
+        }
+    }
+    // A linha Firecrawl ligada em Ajustes também liga a leitura local das páginas.
+    if last {
+        enrich(&mut findings).await;
+    }
     SearchResult { findings, errors }
+}
+
+/// Fontes que já trazem resumo próprio (artigos, dados); as outras são páginas da web.
+const SUMMARIZED: [&str; 9] = ["Wikipedia", "Europe PMC", "Crossref", "OpenAlex", "Semantic Scholar", "PubMed", "World Bank", "YouTube Data API", "Our World in Data"];
+
+/// Troca o trecho curto das páginas da web pelo começo do texto real, lido pelo Firecrawl Local.
+/// Até 4 páginas, em paralelo; se a leitura falhar, fica o trecho da busca.
+async fn enrich(findings: &mut [Finding]) {
+    if !crate::reader::available() {
+        return;
+    }
+    let picks: Vec<usize> = findings
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.url.starts_with("http") && !SUMMARIZED.contains(&f.source.as_str()))
+        .map(|(i, _)| i)
+        .take(4)
+        .collect();
+    let reads = picks.iter().map(|&i| {
+        let url = findings[i].url.clone();
+        async move { (i, crate::reader::read(&url).await) }
+    });
+    for (i, r) in futures_util::future::join_all(reads).await {
+        if let Ok(md) = r {
+            let text = crate::reader::excerpt(&md, 1200);
+            if text.chars().count() > findings[i].snippet.chars().count() {
+                findings[i].snippet = text;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

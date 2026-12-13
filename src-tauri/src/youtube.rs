@@ -44,8 +44,48 @@ pub struct Comment {
     pub likes: u64,
 }
 
+/// Cópia do yt-dlp na pasta de dados do app (onde ele pode se atualizar sozinho; a pasta do
+/// programa instalado pode não aceitar escrita). Definida no início do app.
+static LIVE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+fn ytdlp_path() -> std::path::PathBuf {
+    LIVE.get().filter(|p| p.exists()).cloned().unwrap_or_else(|| crate::proc::bundled("yt-dlp"))
+}
+
+/// O YouTube muda com frequência: no início do app, copia o yt-dlp embutido para a pasta de
+/// dados (na primeira vez) e roda `yt-dlp -U` no máximo uma vez por dia, em segundo plano.
+pub fn keep_updated(data_dir: std::path::PathBuf) {
+    let bin = data_dir.join("bin");
+    let exe = bin.join(if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" });
+    let stamp = bin.join("yt-dlp.checked");
+    tauri::async_runtime::spawn(async move {
+        let bundled = crate::proc::bundled("yt-dlp");
+        if !exe.exists() && bundled.is_absolute() {
+            if std::fs::create_dir_all(&bin).and_then(|_| std::fs::copy(&bundled, &exe)).is_err() {
+                return;
+            }
+        }
+        if !exe.exists() {
+            return;
+        }
+        let _ = LIVE.set(exe.clone());
+        let fresh = std::fs::metadata(&stamp).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() < 86_400);
+        if fresh {
+            return;
+        }
+        let mut cmd = Command::new(&exe);
+        cmd.arg("-U").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
+        quiet(&mut cmd);
+        if let Ok(Ok(st)) = tokio::time::timeout(std::time::Duration::from_secs(120), cmd.status()).await {
+            if st.success() {
+                let _ = std::fs::write(&stamp, b"");
+            }
+        }
+    });
+}
+
 fn ytdlp() -> Command {
-    let mut cmd = Command::new(if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" });
+    let mut cmd = Command::new(ytdlp_path());
     // Saída sempre em UTF-8, sem ler configuração do usuário, e nunca uma playlist inteira.
     cmd.args(["--ignore-config", "--no-playlist", "--encoding", "utf-8"]);
     cmd.stdin(Stdio::null()).kill_on_drop(true);
