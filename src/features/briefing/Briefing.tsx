@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import type { ProjectKind, ScreenProps } from "../../app/route";
 import { Button } from "../../components/Button";
+import { AiError } from "../../components/AiError";
 import { findPattern } from "../../lib/aiPatterns";
 import { loadProject, patchProject } from "../../lib/projectDoc";
 import { exampleBriefing, generateBriefing, mergeVision, rewriteSentence, type BriefingDoc } from "./api";
@@ -45,7 +46,11 @@ export default function Briefing(props: ScreenProps) {
     });
   }
 
-  async function run<T>(label: string, task: { cancel: () => void; done: Promise<T> }, apply: (r: T) => void) {
+  /** Último pedido à IA, para o "Tentar de novo" do cartão de erro. */
+  const lastRun = useRef<(() => void) | null>(null);
+
+  async function run<T>(label: string, task: { cancel: () => void; done: Promise<T> }, apply: (r: T) => void, again?: () => void) {
+    lastRun.current = again ?? null;
     job.current = task;
     setBusy(label);
     setError(null);
@@ -64,7 +69,10 @@ export default function Briefing(props: ScreenProps) {
       if (off || !saved) return;
       real.current = true;
       if (saved.briefing) setDoc(saved.briefing as BriefingDoc);
-      else void run("Escrevendo o briefing…", generateBriefing(project.title, project.kind, saved.ficha), (d) => change(() => d));
+      else {
+        const write = () => void run("Escrevendo o briefing…", generateBriefing(project.title, project.kind, saved.ficha), (d) => change(() => d), write);
+        write();
+      }
     });
     return () => {
       off = true;
@@ -130,7 +138,10 @@ export default function Briefing(props: ScreenProps) {
               type="button"
               className="btn secondary br-xs"
               disabled={!!busy}
-              onClick={() => void run("Reescrevendo a frase…", rewriteSentence(sentence, pattern), (text) => setSuggestion({ of: sentence, text }))}
+              onClick={() => {
+                const again = () => void run("Reescrevendo a frase…", rewriteSentence(sentence, pattern), (text) => setSuggestion({ of: sentence, text }), again);
+                again();
+              }}
             >
               Reescrever
             </button>
@@ -249,7 +260,7 @@ export default function Briefing(props: ScreenProps) {
           <header className="br-head">
             <div className="br-head-text">
               <h1>{header.title}</h1>
-              <p role="status">{busy ?? error ?? header.detail}</p>
+              <p role="status">{busy ?? header.detail}</p>
             </div>
             <Button variant="primary" size="lg" iconEnd={<ArrowRight />} onClick={() => go({ area: "projeto", step: "pesquisa" })}>
               {header.next}
@@ -257,6 +268,14 @@ export default function Briefing(props: ScreenProps) {
           </header>
 
           <div className="br-scroll">
+            {error && (
+              <AiError
+                message={error}
+                what="O pedido"
+                onRetry={() => (lastRun.current ? lastRun.current() : setError(null))}
+                onSettings={() => go({ area: "ajustes", section: "ia" })}
+              />
+            )}
             <div className="br-cols">
               <article className="br-preview" aria-label="Prévia do conteúdo">
                 {section(
@@ -394,7 +413,10 @@ export default function Briefing(props: ScreenProps) {
                     className="btn primary br-merge"
                     onClick={() => {
                       if (busy) job.current?.cancel();
-                      else void run("Unindo sua visão…", mergeVision(doc), (c) => change((d) => ({ ...d, ...c })));
+                      else {
+                        const again = () => void run("Unindo sua visão…", mergeVision(doc), (c) => change((d) => ({ ...d, ...c })), again);
+                        again();
+                      }
                     }}
                   >
                     <GitMerge />

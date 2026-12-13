@@ -1,9 +1,10 @@
 import { useState } from "react";
 import {
   ChevronsUpDown, Layers, CircleDashed, CircleCheck, RectangleHorizontal, RectangleVertical, Presentation, Smartphone,
-  Search, Plus, ChevronRight, ChevronDown, type LucideIcon,
+  Search, Plus, ChevronRight, ChevronDown, FolderOpen, type LucideIcon,
 } from "lucide-react";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
 import { ChannelSwitch } from "../../components/ChannelSwitch";
 import type { Format } from "./data";
 import { useProjects } from "./useProjects";
@@ -107,6 +108,11 @@ export function Projects({
         </Button>
       </div>
 
+      {counts.all === 0 ? (
+        <EmptyState icon={FolderOpen} title="Nenhum projeto ainda" radius={18}>
+          Cada projeto nasce no Descobrir: você acha o assunto nos outliers, escolhe o título e cria o projeto na ficha. Comece por Novo projeto, no alto.
+        </EmptyState>
+      ) : (
       <div className="projects-scroll">
         {situation !== "feito" && (
           <section className="p-section">
@@ -204,6 +210,7 @@ export function Projects({
           </section>
         )}
       </div>
+      )}
     </div>
   );
 }

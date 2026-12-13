@@ -45,6 +45,9 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; ordenar do Mapa; origem das Ideias; "Rodar um revisor…" do Roteiro; `ChannelSwitch`; Idioma e seletores de IA em Ajustes |
 | `components/ChannelSwitch.tsx` (troca de perfil no topo dos painéis) | painel do Descobrir, painel de Projetos; chama `setActiveProfile` |
 | `components/YoutubeIcon.tsx` | Projetos, Ajustes |
+| `components/EmptyState.tsx` (estado vazio, classe `.empty-state`) | Projetos, Outliers sem resultado, Ideias salvas, Mapa do nicho |
+| `components/AiError.tsx` (cartão de erro de IA, `describeAiError`) | Antes de escrever (Roteiro), Briefing |
+| `app/route.ts` → `ver` | sem `?ver=`, Projetos, Ideias, Mapa e painel do Descobrir mostram dados reais ou o estado vazio; com `?ver=`, os exemplos do pen |
 | `styles/tokens.css` | tudo, nos dois temas (inclui `--menu*`) |
 | `styles/components.css` | moldura, sulco, pílula, menu |
 | `styles/base.css`, `discover.css`, `projects.css` | carregados em `main.tsx`: valem **globalmente** |

@@ -19,7 +19,7 @@ type State = { profiles: Profile[]; activeId: string; loaded: boolean };
 /** Sem nenhum perfil criado: o app abre em Ajustes › Novo perfil. */
 const blankProfile: Profile = {
   id: "", name: "Sem perfil", network: "youtube", link: "", language: "Português (Brasil)", niche: "", audience: "",
-  appearance: "", likes: [], recurring: "", avoid: "", numbers: "", lastUse: "",
+  appearance: "", likes: [], avoid: "", numbers: "", lastUse: "",
 };
 /** Perfis de exemplo do pen: não entram no app real (pedido do usuário, 2026-12-12). */
 const seedIds = new Set(profilesSeed.map((p) => p.id));
@@ -83,9 +83,22 @@ export async function deleteProfile(id: string): Promise<void> {
   await db.delete(COLLECTION, id);
 }
 
+/** Troca o perfil ativo e marca a hora do uso (base do "Ordenar por: último uso"). */
 export function setActiveProfile(id: string) {
   localStorage.setItem(ACTIVE_KEY, JSON.stringify(id));
-  emit({ ...state, activeId: id });
+  const now = Date.now();
+  const profiles = state.profiles.map((p) => (p.id === id ? { ...p, usedAt: now } : p));
+  emit({ ...state, activeId: id, profiles });
+  const p = profiles.find((x) => x.id === id);
+  if (p) void db.put<Stored>(COLLECTION, p.id, { ...p, order: profiles.indexOf(p) });
+}
+
+/** "último uso: agora / hoje / ontem / há N dias", a partir da hora gravada. */
+export function lastUseLabel(p: Profile, active: boolean) {
+  if (active) return "em uso agora";
+  if (!p.usedAt) return "ainda não usado";
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(p.usedAt).setHours(0, 0, 0, 0)) / 86_400_000);
+  return `último uso: ${days <= 0 ? "hoje" : days === 1 ? "ontem" : days < 14 ? `há ${days} dias` : `há ${Math.floor(days / 7)} semanas`}`;
 }
 
 const pick = (s: State) => s.profiles.find((p) => p.id === s.activeId) ?? s.profiles[0] ?? blankProfile;

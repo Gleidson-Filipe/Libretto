@@ -608,6 +608,29 @@
 .rs-call-ok { color: var(--evidence); }
 .rs-call-buscando { color: var(--text-1); }
 .rs-call-fila { color: var(--text-3); }
+.rs-call-falhou,
+.rs-call-cota { color: var(--caution); }
+
+/* Pen: "Estado / Pesquisa — fonte falhou e cota": status em âmbar + ação em text-1 semibold */
+.rs-call.falhou .rs-call-count,
+.rs-call.cota .rs-call-count {
+  width: auto;
+  white-space: nowrap;
+  color: var(--caution);
+}
+.rs-call-action {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-1);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rs-call-action:hover { text-decoration: underline; }
 
 .rs-call-source {
   width: 120px;

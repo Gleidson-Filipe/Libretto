@@ -18,7 +18,7 @@ export function enabledSources(): string[] {
 }
 import type { ProjectDoc } from "../../lib/projectDoc";
 import type { BriefingDoc } from "../briefing/api";
-import type { CallGroup, Finding, Level, Point, Request } from "./data";
+import type { Call, CallGroup, Finding, Level, Point, Request } from "./data";
 
 export type Search = { id: string; type: string; question: string; reason: string; query: string };
 export type Cited = { n: string; title: string; meta: string; url?: string };
@@ -101,7 +101,7 @@ export async function runSearches(
     id;
   for (const s of searches) {
     if (stopped()) break;
-    const group: CallGroup = { id: `${s.id}-${Date.now()}`, point: s.type, search: s.question, calls: sources.map((id) => ({ source: name(id), brought: s.query, lang: "", count: "buscando", status: "buscando" })) };
+    const group: CallGroup = { id: `${s.id}-${Date.now()}`, pointId: s.id, query: s.query, point: s.type, search: s.question, calls: sources.map((id) => ({ sourceId: id, source: name(id), brought: s.query, lang: "", count: "buscando", status: "buscando" })) };
     onGroup(group);
     const res = await research.search(s.query, sources, "pt", custom);
     const found = res.findings.map((f) => ({ ...f, point: s.id }));
@@ -111,11 +111,31 @@ export async function runSearches(
       calls: sources.map((id) => {
         const mine = found.filter((f) => f.source === id || f.source === name(id));
         const error = res.errors.find((e) => e.source === id);
-        return { source: name(id), brought: error ? error.message : s.query, lang: "", count: error ? "falhou" : `${mine.length} resultados`, status: "ok" as const };
+        return callResult(id, name(id), s.query, mine.length, error?.message);
       }),
     });
   }
   return raw;
+}
+
+/**
+ * Linha de uma fonte depois da busca. Falha fica na própria linha (pen: "Estado / Pesquisa — fonte falhou e cota"):
+ * cota esgotada ou chave recusada apontam para Ajustes; o resto pede "Tentar de novo".
+ */
+export function callResult(id: string, source: string, query: string, count: number, error?: string): Call {
+  if (!error) return { sourceId: id, source, brought: query, lang: "", count: `${count} resultados`, status: "ok" };
+  const e = error.toLowerCase();
+  const quota = e.includes("cota");
+  const key = e.includes("chave");
+  return {
+    sourceId: id,
+    source,
+    brought: query,
+    lang: "",
+    count: quota ? "cota esgotada" : key ? "chave recusada" : "não respondeu",
+    status: quota || key ? "cota" : "falhou",
+    reason: error,
+  };
 }
 
 /** Transforma os resultados em evidências por ponto, cada uma com a sua fonte. */

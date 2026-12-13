@@ -37,13 +37,14 @@ export const triageRead = [
 
 /* ---------- Fontes ---------- */
 
-export type CallStatus = "ok" | "buscando" | "fila";
+/** falhou = a fonte não respondeu (Tentar de novo); cota = cota esgotada ou chave recusada (Ver em Ajustes). */
+export type CallStatus = "ok" | "buscando" | "fila" | "falhou" | "cota";
 
 export type Doc = { title: string; meta: string; use: string; kept: boolean };
 
-export type Call = { source: string; brought: string; lang: string; count: string; status: CallStatus; docs?: Doc[] };
+export type Call = { source: string; brought: string; lang: string; count: string; status: CallStatus; docs?: Doc[]; sourceId?: string; reason?: string };
 
-export type CallGroup = { id: string; point: string; search: string; mine?: boolean; calls: Call[] };
+export type CallGroup = { id: string; point: string; search: string; mine?: boolean; calls: Call[]; pointId?: string; query?: string };
 
 export const callGroups: CallGroup[] = [
   {

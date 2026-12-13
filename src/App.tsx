@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from "react";
 import { hit, isTyping } from "./lib/shortcuts";
 import {
-  LayoutGrid, Telescope, Lightbulb, Search, PenLine, ListTree, Settings2, ChevronRight, Minus, Square, X, type LucideIcon,
+  LayoutGrid, Telescope, Lightbulb, Search, PenLine, ListTree, Settings2, ChevronRight, Minus, Square, X, ChevronsLeft, ChevronsRight, type LucideIcon,
 } from "lucide-react";
 import { Discover, useDiscover } from "./features/discover/Discover";
 import { DiscoverPanel } from "./features/discover/DiscoverPanel";
@@ -69,10 +69,37 @@ export function App() {
   const profileState = useProfiles();
   const channel = channelOf(profileState.active);
 
-  // Sem nenhum perfil criado, o app começa em Ajustes › Novo perfil (fora do modo de revisão ?ver=).
+  /** Sem nenhum perfil criado (fora do modo de revisão ?ver=), Projetos e Descobrir ficam bloqueados. */
+  const noProfile = profileState.loaded && !profileState.profiles.length && !ver;
   useEffect(() => {
-    if (profileState.loaded && !profileState.profiles.length && !ver) setRoute({ area: "ajustes", section: "novo-perfil" });
-  }, [profileState.loaded, profileState.profiles.length]);
+    if (noProfile) setRoute((r) => (r.area === "ajustes" ? r : { area: "ajustes", section: "novo-perfil" }));
+    else setLocked(null);
+  }, [noProfile]);
+
+  /** Aviso flutuante ao lado da tecla bloqueada: some sozinho em 5 s. */
+  const [locked, setLocked] = useState<{ top: number } | null>(null);
+  const lockTimer = useRef(0);
+  /* Já em Novo perfil, o aviso não oferece "Criar perfil" (redundante) e não intercepta cliques. */
+  const onNewProfile = route.area === "ajustes" && route.section === "novo-perfil";
+  // Qualquer clique fora do aviso (ou Esc) o fecha na hora: ele nunca fica na frente esperando sumir.
+  useEffect(() => {
+    if (!locked) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.(".lock-note, .rail-key")) setLocked(null);
+    };
+    window.addEventListener("pointerdown", close, true);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close, true);
+      window.removeEventListener("keydown", close);
+    };
+  }, [locked]);
+  function warnLocked(el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    setLocked({ top: r.top + r.height / 2 });
+    window.clearTimeout(lockTimer.current);
+    lockTimer.current = window.setTimeout(() => setLocked(null), 5000);
+  }
 
   function openProject(next: OpenProject, step: ProjectStep) {
     setProject(next);
@@ -131,6 +158,8 @@ export function App() {
   }
 
   const go = (r: Route) => {
+    // Sem perfil, só Ajustes fica aberto: projeto e Descobrir dependem do nicho do perfil.
+    if (noProfile && r.area !== "ajustes") r = { area: "ajustes", section: "novo-perfil" };
     if (r.area === "projeto") {
       setVisited((v) => (v.has(r.step) ? v : new Set(v).add(r.step)));
       const stage = stepToStage[r.step];
@@ -185,13 +214,13 @@ export function App() {
       <div className="body">
         <nav className="nav" aria-label="Etapas">
           <div className="rail-block home">
-            <button type="button" className="rail-key" aria-current={route.area === "projetos" ? "page" : undefined} onClick={() => go({ area: "projetos" })}>
+            <button type="button" className="rail-key" aria-disabled={noProfile || undefined} aria-current={route.area === "projetos" ? "page" : undefined} onClick={(e) => (noProfile ? warnLocked(e.currentTarget) : go({ area: "projetos" }))}>
               <LayoutGrid />
               Projetos
             </button>
           </div>
           <div className="rail-block steps">
-            <button type="button" className="rail-key" aria-current={route.area === "descobrir" ? "page" : undefined} onClick={() => go({ area: "descobrir" })}>
+            <button type="button" className="rail-key" aria-disabled={noProfile || undefined} aria-current={route.area === "descobrir" ? "page" : undefined} onClick={(e) => (noProfile ? warnLocked(e.currentTarget) : go({ area: "descobrir" }))}>
               <Telescope />
               Descobrir
             </button>
@@ -212,12 +241,43 @@ export function App() {
                 );
               })}
             <span className="spacer" />
+            <button
+              type="button"
+              className="rail-reopen"
+              aria-expanded={panelOpen}
+              aria-label={panelOpen ? "Recolher painel (Ctrl+B)" : "Abrir painel (Ctrl+B)"}
+              title={panelOpen ? "Recolher painel (Ctrl+B)" : "Abrir painel (Ctrl+B)"}
+              onClick={() => setPanelOpen((v) => !v)}
+            >
+              {panelOpen ? <ChevronsLeft /> : <ChevronsRight />}
+            </button>
             <button type="button" className="rail-key" aria-current={route.area === "ajustes" ? "page" : undefined} onClick={() => go({ area: "ajustes", section: "perfis" })}>
               <Settings2 />
               Ajustes
             </button>
           </div>
         </nav>
+
+        <div className="lock-note-live" role="status" aria-live="polite">
+          {locked && (
+            <div className={onNewProfile ? "lock-note passive" : "lock-note"} style={{ top: locked.top }}>
+              <p className="lock-note-title">Crie um perfil primeiro</p>
+              <p className="lock-note-text">Projetos e Descobrir usam o nicho, o público e o idioma do perfil.</p>
+              {!onNewProfile && (
+              <button
+                type="button"
+                className="lock-note-go"
+                onClick={() => {
+                  setLocked(null);
+                  go({ area: "ajustes", section: "novo-perfil" });
+                }}
+              >
+                Criar perfil
+              </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {route.area === "descobrir" && (
           <>
@@ -227,7 +287,6 @@ export function App() {
                   onContinueIdea={() => openTitle("main")}
                   onDobra={() => openTitle("dobra")}
                   onRaioX={() => openTitle("raiox")}
-                  onCollapse={() => setPanelOpen(false)}
                   onSeeIdeas={() => discover.setStep("ideias")}
                   onSeeSaved={() => {
                     discover.setSearched(true);

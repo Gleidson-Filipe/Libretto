@@ -1,14 +1,17 @@
 import { useMemo, useState } from "react";
-import { Search, X, Radar, ChevronDown, RefreshCw, Bookmark, BookmarkCheck, ArrowRight, Square, SquareCheck, History } from "lucide-react";
+import { Search, X, Radar, ChevronDown, RefreshCw, Bookmark, BookmarkCheck, ArrowRight, Square, SquareCheck, History, SearchX } from "lucide-react";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
 import { Choice, type Option } from "../../components/Choice";
-import { coverage, outliers as examples, territories as exampleTerritories } from "./data";
+import { outliers as examples, territories as exampleTerritories } from "./data";
 import type { Live } from "./useLive";
 import type { Filters } from "./api";
+import { ver } from "../../app/route";
 
 const periods: Option[] = [[30, "Último mês"], [91, "Últimos 3 meses"], [183, "Últimos 6 meses"], [365, "Último ano"]];
 const viewFloors: Option[] = [[1000, "Mais de mil views"], [10000, "Mais de 10 mil views"], [50000, "Mais de 50 mil views"], [100000, "Mais de 100 mil views"]];
 const multFloors: Option[] = [[3, "3–500×"], [5, "5–500×"], [10, "10–500×"], [20, "20–500×"]];
+const label = (opts: Option[], v: number) => opts.find(([k]) => k === v)?.[1];
 const sorts: Option[] = [["mult", "multiplicador"], ["views", "views"], ["days", "mais recentes"]];
 
 type Props = {
@@ -27,14 +30,10 @@ type Props = {
   saved: Set<string>;
   onToggleSaved: (id: string) => void;
   /** Buscas do nicho todo escritas pelo criador, uma por linha. */
-  searches: string;
-  onSearches: (s: string) => void;
 };
 
 /** Pen: "Descobrir / Outliers — sem tema" (pNhnF) e "— nicho todo" (JcCJG). */
-export function Outliers({ searched, onSearch, onReset, source, selected, onToggle, onClear, onCompare, saved, onToggleSaved, live, onShowLast, filters, onFilters, searches, onSearches }: Props) {
-  const [editSearches, setEditSearches] = useState(false);
-  const customCount = searches.split("\n").filter((l) => l.trim()).length;
+export function Outliers({ searched, onSearch, onReset, source, selected, onToggle, onClear, onCompare, saved, onToggleSaved, live, onShowLast, filters, onFilters }: Props) {
   const all = live?.videos ?? examples;
   const outliers = useMemo(
     () =>
@@ -43,6 +42,7 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
       ),
     [all, filters],
   );
+  const empty = !!live && !live.status && outliers.length === 0;
   const [sort, setSort] = useState("mult");
   const [territory, setTerritory] = useState("todos");
   const [query, setQuery] = useState("");
@@ -117,45 +117,16 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
                 outliers num lugar só, separados por território. É só clicar em Buscar no nicho todo.
               </p>
             </div>
-            <div className="coverage">
-              <h2>Vai cobrir</h2>
-              <div className="tags">
-                <div className="row">
-                  {coverage.slice(0, 4).map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-                <div className="row">
-                  {coverage.slice(4).map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                  <span className="more">+ 4 nichos vizinhos</span>
-                </div>
+            {/* "Última varredura" só existe como exemplo do pen: a busca ainda não é gravada entre sessões. */}
+            {ver && (
+              <div className="last-run">
+                <History />
+                Última varredura há 3 dias: 52 outliers.
+                <button type="button" onClick={onShowLast}>
+                  Ver resultados
+                </button>
               </div>
-              <p>Os seus gostos (economia, bitcoin) entram como ângulos em alguns territórios.</p>
-            </div>
-            <button type="button" className="edit-searches" aria-expanded={editSearches} onClick={() => setEditSearches(!editSearches)}>
-              {editSearches ? "Fechar as buscas" : customCount ? `Ver e editar as ${customCount} buscas` : "Ver e editar as buscas"}
-            </button>
-            {editSearches && (
-              <label className="searches-edit">
-                <span>Uma busca por linha, como alguém digitaria no YouTube. Em branco, o agente monta as buscas a partir do perfil.</span>
-                <textarea
-                  value={searches}
-                  onChange={(e) => onSearches(e.target.value)}
-                  rows={6}
-                  autoFocus
-                  aria-label="Buscas do nicho todo"
-                />
-              </label>
             )}
-            <div className="last-run">
-              <History />
-              Última varredura há 3 dias: 52 outliers.
-              <button type="button" onClick={onShowLast}>
-                Ver resultados
-              </button>
-            </div>
           </section>
         </div>
       ) : (
@@ -170,7 +141,7 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
                 <span className="n">{live?.scanned ?? 486}</span>
                 {" vídeos de "}
                 <span className="n">{live?.channels ?? 61}</span>
-                {` canais · ${live ? territories.length - 1 : 9} territórios`}
+                {empty ? " canais" : ` canais · ${live ? territories.length - 1 : 9} territórios`}
               </>
             )}
             <Choice className="sort" label="Ordenar por" value={sort} options={sorts} onChange={setSort}>
@@ -180,6 +151,14 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
             </Choice>
           </div>
 
+          {empty ? (
+            <EmptyState icon={SearchX} title="Nenhum outlier com esses filtros">
+              {live?.scanned
+                ? `Dos ${live.scanned} vídeos encontrados, nenhum ficou entre ${filters.minMult}× e 500× ${(label(periods, filters.maxDays) ?? "").toLowerCase()} com ${(label(viewFloors, filters.minViews) ?? "").toLowerCase()}. Afrouxe um dos filtros acima e a lista aparece na hora, ou busque de novo com outras palavras.`
+                : "A busca não trouxe nenhum vídeo. Busque de novo com outras palavras."}
+            </EmptyState>
+          ) : (
+          <>
           <div className="territories" role="group" aria-label="Território">
             {territories.map((t) => (
               <button
@@ -245,6 +224,8 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
               })}
             </div>
           </div>
+          </>
+          )}
 
           {selected.size > 0 && (
             <div className="selection-bar">

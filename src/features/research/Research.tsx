@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
 import type { BriefingDoc } from "../briefing/api";
-import { connectors, customSources, distill, enabledSources, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
+import { callResult, connectors, customSources, distill, enabledSources, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
+import { research } from "../../lib/backend";
+import type { Call } from "./data";
 import { ArrowRight, CircleCheck, Library, ListChecks, ListFilter, Search, Square } from "lucide-react";
 import type { ScreenProps } from "../../app/route";
 import { Pill } from "../../components/Pill";
@@ -90,7 +92,7 @@ export default function Research(props: ScreenProps) {
     try {
       let done = 0;
       const raw = await runSearches(queries, sources, () => stop.current, (g) => {
-        if (g.calls.every((c) => c.status === "ok")) setProgress({ done: ++done, total: queries.length });
+        if (g.calls.every((c) => c.status !== "buscando")) setProgress({ done: ++done, total: queries.length });
         setData((d) => d && { ...d, groups: [...d.groups.filter((x) => x.id !== g.id), g] });
       }, custom);
       setStatus("Organizando os achados");
@@ -102,6 +104,28 @@ export default function Research(props: ScreenProps) {
       setStatus(null);
     } catch (e) {
       setStatus(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** "Tentar de novo" numa fonte que não respondeu: repete só aquela busca naquela fonte. */
+  async function retry(groupId: string, sourceId: string) {
+    const group = data?.groups.find((g) => g.id === groupId);
+    if (!data || !group?.query) return;
+    const setCall = (fn: (c: Call) => Call) =>
+      setData((d) => d && { ...d, groups: d.groups.map((g) => (g.id === groupId ? { ...g, calls: g.calls.map((c) => (c.sourceId === sourceId ? fn(c) : c)) } : g)) });
+    setCall((c) => ({ ...c, status: "buscando", count: "buscando", reason: undefined }));
+    const custom = await customSources();
+    try {
+      const res = await research.search(group.query, [sourceId], "pt", custom);
+      const found = res.findings.map((f) => ({ ...f, point: group.pointId ?? "" }));
+      setCall((c) => callResult(sourceId, c.source, group.query!, found.length, res.errors[0]?.message));
+      if (found.length) {
+        const out = await distill(project.title, data.points, found, data.cited.length);
+        setFindings((f) => [...f, ...out.findings]);
+        setData((d) => d && { ...d, cited: [...d.cited, ...out.cited] });
+      }
+    } catch (e) {
+      setCall((c) => callResult(sourceId, c.source, group.query!, 0, e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -241,6 +265,8 @@ export default function Research(props: ScreenProps) {
             lateRequests={lateRequests}
             onAddRequest={ask}
             real={data ? { groups: data.groups, live: [], status: status ?? "Pesquisa", ...progress } : undefined}
+            onRetry={(g, s) => void retry(g, s)}
+            onOpenSources={() => go({ area: "ajustes", section: "fontes" })}
           />
         )}
         {tab === "achados" && (

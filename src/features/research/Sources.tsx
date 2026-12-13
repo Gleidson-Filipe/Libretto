@@ -1,10 +1,14 @@
 import { Fragment, useState, type FormEvent } from "react";
-import { ArrowUp, CircleCheck, CircleDashed, FileText, Loader, UserRound } from "lucide-react";
+import { ArrowUp, CircleCheck, CircleDashed, FileText, Loader, TriangleAlert, UserRound } from "lucide-react";
 import { callGroups, liveFindings, type Call, type CallGroup, type CallStatus, type Request } from "./data";
 
-const statusIcon: Record<CallStatus, typeof CircleCheck> = { ok: CircleCheck, buscando: Loader, fila: CircleDashed };
+const statusIcon: Record<CallStatus, typeof CircleCheck> = { ok: CircleCheck, buscando: Loader, fila: CircleDashed, falhou: TriangleAlert, cota: TriangleAlert };
 
 type Props = {
+  /** Fonte que não respondeu: repete só aquela busca, naquela fonte. */
+  onRetry?: (groupId: string, sourceId: string) => void;
+  /** Cota esgotada ou chave recusada: abre Ajustes › Fontes de pesquisa. */
+  onOpenSources?: () => void;
   /** Pedidos feitos depois da triagem (Faltou algo? / Aprofundar um ponto): entram em "Seus pedidos", na fila. */
   lateRequests: Request[];
   onAddRequest: (text: string) => void;
@@ -12,7 +16,7 @@ type Props = {
 };
 
 /** Pen: "Colunas" das Fontes (aTNai). */
-export function Sources({ lateRequests, onAddRequest, real }: Props) {
+export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSources }: Props) {
   const done = real?.done ?? 12;
   const total = real?.total ?? 16;
   const [draft, setDraft] = useState("");
@@ -70,7 +74,17 @@ export function Sources({ lateRequests, onAddRequest, real }: Props) {
                       <span className="rs-call-source">{c.source}</span>
                       <span className="rs-call-brought">{c.brought}</span>
                       <span className="rs-call-lang">{c.lang}</span>
-                      <span className="rs-call-count mono">{c.count}</span>
+                      <span className="rs-call-count mono" title={c.reason}>{c.count}</span>
+                      {c.status === "falhou" && c.sourceId && (
+                        <button type="button" className="rs-call-action" onClick={() => onRetry?.(g.id, c.sourceId!)}>
+                          Tentar de novo
+                        </button>
+                      )}
+                      {c.status === "cota" && (
+                        <button type="button" className="rs-call-action" onClick={onOpenSources}>
+                          Ver em Ajustes
+                        </button>
+                      )}
                     </div>
                     {c.docs && (
                       <div className="rs-docs">

@@ -1,19 +1,55 @@
 import { useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Star } from "lucide-react";
 
 export type Option = [value: number | string, label: string];
 
-/** Menu no tema do app, no lugar do <select> do Windows. `children` é o que aparece fechado. */
-export function Choice({ className, label, value, options, onChange, children }: {
+/**
+ * Menu no tema do app, no lugar do <select> do Windows. `children` é o que aparece fechado.
+ * Com `favorites` + `onFavorite`, cada opção ganha uma estrela e as favoritas sobem para o topo.
+ */
+export function Choice({ className, label, value, options, onChange, children, favorites, onFavorite }: {
   className: string;
   label: string;
   value: number | string;
   options: Option[];
   onChange: (v: string) => void;
   children: ReactNode;
+  favorites?: string[];
+  onFavorite?: (v: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find(([v]) => v === value)?.[1];
+  const fav = (v: number | string) => !!favorites?.includes(String(v));
+  const top = favorites ? options.filter(([v]) => fav(v)) : [];
+  const rest = favorites ? options.filter(([v]) => !fav(v)) : options;
+
+  const item = ([v, text]: Option) => (
+    <span key={v} className={onFavorite ? "choice-row starrable" : "choice-row"}>
+      <button
+        type="button"
+        aria-pressed={v === value}
+        onClick={() => {
+          onChange(String(v));
+          setOpen(false);
+        }}
+      >
+        {text}
+        {v === value && <Check />}
+      </button>
+      {onFavorite && (
+        <button
+          type="button"
+          className={fav(v) ? "choice-star on" : "choice-star"}
+          aria-pressed={fav(v)}
+          aria-label={fav(v) ? `Tirar ${text} dos favoritos` : `Favoritar ${text}`}
+          onClick={() => onFavorite(String(v))}
+        >
+          <Star />
+        </button>
+      )}
+    </span>
+  );
+
   return (
     <span
       className="choice"
@@ -25,20 +61,14 @@ export function Choice({ className, label, value, options, onChange, children }:
       </button>
       {open && (
         <span className="choice-menu" role="group" aria-label={label}>
-          {options.map(([v, text]) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={v === value}
-              onClick={() => {
-                onChange(String(v));
-                setOpen(false);
-              }}
-            >
-              {text}
-              {v === value && <Check />}
-            </button>
-          ))}
+          {top.length > 0 && (
+            <>
+              <span className="choice-head">Favoritos</span>
+              {top.map(item)}
+              <span className="choice-sep" />
+            </>
+          )}
+          {rest.map(item)}
         </span>
       )}
     </span>

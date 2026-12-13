@@ -4,8 +4,10 @@ import { activeProfile } from "../../lib/profile";
 import { saveIdea, useIdeas } from "../../lib/ideas";
 import { liveAnchors, liveFormats } from "./mapLive";
 import type { Outlier } from "./data";
-import { Check, ChevronDown, CircleDashed, Lightbulb, Minus, Play, TrendingDown, TrendingUp } from "lucide-react";
+import { Check, ChevronDown, CircleDashed, Lightbulb, Minus, Play, TrendingDown, TrendingUp, Map as MapIcon } from "lucide-react";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { ver } from "../../app/route";
 import { Pill } from "../../components/Pill";
 import { Choice, type Option } from "../../components/Choice";
 import { anchors, bets, betsSummary, formats, mapHead, mapSummary, trendLabel, type Anchor, type Trend } from "./supportData";
@@ -102,6 +104,12 @@ export function NicheMap({ tab, onTab, onSeeOutliers, live }: Props) {
         />
       </div>
 
+      {!ver && !real ? (
+        <EmptyState icon={MapIcon} title="O mapa ainda não tem dados">
+          O mapa é montado com os vídeos da última busca nos Outliers. Busque no nicho todo para ver as âncoras e as apostas do nicho e, ao lado, os formatos em alta.
+        </EmptyState>
+      ) : (
+      <>
       <div className="sp-summary">
         <span className="sp-sum-text">{isFormats ? summaryFormats : isBets ? betsSummary : summaryAnchors}</span>
         <span className="sp-grow" />
@@ -213,6 +221,8 @@ export function NicheMap({ tab, onTab, onSeeOutliers, live }: Props) {
             })}
           </div>
         </div>
+      )}
+      </>
       )}
     </>
   );

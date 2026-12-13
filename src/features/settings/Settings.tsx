@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type SVGProps } from "react";
 import { Choice, type Option } from "../../components/Choice";
 import {
-  UsersRound, Sparkles, Library, SunMoon, Keyboard, Plus, Pencil, Copy, Ellipsis, Music2, Info, Languages, ChevronDown,
+  UsersRound, Sparkles, Library, SunMoon, Keyboard, Plus, Pencil, Copy, Trash2, Music2, Info, Languages, ChevronDown,
   Link, ArrowRight, Terminal, Sparkle, Route as RouteIcon, CircleCheck, TriangleAlert, CircleDashed, CircleDot, Circle,
   RefreshCw, KeyRound, Lock, ExternalLink, CircleOff, Sun, Moon, Monitor, Search, RotateCcw, ArrowLeft, ArrowUp, ArrowDown,
   X, type LucideIcon,
@@ -10,6 +10,8 @@ import type { ScreenProps, SettingsSection } from "../../app/route";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { YoutubeIcon } from "../../components/YoutubeIcon";
+import { EmptyState } from "../../components/EmptyState";
+import { UserRound } from "lucide-react";
 import {
   appearances, claudeModels, formatsOf, languages, networkName, profilesSeed, providerName, shortcutGroups,
   shortcutOverridesSeed, sourceGroups, tasks, tasksSeed, type Combo, type Network, type Profile, type ProviderId,
@@ -23,7 +25,7 @@ import { aiStatus, secrets, type Connector } from "../../lib/backend";
 import { checkSource, deleteConnector, detectConnector, listConnectors, saveConnector, type Detected } from "../../lib/connectors";
 import { applyReadingPrefs } from "./prefs";
 import { comboOf } from "../../lib/shortcuts";
-import { deleteProfile, saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
+import { deleteProfile, lastUseLabel, saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
 
 function useStored<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
@@ -155,7 +157,21 @@ function SettingsPanel({ section, go, count }: { section: SettingsSection; go: (
 
 /* ---------- Perfis ---------- */
 
-function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove, onDelete }: {
+type ProfileSort = "uso" | "nome" | "rede" | "criacao";
+const profileSorts: Option[] = [["uso", "último uso"], ["nome", "nome"], ["rede", "rede"], ["criacao", "mais novo"]];
+
+/** Ordem da lista de Perfis. "último uso": o ativo e os usados por último ficam em cima. */
+function sortProfiles(list: Profile[], by: ProfileSort) {
+  const name = (a: Profile, b: Profile) => a.name.localeCompare(b.name, "pt-BR");
+  return [...list].sort((a, b) =>
+    by === "nome" ? name(a, b)
+    : by === "rede" ? networkName[a.network].localeCompare(networkName[b.network], "pt-BR") || name(a, b)
+    : by === "criacao" ? (b.createdAt ?? 0) - (a.createdAt ?? 0)
+    : (b.usedAt ?? 0) - (a.usedAt ?? 0),
+  );
+}
+
+function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onDelete }: {
   profiles: Profile[];
   activeId: string;
   onUse: (id: string) => void;
@@ -166,6 +182,8 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove
   onDelete: (id: string) => void;
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [sort, setSort] = useState<ProfileSort>(() => (localStorage.getItem("libretto.settings.profileSort") as ProfileSort) || "uso");
+  const sorted = sortProfiles(profiles, sort);
   return (
     <>
       <Header title="Perfis" sub="Cada perfil é uma conta em uma rede, com seus projetos, ideias e temas. O perfil ativo aparece no topo do painel lateral.">
@@ -173,8 +191,26 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove
           Novo perfil
         </Button>
       </Header>
+      {profiles.length > 1 && (
+        <div className="st-sortline">
+          <Choice
+            className="sort"
+            label="Ordenar perfis por"
+            value={sort}
+            options={profileSorts}
+            onChange={(v) => {
+              setSort(v as ProfileSort);
+              localStorage.setItem("libretto.settings.profileSort", v);
+            }}
+          >
+            {"Ordenar por "}
+            <strong>{profileSorts.find(([v]) => v === sort)?.[1]}</strong>
+            <ChevronDown />
+          </Choice>
+        </div>
+      )}
       <div className="st-list">
-        {profiles.map((p, i) => {
+        {sorted.map((p) => {
           const active = p.id === activeId;
           return (
             <article key={p.id} className={active ? "st-card st-profile active" : "st-card st-profile"}>
@@ -186,9 +222,7 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove
                   <h2>{p.name}</h2>
                   {active && <span className="st-badge">ativo</span>}
                 </div>
-                <p className="st-profile-where">
-                  {networkName[p.network]} · {p.link} · {p.language}
-                </p>
+                <p className="st-profile-where">{[networkName[p.network], p.link, p.language].filter(Boolean).join(" · ")}</p>
                 <p className="st-profile-niche">
                   <span>{p.niche}</span>
                   <span className="st-dot">·</span>
@@ -204,7 +238,7 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove
               </div>
               <div className="st-numbers">
                 <span>{p.numbers}</span>
-                <span className="st-last">{p.lastUse}</span>
+                <span className="st-last">{lastUseLabel(p, active)}</span>
               </div>
               <div className="st-actions">
                 {!active && (
@@ -214,21 +248,7 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove
                 )}
                 <IconButton icon={Pencil} label="Editar" onClick={() => onEdit(p)} />
                 <IconButton icon={Copy} label="Criar a partir deste" onClick={() => onCopy(p)} />
-                <span className="groove st-ib">
-                  <Choice
-                    className="btn secondary st-ib"
-                    label={`Mais ações de ${p.name}`}
-                    value=""
-                    options={[
-                      ...(i > 0 ? [["up", "Mover para cima"] as Option] : []),
-                      ...(i < profiles.length - 1 ? [["down", "Mover para baixo"] as Option] : []),
-                      ...(!active && profiles.length > 1 ? [["delete", "Excluir perfil"] as Option] : []),
-                    ]}
-                    onChange={(v) => (v === "delete" ? setConfirming(p.id) : onMove(p.id, v === "up" ? -1 : 1))}
-                  >
-                    <Ellipsis />
-                  </Choice>
-                </span>
+                {!active && <IconButton icon={Trash2} label={`Excluir ${p.name}`} onClick={() => setConfirming(p.id)} />}
               </div>
               {confirming === p.id && (
                 <div className="st-confirm" role="alert">
@@ -245,7 +265,13 @@ function ProfilesView({ profiles, activeId, onUse, onEdit, onCopy, onNew, onMove
           );
         })}
       </div>
-      <Note>“Criar a partir deste” copia nicho, público e gostos para outra rede, como fazer o perfil de cortes no TikTok a partir do canal do YouTube.</Note>
+      {profiles.length === 0 ? (
+        <EmptyState icon={UserRound} title="Nenhum perfil ainda">
+          Um perfil é uma conta em uma rede: nicho, público e idioma. Os agentes leem o perfil para buscar assuntos e escrever do seu jeito. Comece por Novo perfil, no alto.
+        </EmptyState>
+      ) : (
+        <Note>“Criar a partir deste” copia nicho, público e gostos para outra rede, como fazer o perfil de cortes no TikTok a partir do canal do YouTube.</Note>
+      )}
     </>
   );
 }
@@ -263,7 +289,7 @@ export const blankDraft: Draft = {
   audience: "",
   appearance: "Talking head",
   likes: [],
-  recurring: "",
+
   avoid: "",
 };
 
@@ -286,6 +312,14 @@ function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; e
   const [addingLike, setAddingLike] = useState(false);
   const [addingLook, setAddingLook] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
+  /** Idiomas favoritados (estrela no menu): sobem para o topo, em todos os perfis. */
+  const [favLangs, setFavLangs] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("libretto.settings.favLanguages") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
   const looks = [...appearances, ...extraLooks.filter((l) => !appearances.includes(l))];
   if (d.appearance && !looks.includes(d.appearance)) looks.push(d.appearance);
 
@@ -328,11 +362,23 @@ function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; e
             <div className="st-row">
               <Field label="Nome do perfil">
                 <label className="st-input">
-                  <input value={d.name} placeholder="Mente em Foco" onChange={(e) => set("name", e.target.value)} />
+                  <input value={d.name} placeholder="ex.: Mente em Foco" onChange={(e) => set("name", e.target.value)} />
                 </label>
               </Field>
-              <Field label="Idioma">
-                <Choice className="st-input" label="Idioma" value={d.language} options={languages.map((l): Option => [l, l])} onChange={(v) => set("language", v)}>
+              <Field label="Idioma do canal">
+                <Choice
+                  className="st-input"
+                  label="Idioma do canal"
+                  value={d.language}
+                  options={(languages.includes(initial.language) || !initial.language ? languages : [initial.language, ...languages]).map((l): Option => [l, l])}
+                  onChange={(v) => set("language", String(v))}
+                  favorites={favLangs}
+                  onFavorite={(v) => {
+                    const next = favLangs.includes(v) ? favLangs.filter((x) => x !== v) : [...favLangs, v];
+                    setFavLangs(next);
+                    localStorage.setItem("libretto.settings.favLanguages", JSON.stringify(next));
+                  }}
+                >
                   <Languages className="st-in-icon" />
                   <span className="st-value">{d.language}</span>
                   <ChevronDown className="st-in-icon" />
@@ -342,7 +388,7 @@ function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; e
             <Field label="Link do canal" tag="opcional" hint="Usado para comparar seus vídeos com os outliers (a coluna Lacuna).">
               <label className="st-input">
                 <Link className="st-in-icon" />
-                <input value={d.link} placeholder="youtube.com/@mentemfoco" onChange={(e) => set("link", e.target.value)} />
+                <input value={d.link} placeholder="ex.: youtube.com/@mentemfoco" onChange={(e) => set("link", e.target.value)} />
               </label>
             </Field>
           </section>
@@ -387,15 +433,15 @@ function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; e
             <h2 className="st-h2">Nicho e público</h2>
             <Field label="Nicho" tag="obrigatório" tagTone="caution" hint="É o território principal de toda busca. Nada desvia o perfil dele.">
               <label className="st-input">
-                <input value={d.niche} placeholder="Produtividade e saúde mental no trabalho remoto" onChange={(e) => set("niche", e.target.value)} />
+                <input value={d.niche} placeholder="ex.: produtividade e saúde mental no trabalho remoto" onChange={(e) => set("niche", e.target.value)} />
               </label>
             </Field>
-            <Field label="Público-alvo">
+            <Field label="Público-alvo" tag="opcional" hint="Ajuda os agentes a acertar o tom e os exemplos do roteiro. Sem ele, seguem só o nicho.">
               <label className="st-input area">
                 <textarea
                   rows={2}
                   value={d.audience}
-                  placeholder="Profissionais de 25 a 40 anos em trabalho remoto ou híbrido, cansados de estar sempre disponíveis."
+                  placeholder="ex.: profissionais de 25 a 40 anos em trabalho remoto ou híbrido, cansados de estar sempre disponíveis."
                   onChange={(e) => set("audience", e.target.value)}
                 />
               </label>
@@ -430,18 +476,11 @@ function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; e
                 )}
               </div>
             </Field>
-            <div className="st-row">
-              <Field label="Assuntos recorrentes">
-                <label className="st-input">
-                  <input value={d.recurring} placeholder="ex.: home office, burnout" onChange={(e) => set("recurring", e.target.value)} />
-                </label>
-              </Field>
-              <Field label="Evitar">
-                <label className="st-input">
-                  <input value={d.avoid} placeholder="ex.: política partidária" onChange={(e) => set("avoid", e.target.value)} />
-                </label>
-              </Field>
-            </div>
+            <Field label="Evitar" hint="Assuntos que os agentes não sugerem nem usam nos roteiros.">
+              <label className="st-input">
+                <input value={d.avoid} placeholder="ex.: política partidária" onChange={(e) => set("avoid", e.target.value)} />
+              </label>
+            </Field>
           </section>
         </div>
       </div>
@@ -450,7 +489,15 @@ function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; e
           Cancelar
         </button>
         <span className="spacer" />
-        <Button variant="primary" size="create" iconEnd={<ArrowRight />} disabled={!d.niche.trim() || !d.name.trim()} onClick={() => onSave(d)}>
+        {(() => {
+          const missing = [!d.name.trim() && "o nome do perfil", !d.language.trim() && "o idioma do canal", !d.niche.trim() && "o nicho"].filter(Boolean) as string[];
+          return missing.length ? (
+            <span className="st-foot-hint" role="status">
+              Falta {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} e ${missing[missing.length - 1]}` : missing[0]}
+            </span>
+          ) : null;
+        })()}
+        <Button variant="primary" size="create" iconEnd={<ArrowRight />} disabled={!d.niche.trim() || !d.name.trim() || !d.language.trim()} onClick={() => onSave({ ...d, language: d.language.trim() })}>
           {editing ? "Salvar perfil" : "Criar perfil"}
         </Button>
       </footer>
@@ -878,7 +925,7 @@ function AddSource({ have, onClose, onAdded }: { have: string[]; onClose: () => 
         autoFocus
         className="st-addsrc-input"
         value={url}
-        placeholder="https://api.exemplo.com/search?q=sono&key=…"
+        placeholder="ex.: https://api.exemplo.com/search?q=sono&key=…"
         aria-label="URL de busca da API"
         spellCheck={false}
         onChange={(e) => setUrl(e.target.value)}
@@ -1186,7 +1233,7 @@ export default function Settings(props: ScreenProps) {
     } else {
       const id = `${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`;
       if (!profiles.length) setActiveProfile(id); // o primeiro perfil já entra como ativo
-      setProfiles((ps) => [...ps, { ...d, id, numbers: "0 projetos · 0 ideias", lastUse: "último uso: agora" }]);
+      setProfiles((ps) => [...ps, { ...d, id, numbers: "0 projetos · 0 ideias", lastUse: "", createdAt: Date.now(), usedAt: Date.now() }]);
     }
     goSection("perfis");
   }

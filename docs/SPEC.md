@@ -71,7 +71,7 @@ O **perfil** é a entidade central do app. Todo projeto pertence a um perfil, e 
   - **Formato de conteúdo / estilo de apresentação**: talking head, narração faceless, UGC, influencer de IA etc. Muda como o roteiro é escrito.
   - Público-alvo
   - **Gostos e posições pessoais**, opcional. Exemplo: libertário, bitcoin, economia.
-  - Assuntos recorrentes e o que evitar, opcional
+  - O que evitar, opcional (assuntos recorrentes saiu em 2026-12-13: nenhum agente usava)
 - **P0** **A rede define os formatos liberados:**
 
   | Rede | Formatos |
@@ -123,7 +123,7 @@ O **perfil** é a entidade central do app. Todo projeto pertence a um perfil, e 
     - **Canal:** rede, com a nota dos formatos liberados; nome; idioma; link opcional, usado na Lacuna.
     - **Como você aparece nos vídeos:** talking head, narração faceless, UGC, influencer de IA, tela + voz, outro.
     - **Nicho e público:** nicho obrigatório e público-alvo. **Sem territórios sugeridos** (decisão do usuário, 2026-12-02): o que for além do nicho, a pessoa coloca em gostos. Os territórios do "Buscar no nicho todo" continuam existindo no Descobrir, mas o agente os deriva do nicho por conta própria, sem campo no perfil.
-    - **Seu jeito** (opcional): gostos e posições ("tudo o que vai além do nicho entra aqui"), assuntos recorrentes, o que evitar.
+    - **Seu jeito** (opcional): gostos e posições ("tudo o que vai além do nicho entra aqui") e o que evitar. "Assuntos recorrentes" foi cortado em 2026-12-13.
   - **Botões:** Cancelar · **Criar perfil**. Não há frase de apoio ao lado do botão.
 
 ### 4.2 Idiomas
@@ -636,6 +636,14 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 - Vale para os filtros e o "Ordenar por" dos Outliers e para os seletores de Ajustes.
 
 **Filtros dos Outliers (2026-12-08):** período (1, 3, **6** ou 12 meses), views (mil, **10 mil**, 50 mil, 100 mil), multiplicador mínimo (3, **5**, 10, 20×) e ordem (**multiplicador**, views, mais recentes). Apertar vale na hora; para ampliar, "Buscar de novo".
+
+#### Estados de vazio, erro e cota (decididos em 2026-12-13)
+Desenhados no `LibrettoDesign.fig`, linha **8 · Estados**, nos dois temas, e já no código:
+- **Vazio** = área rebaixada no lugar da lista, com ícone, título e uma frase que diz de onde o conteúdo vem; sem botão repetido (a ação já está na tela). Telas: **Projetos** ("Nenhum projeto ainda"), **Outliers** ("Nenhum outlier com esses filtros", com os filtros atuais na frase; filtros e "Buscar de novo" continuam), **Ideias salvas** ("Nenhuma ideia salva", contagens em 0) e **Mapa do nicho** ("O mapa ainda não tem dados": âncoras e apostas do nicho e, ao lado, os formatos em alta).
+- **Fonte que falhou** fica na própria linha da Pesquisa, em âmbar: "não respondeu" + **Tentar de novo** (repete só aquela busca naquela fonte); "cota esgotada" ou "chave recusada" + **Ver em Ajustes**. As outras fontes seguem.
+- **Erro de IA** = cartão em relevo no topo da área de onde o pedido partiu (ex.: Antes de escrever, Briefing): título âmbar com a IA e o motivo, uma frase que garante que nada se perdeu, **Tentar de novo** e **Trocar a IA em Ajustes**.
+- Os exemplos do pen só aparecem na revisão (`?ver=`); no uso real, sem dados, aparece o estado vazio.
+- **Perfil vem antes de tudo (2026-12-13):** sem nenhum perfil, Projetos e Descobrir ficam bloqueados no trilho (55%, sem hover, dica "Crie um perfil primeiro") e qualquer caminho até eles leva a Ajustes › Novo perfil. Só Ajustes fica aberto. Ajustes › Perfis vazio mostra "Nenhum perfil ainda".
 
 ### 4.15 Fora do MVP (descartável por agora)
 - Teleprompter

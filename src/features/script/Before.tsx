@@ -12,6 +12,8 @@ type Props = {
   setSetup: (fn: (s: Setup) => Setup) => void;
   onWrite: () => void;
   project: ProjectDoc | null;
+  /** Cartão de erro de IA, no topo da coluna (pen "Estado / Roteiro — erro de IA"). */
+  error?: React.ReactNode;
 };
 
 /** "O que o roteirista vai usar", a partir do que está gravado no projeto. */
@@ -27,7 +29,7 @@ function realItems(p: ProjectDoc) {
 }
 
 /** "Projeto / Roteiro — antes de escrever" (R0xLda / WevUH). */
-export function Before({ setup, setSetup, onWrite, project }: Props) {
+export function Before({ setup, setSetup, onWrite, project, error }: Props) {
   const { mode, target, kept, purpose } = setup;
   const custom = !(targets as readonly number[]).includes(target);
   const [frameworkOpen, setFrameworkOpen] = useState(false);
@@ -66,6 +68,7 @@ export function Before({ setup, setSetup, onWrite, project }: Props) {
       <div className="sc-scroll">
         <div className="sc-cols">
           <div className="sc-choices">
+            {error}
             <section className="sc-card">
               <div className="sc-card-head">
                 <h2>Duração</h2>

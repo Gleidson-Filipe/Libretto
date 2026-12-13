@@ -24,10 +24,12 @@ export type Profile = {
   audience: string;
   appearance: string;
   likes: string[];
-  recurring: string;
   avoid: string;
   numbers: string;
   lastUse: string;
+  /** Quando o perfil foi criado e quando foi usado por último (ms). */
+  createdAt?: number;
+  usedAt?: number;
 };
 
 export const profilesSeed: Profile[] = [
@@ -41,7 +43,7 @@ export const profilesSeed: Profile[] = [
     audience: "Profissionais de 25 a 40 anos em trabalho remoto ou híbrido, cansados de estar sempre disponíveis.",
     appearance: "Talking head",
     likes: ["economia", "bitcoin", "liberdade individual"],
-    recurring: "",
+
     avoid: "",
     numbers: "34 projetos · 61 ideias · 3 temas",
     lastUse: "último uso: hoje",
@@ -56,7 +58,7 @@ export const profilesSeed: Profile[] = [
     audience: "Profissionais de 25 a 40 anos em trabalho remoto ou híbrido, cansados de estar sempre disponíveis.",
     appearance: "Talking head",
     likes: ["economia", "bitcoin", "liberdade individual"],
-    recurring: "",
+
     avoid: "",
     numbers: "12 projetos · 18 ideias",
     lastUse: "último uso: há 3 dias",
@@ -71,7 +73,7 @@ export const profilesSeed: Profile[] = [
     audience: "",
     appearance: "Narração faceless",
     likes: [],
-    recurring: "",
+
     avoid: "",
     numbers: "5 projetos · 22 ideias · 1 tema",
     lastUse: "último uso: há 2 semanas",
@@ -80,7 +82,14 @@ export const profilesSeed: Profile[] = [
 
 export const appearances = ["Talking head", "Narração faceless", "UGC", "Influencer de IA", "Tela + voz"];
 
-export const languages = ["Português (Brasil)", "Português (Portugal)", "Inglês (EUA)", "Inglês (Reino Unido)", "Espanhol"];
+/** Idioma do canal, em ordem alfabética (os favoritos sobem no menu). Lista fechada (sem texto livre). */
+export const languages = ([
+  "Português (Brasil)", "Português (Portugal)", "Inglês (EUA)", "Inglês (Reino Unido)", "Espanhol (América Latina)", "Espanhol (Espanha)",
+  "Alemão", "Árabe", "Bengali", "Búlgaro", "Catalão", "Chinês (simplificado)", "Chinês (tradicional)", "Coreano", "Croata", "Dinamarquês",
+  "Eslovaco", "Esloveno", "Estoniano", "Filipino", "Finlandês", "Francês", "Francês (Canadá)", "Grego", "Hebraico", "Hindi", "Holandês",
+  "Húngaro", "Indonésio", "Inglês (Austrália)", "Inglês (Índia)", "Italiano", "Japonês", "Letão", "Lituano", "Malaio", "Norueguês",
+  "Persa", "Polonês", "Romeno", "Russo", "Sérvio", "Suaíli", "Sueco", "Tailandês", "Tâmil", "Tcheco", "Turco", "Ucraniano", "Urdu", "Vietnamita",
+] as string[]).sort((a, b) => a.localeCompare(b, "pt-BR"));
 
 /* ---------- Inteligência artificial ---------- */
 

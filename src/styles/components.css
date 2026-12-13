@@ -114,6 +114,45 @@
   box-shadow: inset 3px 3px 6px var(--rail-sh-dark), inset -2px -2px 5px var(--rail-sh-light);
 }
 
+/* Bloqueada (sem perfil): mesma regra das guias do funil, 55% e sem hover */
+.rail-key[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Aviso ao clicar numa tecla bloqueada: camada flutuante (sombra projetada, sem neumorfismo), ao lado do trilho */
+.lock-note {
+  position: fixed;
+  left: 112px;
+  z-index: 50;
+  transform: translateY(-50%);
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--menu-line);
+  border-radius: 12px;
+  background: var(--menu);
+  box-shadow: 12px 16px 44px var(--menu-shadow), 3px 4px 12px #00000026;
+}
+.lock-note.passive { pointer-events: none; }
+.lock-note-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-1); }
+.lock-note-text { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.lock-note-go {
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--evidence);
+  cursor: pointer;
+}
+.lock-note-go:hover { text-decoration: underline; }
+
 /* ---------- Painel da etapa (264 px, gap 26, padding-top 6) ---------- */
 
 .panel {
@@ -347,6 +386,10 @@
 }
 
 /* Hover (pen: "Sulco / Criar título com este grupo"): #72C892, brilho b8, sombra interna #00000026 */
+/* Desativado: mesma regra das teclas bloqueadas (55%, sem hover) */
+.groove:has(.btn:disabled) { opacity: 0.55; }
+.btn:disabled { cursor: default; }
+
 .groove:has(.btn:hover:not(:disabled)) {
   background: var(--signal);
   box-shadow: 0 1px 0.5px var(--groove-glint), 0 0 8px var(--groove-hover-glow), inset 0 1px 2px #00000026;
@@ -660,4 +703,106 @@
 
 .choice-menu button[aria-pressed="true"] svg {
   color: var(--menu-check);
+}
+
+/* Linha do menu: opção + estrela de favorito (só nos menus com favoritos) */
+.choice-row { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
+.choice-row > button:first-child { flex: 1; }
+.choice-menu .choice-star {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+  color: var(--text-3);
+  opacity: 0;
+}
+.choice-row:hover .choice-star,
+.choice-menu .choice-star:focus-visible,
+.choice-menu .choice-star.on { opacity: 1; }
+.choice-menu .choice-star.on svg { color: var(--caution); fill: currentColor; }
+.choice-menu .choice-star[aria-pressed="true"],
+.choice-menu .choice-star[aria-pressed="true"]:hover { background: none; box-shadow: none; }
+.choice-head {
+  padding: 6px 11px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.choice-sep { flex-shrink: 0; height: 1px; margin: 4px 6px; background: var(--menu-line); }
+
+/* Rolagem do menu: trilho invisível e polegar fino no tom do texto, sem setas do Windows */
+.choice-menu { scrollbar-width: thin; scrollbar-color: var(--menu-line) transparent; }
+.choice-menu::-webkit-scrollbar { width: 10px; }
+.choice-menu::-webkit-scrollbar-track { background: transparent; }
+.choice-menu::-webkit-scrollbar-button { display: none; height: 0; }
+.choice-menu::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--menu-line) padding-box;
+}
+.choice-menu::-webkit-scrollbar-thumb:hover { background: var(--text-3) padding-box; }
+
+/* Pen: "Vazio / …" (linha 8 · Estados) */
+.empty-state {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  text-align: center;
+}
+.empty-state svg { width: 28px; height: 28px; color: var(--text-3); }
+.empty-state h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text-1); }
+.empty-state p { margin: 0; max-width: 460px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+
+/* Pen: "Erro de IA" (linha 8 · Estados): cartão em relevo, título âmbar, Tentar de novo + Trocar a IA */
+.ai-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+}
+.ai-error-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--caution);
+}
+.ai-error-title svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ai-error-text { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-1); }
+.ai-error-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Seta fixa no trilho escuro, logo acima de Ajustes: « recolhe o painel, » abre */
+.rail-reopen {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 30px;
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--rail-text);
+  cursor: pointer;
+}
+.rail-reopen svg { width: 18px; height: 18px; }
+.rail-reopen:hover,
+.rail-reopen:focus-visible {
+  outline: none;
+  color: var(--rail-text-on);
+  background: var(--rail);
+  box-shadow: inset 3px 3px 6px var(--rail-sh-dark), inset -2px -2px 5px var(--rail-sh-light);
 }

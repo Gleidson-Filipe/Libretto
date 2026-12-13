@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { ChevronDown, FolderPlus, GitFork, Map, MessageSquareText, Search, Trash2, type LucideIcon } from "lucide-react";
+import { ChevronDown, FolderPlus, GitFork, Map, MessageSquareText, Search, Trash2, Lightbulb, type LucideIcon } from "lucide-react";
 import { deleteIdea, useIdeas } from "../../lib/ideas";
+import { ver } from "../../app/route";
+import { EmptyState } from "../../components/EmptyState";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { Choice, type Option } from "../../components/Choice";
@@ -18,9 +20,9 @@ export function SavedIdeas({ onContinue }: { onContinue: (title: string) => void
   const [filter, setFilter] = useState<Filter>("todas");
   const [query, setQuery] = useState("");
   const stored = useIdeas();
-  /* Com ideias gravadas, a tabela é só delas; sem nenhuma, ficam os exemplos do pen. */
-  const real = !!stored?.length;
-  const bank = real ? stored! : savedIdeas;
+  /* Exemplos do pen só na revisão (?ver=); no uso real, só as ideias gravadas. */
+  const real = !ver;
+  const bank = real ? (stored ?? []) : savedIdeas;
   const counts = real
     ? { todas: bank.length, salvas: bank.filter((i) => i.situation === "Salva").length, projeto: bank.filter((i) => i.situation === "Em projeto").length }
     : ideaCounts;
@@ -59,6 +61,12 @@ export function SavedIdeas({ onContinue }: { onContinue: (title: string) => void
         </div>
       </div>
 
+      {real && bank.length === 0 ? (
+        <EmptyState icon={Lightbulb} title="Nenhuma ideia salva">
+          Uma ideia entra aqui quando você salva um assunto no Mapa do nicho ou um candidato no Título. Depois, Continuar no título leva a ideia direto aos candidatos.
+        </EmptyState>
+      ) : (
+      <>
       <div className="sp-bank-actions">
         <label className="sp-search">
           <Search />
@@ -153,6 +161,8 @@ export function SavedIdeas({ onContinue }: { onContinue: (title: string) => void
         </span>
         <span className="sp-legend-detail">As quatro verificações: específica · eu assistiria · valor óbvio · novo para o público</span>
       </div>
+      </>
+      )}
     </>
   );
 }

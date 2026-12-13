@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CircleCheck, CircleDashed, RectangleHorizontal, Sparkles, Anchor, MessageSquare, Play } from "lucide-react";
 import type { ScreenProps } from "../../app/route";
 import { Before } from "./Before";
+import { AiError } from "../../components/AiError";
 import { Editor, reviewers, useEditor, type EditorState } from "./Editor";
 import { Choice, type Option } from "../../components/Choice";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
@@ -74,6 +75,8 @@ export default function Script(props: ScreenProps) {
     } catch (e) {
       editor.load({ blocks: [], sections: [], ignored: [] });
       setError(e instanceof Error ? e.message : String(e));
+      // Pen "Estado / Roteiro — erro de IA": o aviso volta para Antes de escrever, de onde o pedido partiu.
+      setView("antes");
     }
     setWriting(false);
   }
@@ -132,7 +135,13 @@ export default function Script(props: ScreenProps) {
       )}
 
       {view === "antes" ? (
-        <Before setup={setup} setSetup={setSetup} onWrite={() => void write()} project={saved} />
+        <Before
+          setup={setup}
+          setSetup={setSetup}
+          onWrite={() => void write()}
+          project={saved}
+          error={error && <AiError message={error} what="A escrita" onRetry={() => void write()} onSettings={() => go({ area: "ajustes", section: "ia" })} />}
+        />
       ) : (
         <Editor
           s={editor}

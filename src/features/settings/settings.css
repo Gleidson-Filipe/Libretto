@@ -573,6 +573,16 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--text-2);
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+/* Hover: texto acende e o fundo afunda de leve (área rebaixada, sem relevo) */
+.st-ghost:hover,
+.st-ghost:focus-visible {
+  color: var(--text-1);
+  background: var(--sunken);
+  outline: none;
 }
 
 .st-ghost svg {
@@ -1579,3 +1589,30 @@
   width: 12px;
   height: 12px;
 }
+
+/* Ao lado de Criar perfil desativado: o que falta preencher */
+.st-foot-hint {
+  margin-right: 14px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+
+/* "Ordenar por" acima da lista de Perfis (mesmo estilo do ordenar dos Outliers) */
+.st-sortline {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -4px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.st-sortline .choice > button.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.st-sortline .choice > button.sort strong { color: var(--text-1); font-weight: 600; }
+.st-sortline .choice > button.sort svg { width: 14px; height: 14px; }
+.st-sortline .choice-menu { left: auto; right: 0; }
