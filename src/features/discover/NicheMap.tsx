@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { db } from "../../lib/backend";
+import { activeProfile } from "../../lib/profile";
+import { saveIdea, useIdeas } from "../../lib/ideas";
+import { liveAnchors, liveFormats } from "./mapLive";
+import type { Outlier } from "./data";
 import { Check, ChevronDown, CircleDashed, Lightbulb, Minus, Play, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { Choice, type Option } from "../../components/Choice";
-import { anchors, bets, betsSummary, formats, mapHead, mapSummary, trendLabel, type Trend } from "./supportData";
+import { anchors, bets, betsSummary, formats, mapHead, mapSummary, trendLabel, type Anchor, type Trend } from "./supportData";
 import "./support.css";
 
 export type MapTab = "ancoras" | "apostas" | "formatos";
@@ -12,6 +17,8 @@ type Props = {
   tab: MapTab;
   onTab: (t: MapTab) => void;
   onSeeOutliers: () => void;
+  /** Outliers da busca real; sem eles, o mapa mostra os exemplos do pen. */
+  live: { videos: Outlier[]; scanned: number } | null;
 };
 
 type Sort = "score" | "mediana" | "videos" | "canais";
@@ -27,13 +34,51 @@ function sortRows<T extends { median: string; videos: string; channels: string }
 const trendIcon: Record<Trend, typeof TrendingUp> = { alta: TrendingUp, estavel: Minus, saturando: TrendingDown };
 
 /** Pen: "Descobrir / Mapa do nicho" (n5imW/GYads) e "— formatos" (mUPve/ukMxR). */
-export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
-  const [openAnchor, setOpenAnchor] = useState("a1");
-  const [openFormat, setOpenFormat] = useState("f1");
+export function NicheMap({ tab, onTab, onSeeOutliers, live }: Props) {
+  const real = !!live && live.videos.length > 0;
+  const [ownTitles, setOwnTitles] = useState<string[]>([]);
+  useEffect(() => {
+    if (real) void db.list<{ title: string }>("projects").then((l) => setOwnTitles(l.map((p) => p.title))).catch(() => {});
+  }, [real]);
+  const liveRows = useMemo(() => (live && real ? { anchors: liveAnchors(live.videos, ownTitles), formats: liveFormats(live.videos) } : null), [real, live, ownTitles]);
+  const anchorRows = liveRows?.anchors ?? anchors;
+  const formatRows = liveRows ? liveRows.formats : formats;
+  const [openAnchor, setOpenAnchor] = useState(real ? "l0" : "a1");
+  const [openFormat, setOpenFormat] = useState(real ? "lf0" : "f1");
   const [sort, setSort] = useState<Sort>("score");
-  const [savedIdeas, setSavedIdeas] = useState<Set<string>>(new Set());
   const isFormats = tab === "formatos";
   const isBets = tab === "apostas";
+
+  /* "Salvar como ideia" grava no banco de ideias (coleção "ideas"). */
+  const stored = useIdeas();
+  const savedIdeas = new Set((stored ?? []).map((i) => i.id));
+  const ideaId = (a: Anchor) => `mapa-${a.name.toLowerCase().replace(/\W+/g, "-")}`;
+  function saveAsIdea(a: Anchor) {
+    const top = live && real ? [...live.videos].filter((v) => v.territory === a.name).sort((x, y) => y.mult - x.mult).slice(0, 3) : [];
+    void saveIdea({
+      id: ideaId(a),
+      profileId: activeProfile().id,
+      refs: top.map((v) => ({ thumb: v.thumb, mult: `${v.mult}×` })),
+      title: a.name,
+      anchor: isBets ? "—" : a.name,
+      bet: isBets ? a.name : "—",
+      origin: "mapa",
+      originText: `mapa do nicho: ${a.name}`,
+      checks: ["none", "none", "none", "none"],
+      situation: "Salva",
+      note: a.detail,
+    });
+  }
+
+  const channelCount = live ? new Set(live.videos.map((v) => v.channel)).size : 0;
+  const summaryAnchors = live && real
+    ? `${anchorRows.length} grupos de âncoras a partir de ${live.videos.length} outliers de ${channelCount} canais · ${live.scanned} vídeos lidos na busca`
+    : mapSummary.anchors;
+  const summaryFormats = real
+    ? formatRows.length
+      ? `${formatRows.length} formatos a partir dos vídeos que o Grupo já classificou · formato = estrutura + fórmula do título + padrão da thumbnail`
+      : "Os formatos aparecem depois que você comparar vídeos no Grupo: é lá que cada título ganha a sua fórmula."
+    : mapSummary.formats;
 
   return (
     <>
@@ -58,7 +103,7 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
       </div>
 
       <div className="sp-summary">
-        <span className="sp-sum-text">{isFormats ? mapSummary.formats : isBets ? betsSummary : mapSummary.anchors}</span>
+        <span className="sp-sum-text">{isFormats ? summaryFormats : isBets ? betsSummary : summaryAnchors}</span>
         <span className="sp-grow" />
         <Choice className="sp-order" label="Ordenar por" value={sort} options={sorts} onChange={(v) => setSort(v as Sort)}>
           Ordenar por <strong>{sorts.find(([v]) => v === sort)?.[1]}</strong>
@@ -79,8 +124,9 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
             <span className="c-yours">Seu canal</span>
           </div>
           <div className="sp-rows">
-            {sortRows(isBets ? bets : anchors, sort).map((a) => {
+            {sortRows(isBets ? bets : anchorRows, sort).map((a) => {
               const open = a.id === openAnchor || (isBets && a.id === "b1" && !openAnchor.startsWith("b"));
+              const done = savedIdeas.has(ideaId(a));
               return (
                 <div key={a.id} className={open ? "sp-line sp-anchor open" : "sp-line sp-anchor"} role="row" onClick={() => setOpenAnchor(a.id)}>
                   <div className="sp-cells">
@@ -110,11 +156,11 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
                         Ver os {a.outlierCount} outliers
                       </Button>
                       <Button
-                        icon={savedIdeas.has(a.id) ? <Check /> : <Lightbulb />}
-                        onClick={() => setSavedIdeas((s) => new Set(s).add(a.id))}
-                        disabled={savedIdeas.has(a.id)}
+                        icon={done ? <Check /> : <Lightbulb />}
+                        onClick={() => saveAsIdea(a)}
+                        disabled={done}
                       >
-                        {savedIdeas.has(a.id) ? "Salva nas ideias" : "Salvar como ideia"}
+                        {done ? "Salva nas ideias" : "Salvar como ideia"}
                       </Button>
                     </div>
                   )}
@@ -134,7 +180,7 @@ export function NicheMap({ tab, onTab, onSeeOutliers }: Props) {
             <span className="c-trend">Situação</span>
           </div>
           <div className="sp-rows">
-            {sortRows(formats, sort).map((f) => {
+            {sortRows(formatRows, sort).map((f) => {
               const open = f.id === openFormat;
               const Icon = trendIcon[f.trend];
               return (

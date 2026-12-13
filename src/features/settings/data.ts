@@ -187,7 +187,6 @@ export const shortcutGroups: { name: string; column: "left" | "right"; items: Sh
     name: "Geral",
     column: "left",
     items: [
-      { id: "busca", label: "Busca e comandos", combos: [["Ctrl", "K"]] },
       { id: "novo", label: "Novo projeto", combos: [["Ctrl", "N"]] },
       { id: "painel", label: "Mostrar ou esconder o painel", combos: [["Ctrl", "B"]] },
       { id: "etapas", label: "Ir para Briefing · Pesquisa · Roteiro", combos: [["Ctrl", "1–3"]] },

@@ -6,6 +6,7 @@ import {
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { findPattern } from "../../lib/aiPatterns";
+import { hit, isTyping } from "../../lib/shortcuts";
 import { reviseText, timed, type Section } from "./api";
 import { antiAi, estimate, firstComment, hookReview, initialBlocks, sections as exampleSections, type Block } from "./data";
 
@@ -241,6 +242,35 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
     document.addEventListener("selectionchange", onSelection);
     return () => document.removeEventListener("selectionchange", onSelection);
   }, [setBarAt]);
+
+  // Atalhos do editor (Ajustes › Atalhos): comentar o trecho, aceitar/rejeitar a sugestão, desfazer/refazer.
+  const sRef = useRef(s);
+  sRef.current = s;
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const st = sRef.current;
+      if (hit(e, "comentar") && st.barAt) {
+        e.preventDefault();
+        st.addComment();
+        return;
+      }
+      const diff = st.doc.blocks.find((b) => b.kind === "diff");
+      if (diff && (hit(e, "aceitar") || hit(e, "rejeitar"))) {
+        e.preventDefault();
+        st.decide(diff.id, !!hit(e, "aceitar"));
+        return;
+      }
+      if (isTyping(e)) return; // no texto, o desfazer nativo do campo vale
+      const u = hit(e, "desfazer");
+      if (u) {
+        e.preventDefault();
+        if (u.index === 0) st.undo();
+        else st.redo();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const blocks = s.doc.blocks;
 

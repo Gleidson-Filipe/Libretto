@@ -4,14 +4,14 @@ import {
   UsersRound, Sparkles, Library, SunMoon, Keyboard, Plus, Pencil, Copy, Ellipsis, Music2, Info, Languages, ChevronDown,
   Link, ArrowRight, Terminal, Sparkle, Route as RouteIcon, CircleCheck, TriangleAlert, CircleDashed, CircleDot, Circle,
   RefreshCw, KeyRound, Lock, ExternalLink, CircleOff, Sun, Moon, Monitor, Search, RotateCcw, ArrowLeft, ArrowUp, ArrowDown,
-  type LucideIcon,
+  X, type LucideIcon,
 } from "lucide-react";
 import type { ScreenProps, SettingsSection } from "../../app/route";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { YoutubeIcon } from "../../components/YoutubeIcon";
 import {
-  appearances, claudeModels, formatsOf, languages, networkName, profilesSeed, providerName, serperNotice, shortcutGroups,
+  appearances, claudeModels, formatsOf, languages, networkName, profilesSeed, providerName, shortcutGroups,
   shortcutOverridesSeed, sourceGroups, tasks, tasksSeed, type Combo, type Network, type Profile, type ProviderId,
   type Source, type TaskChoice, type TaskId,
 } from "./data";
@@ -19,8 +19,10 @@ import "./settings.css";
 
 /* ---------- Persistência (localStorage por enquanto; o backend vem depois) ---------- */
 
-import { aiStatus, secrets } from "../../lib/backend";
+import { aiStatus, secrets, type Connector } from "../../lib/backend";
+import { checkSource, deleteConnector, detectConnector, listConnectors, saveConnector, type Detected } from "../../lib/connectors";
 import { applyReadingPrefs } from "./prefs";
+import { comboOf } from "../../lib/shortcuts";
 import { deleteProfile, saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
 
 function useStored<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
@@ -645,21 +647,74 @@ function SourcesView() {
   /* Chave colada: só nesta tela (vai para o cofre no backend). */
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [stored, setStored] = useState<Set<string>>(new Set());
+  /* Fontes do catálogo: substituem o exemplo do pen em "SUAS FONTES". */
+  const [custom, setCustom] = useState<Connector[]>([]);
+  const [adding, setAdding] = useState(false);
+  /* Verificação automática: "testando", número de resultados ou o motivo da falha. */
+  const [checks, setChecks] = useState<Record<string, { state: "testando" | "ok" | "falhou"; text: string; quiet?: boolean }>>({});
+
+  const customOf = (id: string) => custom.find((c) => c.id === id);
+  const vaultName = (id: string) => (customOf(id) ? `fonte-${id}` : id);
+  const needsKey = (s: Source) => s.key === "cofre" || s.key === "falta";
+
+  /* As mensagens do teste somem sozinhas; a falha fica só no ícone âmbar da linha (o motivo no tooltip). */
+  function verify(id: string, c?: Connector) {
+    setChecks((p) => ({ ...p, [id]: { state: "testando", text: "testando a conexão…" } }));
+    const quiet = () => setTimeout(() => setChecks((p) => (p[id] ? { ...p, [id]: { ...p[id], quiet: true } } : p)), 8000);
+    checkSource(id, c ?? customOf(id))
+      .then((n) => setChecks((p) => ({ ...p, [id]: { state: "ok", text: n ? `funcionando · ${n} resultados no teste` : "conectada, mas o teste não trouxe resultados" } })))
+      .catch((e) => setChecks((p) => ({ ...p, [id]: { state: "falhou", text: String(e instanceof Error ? e.message : e) } })))
+      .finally(quiet);
+  }
+
   useEffect(() => {
-    sourceGroups.flatMap((g) => g.sources).forEach((s) => {
-      void secrets.has(s.id).then((has) => has && setStored((p) => new Set(p).add(s.id))).catch(() => {});
-    });
+    void (async () => {
+      const list = await listConnectors().catch(() => [] as Connector[]);
+      setCustom(list);
+      const fixed = sourceGroups.flatMap((g) => g.sources).filter((s) => s.id !== "yt-dlp");
+      const has = new Set<string>();
+      await Promise.all([
+        ...fixed.map((s) => secrets.has(s.id).then((h) => h && has.add(s.id)).catch(() => {})),
+        ...list.map((c) => secrets.has(`fonte-${c.id}`).then((h) => h && has.add(`fonte-${c.id}`)).catch(() => {})),
+      ]);
+      setStored(has);
+      // Testa as ligadas que têm o que precisam (chave no cofre ou sem chave).
+      const on = JSON.parse(localStorage.getItem("libretto.settings.sources") ?? "{}") as Record<string, boolean>;
+      fixed.filter((s) => (on[s.id] ?? s.on) && (!needsKey(s) || has.has(s.id))).forEach((s) => verify(s.id));
+      list.filter((c) => on[c.id] !== false && (!c.needs_key || has.has(`fonte-${c.id}`))).forEach((c) => verify(c.id, c));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   const saveKey = (id: string) => {
     const value = keys[id]?.trim();
-    if (value) void secrets.set(id, value).then(() => setStored((p) => new Set(p).add(id))).catch(() => {});
+    if (!value) return;
+    void secrets.set(vaultName(id), value).then(() => {
+      setStored((p) => new Set(p).add(vaultName(id)));
+      setKeys((p) => ({ ...p, [id]: "" }));
+      setOnMap((p) => ({ ...p, [id]: true }));
+      verify(id);
+    }).catch((e) => setChecks((p) => ({ ...p, [id]: { state: "falhou", text: String(e) } })));
   };
 
-  const all = sourceGroups.flatMap((g) => g.sources);
-  const isOn = (s: Source) => onMap[s.id] ?? s.on;
-  const missingKey = (s: Source) => s.key === "falta" && !stored.has(s.id) && !keys[s.id]?.trim();
-  const ready = all.filter((s) => isOn(s)).length;
-  const missing = all.filter((s) => !isOn(s) && missingKey(s)).length;
+  const customRows: Source[] = custom.map((c) => ({
+    id: c.id,
+    name: c.name,
+    purpose: c.purpose,
+    origin: "adicionada por você",
+    usage: "",
+    key: c.needs_key ? "cofre" : "sem chave",
+    on: true,
+  }));
+  const groups = sourceGroups.map((g) => (g.name === "SUAS FONTES" ? { ...g, sources: customRows } : g)).filter((g) => g.sources.length);
+
+  const all = groups.flatMap((g) => g.sources);
+  const hasKey = (s: Source) => !needsKey(s) || stored.has(vaultName(s.id));
+  const isOn = (s: Source) => (onMap[s.id] ?? s.on) && hasKey(s);
+  const missingKey = (s: Source) => !hasKey(s);
+  const failed = all.filter((s) => isOn(s) && checks[s.id]?.state === "falhou" && !checks[s.id].quiet);
+  const ready = all.filter((s) => isOn(s) && checks[s.id]?.state !== "falhou").length;
+  const missing = all.filter((s) => missingKey(s)).length;
   const off = all.filter((s) => !isOn(s) && !missingKey(s)).length;
 
   return (
@@ -670,14 +725,37 @@ function SourcesView() {
           <span className="st-seal warn">{missing} falta chave</span>
           <span className="st-seal off">{off} desligadas</span>
         </div>
-        <Button variant="primary" size="md" className="st-add-source" icon={<Plus />}>
-          Adicionar fonte
-        </Button>
+        <span className="st-add-wrap">
+          <Button variant="primary" size="md" className="st-add-source" icon={<Plus />} onClick={() => setAdding(!adding)}>
+            Adicionar fonte
+          </Button>
+          {adding && (
+            <AddSource
+              have={custom.map((c) => c.id)}
+              onClose={() => setAdding(false)}
+              onAdded={(c, key) => {
+                void (async () => {
+                  await saveConnector(c);
+                  if (key) {
+                    await secrets.set(`fonte-${c.id}`, key);
+                    setStored((p) => new Set(p).add(`fonte-${c.id}`));
+                  }
+                  setCustom((p) => [...p.filter((x) => x.id !== c.id), c]);
+                  setOnMap((p) => ({ ...p, [c.id]: true }));
+                  setAdding(false);
+                  verify(c.id, c);
+                })();
+              }}
+            />
+          )}
+        </span>
       </Header>
-      {isOn(all.find((s) => s.id === "serper")!) && (
+      {failed.length > 0 && (
         <div className="st-warning">
           <TriangleAlert />
-          <p>{serperNotice}</p>
+          <p>
+            {failed.length === 1 ? "Uma fonte falhou no teste" : `${failed.length} fontes falharam no teste`}: {failed.map((s) => `${s.name} (${checks[s.id].text})`).join("; ")}. A pesquisa segue com as outras.
+          </p>
         </div>
       )}
       <section className="st-card st-sources">
@@ -688,17 +766,20 @@ function SourcesView() {
           <span className="c-key">Chave</span>
           <span className="c-switch" />
         </div>
-        {sourceGroups.map((g) => (
+        {groups.map((g) => (
           <div key={g.name} className="st-src-group">
             <div className="st-src-group-head">{g.name}</div>
             {g.sources.map((s) => {
               const on = isOn(s);
-              const StatusIcon = !on ? (missingKey(s) ? KeyRound : CircleOff) : s.warn ? TriangleAlert : CircleCheck;
-              const tone = !on ? (missingKey(s) ? "warn" : "off") : s.warn ? "warn" : "ok";
+              const check = checks[s.id];
+              const bad = on && check?.state === "falhou";
+              const StatusIcon = !on ? (missingKey(s) ? KeyRound : CircleOff) : bad ? TriangleAlert : CircleCheck;
+              const tone = !on ? (missingKey(s) ? "warn" : "off") : bad ? "warn" : "ok";
+              const usage = s.id === "yt-dlp" ? s.usage : check && !check.quiet ? check.text : missingKey(s) ? "cole a chave para conectar" : bad ? "falhou no último teste" : "";
               return (
                 <div key={s.id} className={on ? "st-src-row" : "st-src-row dim"}>
                   <span className="c-name">
-                    <StatusIcon className={`st-src-status ${tone}`} />
+                    <StatusIcon className={`st-src-status ${tone}`} aria-label={bad ? check.text : undefined}>{bad && <title>{check.text}</title>}</StatusIcon>
                     <strong>{s.name}</strong>
                   </span>
                   <span className="c-purpose">
@@ -706,15 +787,20 @@ function SourcesView() {
                     {s.origin && <span className="st-origin">{s.origin}</span>}
                   </span>
                   <span className="c-usage">
-                    {s.used !== undefined && (
-                      <span className="st-bar">
-                        <span className={s.warn ? "warn" : ""} style={{ width: `${Math.round(s.used * 100)}%` }} />
-                      </span>
+                    <span className={bad ? "st-usage warn" : "st-usage"}>{usage}</span>
+                    {on && check && check.state !== "testando" && (
+                      <button type="button" className="st-recheck" aria-label={`Testar ${s.name} de novo`} onClick={() => verify(s.id)}>
+                        <RotateCcw />
+                      </button>
                     )}
-                    <span className={s.warn ? "st-usage warn" : "st-usage"}>{s.usage}</span>
+                    {customOf(s.id) && (
+                      <button type="button" className="st-recheck" aria-label={`Remover ${s.name}`} onClick={() => void deleteConnector(s.id).then(() => setCustom((p) => p.filter((c) => c.id !== s.id)))}>
+                        <X />
+                      </button>
+                    )}
                   </span>
                   <span className="c-key">
-                    {s.key === "falta" && !stored.has(s.id) ? (
+                    {missingKey(s) ? (
                       <label className="st-key-input">
                         <KeyRound />
                         <input
@@ -725,9 +811,10 @@ function SourcesView() {
                           aria-label={`Chave da ${s.name}`}
                           onChange={(e) => setKeys((p) => ({ ...p, [s.id]: e.target.value }))}
                           onBlur={() => saveKey(s.id)}
+                          onKeyDown={(e) => e.key === "Enter" && saveKey(s.id)}
                         />
                       </label>
-                    ) : s.key === "cofre" || stored.has(s.id) ? (
+                    ) : needsKey(s) ? (
                       <span className="st-key vault">
                         <Lock />
                         •••• no cofre
@@ -737,7 +824,15 @@ function SourcesView() {
                     )}
                   </span>
                   <span className="c-switch">
-                    <Switch on={on} label={`Usar ${s.name}`} disabled={!on && missingKey(s)} onChange={(v) => setOnMap((p) => ({ ...p, [s.id]: v }))} />
+                    <Switch
+                      on={on}
+                      label={`Usar ${s.name}`}
+                      disabled={!on && missingKey(s)}
+                      onChange={(v) => {
+                        setOnMap((p) => ({ ...p, [s.id]: v }));
+                        if (v && s.id !== "yt-dlp") verify(s.id);
+                      }}
+                    />
                   </span>
                 </div>
               );
@@ -746,6 +841,73 @@ function SourcesView() {
         ))}
       </section>
     </>
+  );
+}
+
+/** "Adicionar fonte": um campo para qualquer API de busca; o algoritmo reconhece sozinho (sem IA). */
+function AddSource({ have, onClose, onAdded }: { have: string[]; onClose: () => void; onAdded: (c: Connector, key: string | null) => void }) {
+  const [url, setUrl] = useState("");
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [found, setFound] = useState<Detected | null>(null);
+
+  async function detect() {
+    setBusy(true);
+    setError("");
+    setFound(null);
+    try {
+      setFound(await detectConnector(url, key.trim()));
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    }
+    setBusy(false);
+  }
+
+  function add() {
+    if (!found) return;
+    let id = found.connector.id;
+    for (let n = 2; have.includes(id); n++) id = `${found.connector.id}${n}`;
+    onAdded({ ...found.connector, id }, found.key);
+  }
+
+  return (
+    <div className="st-addsrc" role="dialog" aria-label="Adicionar fonte" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <p className="st-addsrc-sub">Cole a URL de uma busca da API, com uma palavra buscada e a chave, se houver. O app reconhece o resto e testa.</p>
+      <input
+        autoFocus
+        className="st-addsrc-input"
+        value={url}
+        placeholder="https://api.exemplo.com/search?q=sono&key=…"
+        aria-label="URL de busca da API"
+        spellCheck={false}
+        onChange={(e) => setUrl(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && url.trim() && !busy && void detect()}
+      />
+      <input className="st-addsrc-input" type="password" autoComplete="off" value={key} placeholder="chave, se não estiver na URL (opcional)" aria-label="Chave da API" onChange={(e) => setKey(e.target.value)} />
+      {busy && <p className="st-addsrc-note">Reconhecendo e testando…</p>}
+      {error && <p className="st-addsrc-note warn">{error}</p>}
+      {found && (
+        <div className="st-addsrc-result">
+          <p className="st-addsrc-note">
+            <strong>{found.connector.name}</strong> · {found.sample.length} resultados no teste{found.key ? " · a chave vai para o cofre" : ""}
+          </p>
+          <ul>
+            {found.sample.slice(0, 3).map((s, i) => (
+              <li key={i}>{s.title}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="st-addsrc-actions">
+        <Button size="sm" onClick={onClose}>Cancelar</Button>
+        {found ? (
+          <Button variant="primary" size="sm" onClick={add}>Adicionar</Button>
+        ) : (
+          <Button variant="primary" size="sm" disabled={!url.trim() || busy} onClick={() => void detect()}>Reconhecer</Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -894,23 +1056,6 @@ function AppearanceView({ theme, setTheme }: Pick<ScreenProps, "theme" | "setThe
 
 const keyIcon: Record<string, LucideIcon> = { "→": ArrowRight, "←": ArrowLeft, "↑": ArrowUp, "↓": ArrowDown };
 
-const keyNames: Record<string, string> = {
-  ArrowRight: "→", ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓", " ": "Espaço", Escape: "Esc", Delete: "Del",
-  PageDown: "PgDn", PageUp: "PgUp", Control: "Ctrl",
-};
-
-/** Lê a combinação de um keydown (inclui as teclas que um passador de slides manda: PgDn, PgUp, setas, F5, Esc, B, ponto). */
-function comboOf(e: KeyboardEvent): Combo | null {
-  if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return null;
-  const keys: string[] = [];
-  if (e.ctrlKey) keys.push("Ctrl");
-  if (e.altKey) keys.push("Alt");
-  if (e.shiftKey) keys.push("Shift");
-  const k = keyNames[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : e.key);
-  keys.push(k);
-  return keys;
-}
-
 const sameCombos = (a: Combo[], b: Combo[]) => JSON.stringify(a) === JSON.stringify(b);
 
 function ShortcutsView() {
@@ -1040,6 +1185,7 @@ export default function Settings(props: ScreenProps) {
       setProfiles((ps) => ps.map((p) => (p.id === form.editId ? { ...p, ...d } : p)));
     } else {
       const id = `${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`;
+      if (!profiles.length) setActiveProfile(id); // o primeiro perfil já entra como ativo
       setProfiles((ps) => [...ps, { ...d, id, numbers: "0 projetos · 0 ideias", lastUse: "último uso: agora" }]);
     }
     goSection("perfis");

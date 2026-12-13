@@ -1,6 +1,21 @@
 /** Triagem, busca nas fontes e achados (SPEC §4.6, §6.3). Nenhuma fonte é chamada antes do "Pesquisar". */
 import { parseJson, runAi } from "../../lib/ai";
-import { research } from "../../lib/backend";
+import { research, type Connector } from "../../lib/backend";
+import { listConnectors } from "../../lib/connectors";
+import { sourceGroups } from "../settings/data";
+
+/** Fontes do catálogo ("Adicionar fonte") ligadas em Ajustes › Fontes de pesquisa. */
+export async function customSources(): Promise<Connector[]> {
+  const on = JSON.parse(localStorage.getItem("libretto.settings.sources") ?? "{}") as Record<string, boolean>;
+  return (await listConnectors().catch(() => [])).filter((c) => on[c.id] !== false);
+}
+
+/** Fontes fixas ligadas em Ajustes (a coleta do YouTube não entra na pesquisa). */
+export function enabledSources(): string[] {
+  const on = JSON.parse(localStorage.getItem("libretto.settings.sources") ?? "{}") as Record<string, boolean>;
+  const fixed = sourceGroups.flatMap((g) => g.sources).filter((s) => !["yt-dlp", "youtube-api"].includes(s.id) && (on[s.id] ?? s.on)).map((s) => s.id);
+  return ["wikipedia", ...fixed];
+}
 import type { ProjectDoc } from "../../lib/projectDoc";
 import type { BriefingDoc } from "../briefing/api";
 import type { CallGroup, Finding, Level, Point, Request } from "./data";
@@ -76,14 +91,19 @@ export async function runSearches(
   sources: string[],
   stopped: () => boolean,
   onGroup: (g: CallGroup) => void,
+  custom: Connector[] = [],
 ): Promise<Raw[]> {
   const raw: Raw[] = [];
-  const name = (id: string) => connectors.find((c) => c.id === id)?.name ?? id;
+  const name = (id: string) =>
+    connectors.find((c) => c.id === id)?.name ??
+    custom.find((c) => c.id === id)?.name ??
+    sourceGroups.flatMap((g) => g.sources).find((s) => s.id === id)?.name.replace(" · SIDRA", "") ??
+    id;
   for (const s of searches) {
     if (stopped()) break;
     const group: CallGroup = { id: `${s.id}-${Date.now()}`, point: s.type, search: s.question, calls: sources.map((id) => ({ source: name(id), brought: s.query, lang: "", count: "buscando", status: "buscando" })) };
     onGroup(group);
-    const res = await research.search(s.query, sources, "pt");
+    const res = await research.search(s.query, sources, "pt", custom);
     const found = res.findings.map((f) => ({ ...f, point: s.id }));
     raw.push(...found);
     onGroup({

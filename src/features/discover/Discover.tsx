@@ -248,6 +248,7 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
         <NicheMap
           tab={s.mapTab}
           onTab={s.setMapTab}
+          live={live.live ? live : null}
           onSeeOutliers={() => {
             s.setSearched(true);
             s.setSource("atual");
@@ -257,7 +258,12 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
       )}
       {step === "ideias" && (
         <SavedIdeas
-          onContinue={() => {
+          onContinue={(title) => {
+            // A ideia entra como candidato escolhido no Título.
+            const existing = s.candidates.find((c) => c.title === title);
+            const id = existing?.id ?? `ideia-${Date.now()}`;
+            if (!existing) s.setCandidates((prev) => [...prev, { id, title, tags: [], notes: [] }]);
+            s.setChosenId(id);
             s.setTitleOpen(true);
             s.setTitleView("main");
             setStep("titulo");

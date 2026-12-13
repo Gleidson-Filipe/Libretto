@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
 import type { BriefingDoc } from "../briefing/api";
-import { connectors, distill, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
+import { connectors, customSources, distill, enabledSources, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
 import { ArrowRight, CircleCheck, Library, ListChecks, ListFilter, Search, Square } from "lucide-react";
 import type { ScreenProps } from "../../app/route";
 import { Pill } from "../../components/Pill";
@@ -80,7 +80,8 @@ export default function Research(props: ScreenProps) {
   /** Busca nas fontes marcadas e junta os achados. */
   async function search(queries: Query[]) {
     if (!data) return;
-    const sources = connectors.map((c) => c.id).filter((id) => !sourcesOff.has(id));
+    const custom = await customSources();
+    const sources = [...enabledSources(), ...custom.map((c) => c.id)].filter((id) => !sourcesOff.has(id));
     stop.current = false;
     setPhase("pesquisando");
     setTab("fontes");
@@ -91,7 +92,7 @@ export default function Research(props: ScreenProps) {
       const raw = await runSearches(queries, sources, () => stop.current, (g) => {
         if (g.calls.every((c) => c.status === "ok")) setProgress({ done: ++done, total: queries.length });
         setData((d) => d && { ...d, groups: [...d.groups.filter((x) => x.id !== g.id), g] });
-      });
+      }, custom);
       setStatus("Organizando os achados");
       const out = raw.length ? await distill(project.title, data.points, raw, data.cited.length) : { findings: [], cited: [] };
       setFindings((f) => [...f, ...out.findings]);

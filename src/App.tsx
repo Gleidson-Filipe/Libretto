@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState, type ComponentType } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from "react";
+import { hit, isTyping } from "./lib/shortcuts";
 import {
   LayoutGrid, Telescope, Lightbulb, Search, PenLine, ListTree, Settings2, ChevronRight, Minus, Square, X, type LucideIcon,
 } from "lucide-react";
@@ -65,7 +66,13 @@ export function App() {
     return new Set(r.area === "projeto" ? [r.step] : []);
   });
   const discover = useDiscover();
-  const channel = channelOf(useProfiles().active);
+  const profileState = useProfiles();
+  const channel = channelOf(profileState.active);
+
+  // Sem nenhum perfil criado, o app começa em Ajustes › Novo perfil (fora do modo de revisão ?ver=).
+  useEffect(() => {
+    if (profileState.loaded && !profileState.profiles.length && !ver) setRoute({ area: "ajustes", section: "novo-perfil" });
+  }, [profileState.loaded, profileState.profiles.length]);
 
   function openProject(next: OpenProject, step: ProjectStep) {
     setProject(next);
@@ -86,15 +93,33 @@ export function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const t = e.target as HTMLElement | null;
-      const editing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-      if (e.ctrlKey && e.key.toLowerCase() === "b" && !editing) {
+  /* Atalhos gerais (Ajustes › Atalhos). A ref guarda o estado atual para o ouvinte único. */
+  const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keysRef.current = (e: KeyboardEvent) => {
+    if (route.area === "ajustes" && route.section === "atalhos") return; // capturando combinações
+    const typing = isTyping(e);
+    if (!typing && hit(e, "painel")) {
+      e.preventDefault();
+      setPanelOpen((v) => !v);
+    } else if (hit(e, "novo")) {
+      e.preventDefault();
+      discover.reset();
+      setProjectOpen(false);
+      go({ area: "descobrir" });
+    } else if (hit(e, "ajustes")) {
+      e.preventDefault();
+      go({ area: "ajustes", section: "perfis" });
+    } else {
+      const s = hit(e, "etapas");
+      if (s?.digit && projectOpen) {
         e.preventDefault();
-        setPanelOpen((v) => !v);
+        const steps: ProjectStep[] = ["briefing", "pesquisa", project.kind === "guia" ? "topicos" : "roteiro"];
+        go({ area: "projeto", step: steps[s.digit - 1] });
       }
     }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keysRef.current(e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);

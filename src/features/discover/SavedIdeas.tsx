@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, FolderPlus, GitFork, Map, MessageSquareText, Search, type LucideIcon } from "lucide-react";
+import { ChevronDown, FolderPlus, GitFork, Map, MessageSquareText, Search, Trash2, type LucideIcon } from "lucide-react";
+import { deleteIdea, useIdeas } from "../../lib/ideas";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { Choice, type Option } from "../../components/Choice";
@@ -13,14 +14,21 @@ const origins: Option[] = [["todas", "Qualquer origem"], ["dobra", "Dobra de nic
 const refLabels = ["Formato", "Âncora", "Aposta"];
 
 /** Pen: "Descobrir / Ideias salvas" (SsRKm/A8OBgI). */
-export function SavedIdeas({ onContinue }: { onContinue: () => void }) {
+export function SavedIdeas({ onContinue }: { onContinue: (title: string) => void }) {
   const [filter, setFilter] = useState<Filter>("todas");
   const [query, setQuery] = useState("");
+  const stored = useIdeas();
+  /* Com ideias gravadas, a tabela é só delas; sem nenhuma, ficam os exemplos do pen. */
+  const real = !!stored?.length;
+  const bank = real ? stored! : savedIdeas;
+  const counts = real
+    ? { todas: bank.length, salvas: bank.filter((i) => i.situation === "Salva").length, projeto: bank.filter((i) => i.situation === "Em projeto").length }
+    : ideaCounts;
   const [openId, setOpenId] = useState("s1");
   const [origin, setOrigin] = useState("todas");
 
   const q = query.trim().toLowerCase();
-  const rows = savedIdeas.filter(
+  const rows = bank.filter(
     (i) =>
       (origin === "todas" || i.origin === origin) &&
       (filter === "todas" || (filter === "salvas" ? i.situation === "Salva" : i.situation === "Em projeto")) &&
@@ -43,9 +51,9 @@ export function SavedIdeas({ onContinue }: { onContinue: () => void }) {
             pad={[11, 18]}
             fontSize={12.5}
             options={[
-              { id: "todas", label: "Todas", count: ideaCounts.todas },
-              { id: "salvas", label: "Salvas", count: ideaCounts.salvas },
-              { id: "projeto", label: "Em projeto", count: ideaCounts.projeto },
+              { id: "todas", label: "Todas", count: counts.todas },
+              { id: "salvas", label: "Salvas", count: counts.salvas },
+              { id: "projeto", label: "Em projeto", count: counts.projeto },
             ]}
           />
         </div>
@@ -114,7 +122,12 @@ export function SavedIdeas({ onContinue }: { onContinue: () => void }) {
                   <div className="sp-idea-actions" onClick={(e) => e.stopPropagation()}>
                     {i.note && <span className="sp-note">{i.note}</span>}
                     <span className="sp-grow" />
-                    <Button variant="primary" icon={<FolderPlus />} onClick={onContinue}>
+                    {real && (
+                      <Button icon={<Trash2 />} onClick={() => void deleteIdea(i.id)}>
+                        Apagar
+                      </Button>
+                    )}
+                    <Button variant="primary" icon={<FolderPlus />} onClick={() => onContinue(i.title)}>
                       Continuar no título
                     </Button>
                   </div>

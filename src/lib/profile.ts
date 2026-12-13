@@ -14,7 +14,15 @@ const ACTIVE_KEY = "libretto.settings.activeProfile";
 const LEGACY_KEY = "libretto.settings.profiles";
 
 type Stored = Profile & { order?: number };
-type State = { profiles: Profile[]; activeId: string };
+type State = { profiles: Profile[]; activeId: string; loaded: boolean };
+
+/** Sem nenhum perfil criado: o app abre em Ajustes › Novo perfil. */
+const blankProfile: Profile = {
+  id: "", name: "Sem perfil", network: "youtube", link: "", language: "Português (Brasil)", niche: "", audience: "",
+  appearance: "", likes: [], recurring: "", avoid: "", numbers: "", lastUse: "",
+};
+/** Perfis de exemplo do pen: não entram no app real (pedido do usuário, 2026-12-12). */
+const seedIds = new Set(profilesSeed.map((p) => p.id));
 
 function readJson<T>(key: string): T | null {
   try {
@@ -25,7 +33,7 @@ function readJson<T>(key: string): T | null {
   }
 }
 
-let state: State = { profiles: profilesSeed, activeId: readJson<string>(ACTIVE_KEY) ?? profilesSeed[0].id };
+let state: State = { profiles: [], activeId: readJson<string>(ACTIVE_KEY) ?? "", loaded: false };
 const listeners = new Set<() => void>();
 let loading: Promise<void> | null = null;
 
@@ -36,22 +44,25 @@ function emit(next: State) {
 
 const persist = (profiles: Profile[]) => Promise.all(profiles.map((p, order) => db.put<Stored>(COLLECTION, p.id, { ...p, order })));
 
-/** Carrega do banco (uma vez). Sem nada salvo, ficam os perfis de exemplo do pen. */
+/** Carrega do banco (uma vez). Os perfis de exemplo do pen que tenham sido gravados saem do banco. */
 export function loadProfiles(): Promise<void> {
   loading ??= (async () => {
     let list: Stored[] = await db.list<Stored>(COLLECTION);
+    for (const p of list.filter((p) => seedIds.has(p.id))) await db.delete(COLLECTION, p.id);
+    list = list.filter((p) => !seedIds.has(p.id));
     if (list.length) list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     else {
       const legacy = readJson<Profile[]>(LEGACY_KEY);
-      if (legacy?.length) {
-        await persist(legacy);
-        list = legacy;
+      if (legacy?.length && legacy.some((p) => !seedIds.has(p.id))) {
+        list = legacy.filter((p) => !seedIds.has(p.id));
+        await persist(list);
       }
     }
     localStorage.removeItem(LEGACY_KEY);
-    if (list.length) emit({ ...state, profiles: list });
+    emit({ ...state, profiles: list, loaded: true });
   })().catch((e) => {
     loading = null;
+    emit({ ...state, loaded: true });
     console.error("Não foi possível carregar os perfis:", e);
   });
   return loading;
@@ -67,7 +78,7 @@ export async function saveProfiles(update: (current: Profile[]) => Profile[]): P
 /** Apaga um perfil do banco (nunca o ativo nem o último). */
 export async function deleteProfile(id: string): Promise<void> {
   await loadProfiles();
-  if (id === pick(state).id || state.profiles.length < 2) return;
+  if (id === pick(state).id) return;
   emit({ ...state, profiles: state.profiles.filter((p) => p.id !== id) });
   await db.delete(COLLECTION, id);
 }
@@ -77,9 +88,9 @@ export function setActiveProfile(id: string) {
   emit({ ...state, activeId: id });
 }
 
-const pick = (s: State) => s.profiles.find((p) => p.id === s.activeId) ?? s.profiles[0];
+const pick = (s: State) => s.profiles.find((p) => p.id === s.activeId) ?? s.profiles[0] ?? blankProfile;
 
-/** Perfil ativo agora. Antes de `loadProfiles()` terminar, pode ainda ser o de exemplo. */
+/** Perfil ativo agora. Sem nenhum perfil, devolve um perfil vazio (id ""). */
 export const activeProfile = (): Profile => pick(state);
 
 export function useProfiles() {
@@ -90,7 +101,7 @@ export function useProfiles() {
     },
     () => state,
   );
-  return { profiles: s.profiles, activeId: pick(s).id, active: pick(s) };
+  return { profiles: s.profiles, activeId: pick(s).id, active: pick(s), loaded: s.loaded };
 }
 
 /** Formato usado no topo dos painéis e na barra de título. */

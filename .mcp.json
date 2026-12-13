@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "open-pencil": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "openpencil-mcp"
+      ],
+      "env": {
+        "OPENPENCIL_MCP_ROOT": "D:/Portfolio apps/Libretto/Libretto"
+      }
+    }
+  }
+}

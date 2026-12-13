@@ -6,10 +6,12 @@ use keyring::Entry;
 const SERVICE: &str = "app.libretto.desktop";
 
 /// Só estes nomes existem no cofre (uma chave por serviço).
-const ALLOWED: &[&str] = &["openrouter", "tavily", "exa", "firecrawl", "serper", "openalex", "semanticscholar", "pubmed", "youtube"];
+const ALLOWED: &[&str] = &["openrouter", "tavily", "exa", "firecrawl", "serper", "openalex", "semanticscholar", "semantic", "pubmed", "youtube", "youtube-api"];
 
 fn entry(name: &str) -> Result<Entry, String> {
-    if !ALLOWED.contains(&name) {
+    // "fonte-…": chave de um conector criado em "Adicionar fonte".
+    let custom = name.starts_with("fonte-") && name.len() <= 64 && name[6..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if !ALLOWED.contains(&name) && !custom {
         return Err(format!("serviço sem cofre: {name}"));
     }
     Entry::new(SERVICE, name).map_err(|e| e.to_string())

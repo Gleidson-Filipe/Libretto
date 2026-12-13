@@ -40,6 +40,9 @@ pub fn run() {
       youtube::youtube_comments,
       youtube::outlier_multiplier,
       research::research_search,
+      research::connector_test,
+      research::source_check,
+      research::connector_detect,
     ])
     .run(tauri::generate_context!())
     .expect("error while building tauri application");

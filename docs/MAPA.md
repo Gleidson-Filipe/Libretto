@@ -66,12 +66,12 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | presentation | PresentationWindow e partes; janela própria (`main.tsx`) | nenhuma | `data.ts` |
 
 Sem dado real, as telas mostram os exemplos: mudar um **tipo** em `data.ts` quebra também o caminho real.
-Só exemplo hoje: NicheMap, SavedIdeas, apresentação, "Adicionar fonte". Atalhos não têm efeito, e os interruptores de Ajustes › Fontes não são lidos pela Pesquisa. A busca do Descobrir e os salvos não são gravados. As buscas editadas em "Ver e editar as buscas" (`useLive.searches`) só valem na sessão e substituem as do agente quando não há tema. "Salvar como ideia" do Mapa só marca na tela. "Ver antes e depois" da Ficha usa `Ficha.after` (campo "depois" do prompt).
+Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O NicheMap usa a busca real (`discover/mapLive.ts`, sem IA: âncoras = territórios, formatos = fórmulas que o Grupo classificou; lacuna = território sem palavra em comum com os títulos dos projetos). As SavedIdeas leem a coleção `ideas` (`lib/ideas.ts`); sem nenhuma, mostram o pen. Os atalhos valem pelo `lib/shortcuts.ts` (`hit(e, id)`), lido no App (gerais), no Editor e na apresentação; "Busca e comandos" (Ctrl+K) ainda não tem tela. A Pesquisa usa as fontes ligadas em Ajustes (`research/api.ts › enabledSources` + `customSources`). A busca do Descobrir e os salvos não são gravados. As buscas editadas em "Ver e editar as buscas" (`useLive.searches`) só valem na sessão e substituem as do agente quando não há tema. "Salvar como ideia" do Mapa só marca na tela. "Ver antes e depois" da Ficha usa `Ficha.after` (campo "depois" do prompt).
 
 ## 4. O que fica gravado
 
-- **SQLite** (documentos JSON por coleção): `projects`, `profiles`.
-- **Cofre do Windows** (`secrets`): `openrouter` e a chave de cada fonte (id da fonte).
+- **SQLite** (documentos JSON por coleção): `projects`, `profiles`, `ideas` (banco de ideias), `connectors` (fontes do catálogo de "Adicionar fonte").
+- **Cofre do Windows** (`secrets`): `openrouter`, a chave de cada fonte fixa (id da fonte em `settings/data.ts`) e `fonte-{id}` para as do catálogo.
 - **localStorage:**
 
 | Chave | Grava | Lê |
@@ -81,7 +81,9 @@ Só exemplo hoje: NicheMap, SavedIdeas, apresentação, "Adicionar fonte". Atalh
 | `libretto.textSize`, `libretto.editorFont` | Ajustes | `settings/prefs.ts` (aplicado pelo App) |
 | `libretto.settings.aiMain`, `aiTasks`, `claudeModel` | Ajustes | `lib/ai.ts` |
 | `libretto.settings.activeProfile` | `lib/profile.ts` | idem |
-| `libretto.settings.sources`, `themeMode`, `shortcuts` | Ajustes | só Ajustes |
+| `libretto.settings.sources` | Ajustes | Ajustes, `research/api.ts` |
+| `libretto.settings.shortcuts` | Ajustes | `lib/shortcuts.ts` |
+| `libretto.settings.themeMode` | Ajustes | só Ajustes |
 
 ## 5. Rust (`src-tauri/src`)
 
@@ -91,7 +93,7 @@ Só exemplo hoje: NicheMap, SavedIdeas, apresentação, "Adicionar fonte". Atalh
 | `secrets.rs` | `secret_set/has/delete` | Ajustes (a chave nunca volta para a interface) |
 | `ai.rs` | `ai_status/start/cancel` | `lib/ai.ts`, Ajustes |
 | `youtube.rs` | `youtube_search/channel_videos/details/comments`, `outlier_multiplier` | `discover/api.ts` |
-| `research.rs` | `research_search` | `research/api.ts` |
+| `research.rs` | `research_search` (conectores fixos de todas as fontes da tabela + conector genérico GET/JSON do catálogo), `source_check` (busca curta de teste), `connector_test` | `research/api.ts`, `lib/connectors.ts` (Ajustes › Fontes) |
 | `proc.rs`, `lib.rs` | processos; registro dos comandos | os módulos acima |
 
 Comando novo: módulo → registrar em `lib.rs` → `lib/backend.ts`. Janela nova ou permissão: `capabilities/*.json`.

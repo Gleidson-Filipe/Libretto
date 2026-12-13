@@ -132,7 +132,22 @@ export const youtube = {
 export type Finding = { source: string; title: string; snippet: string; url: string };
 export type SearchResult = { findings: Finding[]; errors: { source: string; message: string }[] };
 
-export const research = {
-  search: (query: string, sources: string[], lang?: string): Promise<SearchResult> =>
-    inTauri ? invoke("research_search", { query, sources, lang }) : needsApp(),
+/** Conector criado em "Adicionar fonte" (só GET em JSON; ver research.rs). */
+export type Connector = {
+  id: string;
+  name: string;
+  purpose: string;
+  url: string;
+  results: string;
+  title: string;
+  snippet?: string;
+  link: string;
+  key_header?: string;
+  needs_key: boolean;
 };
+
+export const research = {
+  search: (query: string, sources: string[], lang?: string, custom?: Connector[]): Promise<SearchResult> =>
+    inTauri ? invoke("research_search", { query, sources, lang, custom }) : needsApp(),
+  testConnector: (connector: Connector, query: string): Promise<Finding[]> =>
+    inTauri ? invoke("connector_test", { connector, query }) : needsApp(),};

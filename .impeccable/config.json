@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-12-13T01:15:57.026Z",
+        "reason": "decisão do projeto registrada no CLAUDE.md/SPEC §4.14: Geist (UI) e Geist Mono (só números)"
+      }
+    ]
+  }
+}

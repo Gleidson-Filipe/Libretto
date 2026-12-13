@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { ArrowLeft, ChevronLeft, ChevronRight, LibraryBig, Minus, Palette, Play, Plus, Redo2, Scan, Sparkles, Square, Undo2, Wallpaper, X } from "lucide-react";
 import { appWindow } from "../../lib/window";
 import { Icon } from "./icons";
+import { hit } from "../../lib/shortcuts";
+import { ShaderBg, shaderCompiles } from "./ShaderBg";
 import { chapters, projectTitle, toolGroups, type BackgroundId, type StyleId, type ToolId } from "./data";
 import { Background, Cap1, Cap2, Cap3, Cap3Flow, Cap4, Cap5 } from "./canvases";
 import { SceneCanvas } from "./scene";
@@ -88,7 +90,7 @@ export default function PresentationWindow() {
   const [style, setStyle] = useState<StyleId>("noite");
   const [sceneStep, setSceneStep] = useState(3);
   const [after, setAfter] = useState<string>("palavra");
-  const [imported, setImported] = useState<{ name: string; url: string; kind: "image" | "video" | "shader" } | null>(null);
+  const [imported, setImported] = useState<{ name: string; url: string; kind: "image" | "video" | "shader"; code?: string } | null>(null);
 
   /* Desfazer/Refazer: valem para as escolhas de template, fundo e estilo. */
   type Snap = { template: string; bg: BackgroundId; style: StyleId };
@@ -143,8 +145,19 @@ export default function PresentationWindow() {
   function importFile(file: File) {
     const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : "shader";
     if (imported) URL.revokeObjectURL(imported.url);
+    if (kind === "shader") {
+      void file.text().then((code) => {
+        if (!shaderCompiles(code)) {
+          setImported({ name: `${file.name} não compilou`, url: "", kind });
+          return;
+        }
+        setImported({ name: file.name, url: URL.createObjectURL(file), kind, code });
+        record({ bg: "video" });
+      });
+      return;
+    }
     setImported({ name: file.name, url: URL.createObjectURL(file), kind });
-    if (kind !== "shader") record({ bg: "video" });
+    record({ bg: "video" });
   }
 
   useEffect(() => {
@@ -183,12 +196,15 @@ export default function PresentationWindow() {
     setStep(1);
     setPan({ x: 0, y: 0 });
   };
+  const goChapterRef = useRef(goChapter);
+  goChapterRef.current = goChapter;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, [contenteditable]")) return;
-      if (e.key === "Escape") {
+      // Atalhos de Ajustes › Atalhos (inclui as teclas de um passador de slides).
+      if (hit(e, "sair")) {
         if (presenting) setPresenting(false);
         else {
           setRight(null);
@@ -196,9 +212,41 @@ export default function PresentationWindow() {
         }
         return;
       }
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      if (hit(e, "apresentar")) {
+        e.preventDefault();
+        setPresenting(true);
+        return;
+      }
+      const ch = hit(e, "capitulo");
+      if (ch) {
+        e.preventDefault();
+        goChapterRef.current(ch.index === 0 ? 1 : -1);
+        return;
+      }
+      if (!presenting) {
+        const tools: [string, ToolId[]][] = [["selecionar", ["selecionar", "mao"]], ["texto", ["texto", "forma", "nota"]], ["conector", ["conector", "caneta"]]];
+        for (const [id, list] of tools) {
+          const h = hit(e, id);
+          if (h && list[h.index]) {
+            setTool(list[h.index]);
+            return;
+          }
+        }
+        if (hit(e, "biblioteca")) {
+          setLeft((v) => !v);
+          return;
+        }
+        if (hit(e, "enquadrar")) {
+          e.preventDefault();
+          setPan({ x: 0, y: 0 });
+          setZoom(80);
+          return;
+        }
+      }
+      const fwd = hit(e, "avancar");
+      if (!fwd && !hit(e, "voltar")) return;
       e.preventDefault();
-      const dir = e.key === "ArrowRight" ? 1 : -1;
+      const dir = fwd ? 1 : -1;
       // Na cena animada, → avança um passo e ← retrai; nas pontas, segue para a etapa vizinha.
       if (inScene && ((dir === 1 && sceneStep < 5) || (dir === -1 && sceneStep > 1))) {
         setSceneStep(sceneStep + dir);
@@ -478,10 +526,11 @@ function Minimap({ pan, zoom }: { pan: { x: number; y: number }; zoom: number })
 
 /* ---------- Canvas (RuhGu: r18, rebaixado) ---------- */
 
-type Media = { url: string; kind: "image" | "video" | "shader" } | null;
+type Media = { url: string; kind: "image" | "video" | "shader"; code?: string } | null;
 
-/** Fundo do canvas: o importado (imagem ou vídeo) entra no lugar de "Vídeo importado". */
+/** Fundo do canvas: o importado (imagem, vídeo ou shader) entra no lugar de "Vídeo importado". */
 function Backdrop({ bg, media }: { bg: BackgroundId; media: Media }) {
+  if (bg === "video" && media?.kind === "shader" && media.code) return <ShaderBg code={media.code} />;
   if (bg === "video" && media?.kind === "video") return <video className="ap-bg full ap-imported" src={media.url} autoPlay muted loop playsInline />;
   if (bg === "video" && media?.kind === "image") return <img className="ap-bg full ap-imported" src={media.url} alt="" />;
   return <Background id={bg} full />;
