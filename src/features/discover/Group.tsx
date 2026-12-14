@@ -1,4 +1,4 @@
-import { Plus, Dot, Layers, ArrowRight } from "lucide-react";
+import { Plus, Dot, Layers, ArrowRight, X } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { outliers } from "./data";
@@ -9,12 +9,15 @@ type Props = {
   kept: Set<string>;
   onKeep: (id: string, keep: boolean) => void;
   onPullSimilar: () => void;
+  /** Vídeos que entraram pelo "Puxar parecidos": só esses podem sair do grupo. */
+  pulled: string[];
+  onRemove: (id: string) => void;
   onCreateTitle: () => void;
   live: Live | null;
 };
 
 /** Pen: "Descobrir / Grupo — comparar e garimpar" (XSn83). */
-export function Group({ groupIds, kept, onKeep, onPullSimilar, onCreateTitle, live }: Props) {
+export function Group({ groupIds, kept, onKeep, onPullSimilar, pulled, onRemove, onCreateTitle, live }: Props) {
   const videos = groupIds.map((id) => (live?.videos ?? outliers).find((o) => o.id === id)!);
   const n = kept.size;
 
@@ -35,7 +38,14 @@ export function Group({ groupIds, kept, onKeep, onPullSimilar, onCreateTitle, li
           const isKept = kept.has(v.id);
           return (
             <article key={v.id} className={isKept ? "g-card" : "g-card out"}>
-              <img className="thumb" src={v.thumb} alt="" />
+              <span className="thumb-wrap">
+                <img className="thumb" src={v.thumb} alt="" />
+                {pulled.includes(v.id) && !isKept && (
+                  <button type="button" className="remove" aria-label={`Remover ${v.title} do grupo`} title="Remover do grupo" onClick={() => onRemove(v.id)}>
+                    <X />
+                  </button>
+                )}
+              </span>
               <h2>{v.title}</h2>
               <span className="source">
                 {v.channel} · {v.territory}

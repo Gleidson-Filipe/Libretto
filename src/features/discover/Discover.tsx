@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Map, Lightbulb } from "lucide-react";
 import { Pill } from "../../components/Pill";
 import { Outliers } from "./Outliers";
@@ -34,13 +34,14 @@ export function useDiscover() {
   const [titleView, setTitleView] = useState<TitleView>(startTitleView);
   const [searched, setSearched] = useState(startAhead || view.includes("nicho"));
   const [source, setSource] = useState<"atual" | "salvos">("atual");
-  const [selected, setSelected] = useState<Set<string>>(new Set(["o1", "o2", "o4", "o6"]));
-  const [saved, setSaved] = useState<Set<string>>(new Set(["o1"]));
+  // Seleção e salvos de exemplo do pen só com ?ver=.
+  const [selected, setSelected] = useState<Set<string>>(new Set(view ? ["o1", "o2", "o4", "o6"] : []));
+  const [saved, setSaved] = useState<Set<string>>(new Set(view ? ["o1"] : []));
   const [groupIds, setGroupIds] = useState<string[]>(startAhead ? ["o1", "o2", "o4", "o6"] : []);
   const [kept, setKept] = useState<Set<string>>(new Set(startAhead ? ["o1", "o2", "o4"] : []));
   const [titleOpen, setTitleOpen] = useState(startStep === "titulo" || startStep === "ficha");
-  const [candidates, setCandidates] = useState<Candidate[]>(seedCandidates);
-  const [chosenId, setChosenId] = useState("t1");
+  const [candidates, setCandidates] = useState<Candidate[]>(view ? seedCandidates : []);
+  const [chosenId, setChosenId] = useState(view ? "t1" : "");
   const [mapTab, setMapTab] = useState<MapTab>(startMapTab);
 
   const live = useLive();
@@ -52,13 +53,13 @@ export function useDiscover() {
     setTitleView("main");
     setSearched(false);
     setSource("atual");
-    setSelected(new Set(["o1", "o2", "o4", "o6"]));
-    setSaved(new Set(["o1"]));
+    setSelected(new Set());
+    setSaved(new Set());
     setGroupIds([]);
     setKept(new Set());
     setTitleOpen(false);
-    setCandidates(seedCandidates);
-    setChosenId("t1");
+    setCandidates([]);
+    setChosenId("");
     setMapTab("ancoras");
   }
 
@@ -84,6 +85,7 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
   const { step, setStep } = s;
   const { live } = s;
   const chosen = s.candidates.find((c) => c.id === s.chosenId) ?? s.candidates[0] ?? { id: "", title: "", tags: [], notes: [] };
+  const [pulled, setPulled] = useState<string[]>([]);
   const keptVideos = live.videos.filter((v) => s.groupIds.includes(v.id) && s.kept.has(v.id));
 
   const addAll = (list: typeof s.candidates) => {
@@ -114,6 +116,8 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
     const picked = live.videos.filter((o) => s.selected.has(o.id));
     const ids = picked.map((o) => o.id);
     if (live.live) live.read(picked);
+    readKey.current = ids.join(",");
+    setPulled([]);
     s.setGroupIds(ids);
     s.setKept(new Set(ids));
     setStep("grupo");
@@ -122,9 +126,36 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
   function pullSimilar() {
     const next = live.videos.find((o) => !s.groupIds.includes(o.id));
     if (!next) return;
+    setPulled((p) => [...p, next.id]);
     s.setGroupIds([...s.groupIds, next.id]);
     s.setKept(new Set([...s.kept, next.id]));
   }
+
+  function removeFromGroup(id: string) {
+    setPulled((p) => p.filter((x) => x !== id));
+    s.setGroupIds(s.groupIds.filter((x) => x !== id));
+    const next = new Set(s.kept);
+    next.delete(id);
+    s.setKept(next);
+  }
+
+  // O grupo mudou (puxou, tirou, manteve ou removeu): a leitura "em comum" é refeita sobre os mantidos.
+  const keptKey = keptVideos.map((v) => v.id).join(",");
+  const readKey = useRef("");
+  useEffect(() => {
+    if (step !== "grupo" || !live.live || !keptKey) return;
+    if (!readKey.current) {
+      readKey.current = keptKey;
+      return;
+    }
+    if (readKey.current === keptKey) return;
+    const t = setTimeout(() => {
+      readKey.current = keptKey;
+      live.read(keptVideos);
+    }, 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keptKey, step]);
 
   function goStep(id: "outliers" | "grupo" | "titulo") {
     if (id === "titulo") s.setTitleView("main");
@@ -158,12 +189,11 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
             fontSize={12.5}
             options={[
               { id: "atual", label: "Busca atual" },
-              { id: "salvos", label: "Salvos", count: 12 },
+              { id: "salvos", label: "Salvos", count: view ? 12 : s.saved.size },
             ]}
           />
         )}
         <div className="support">
-          <span className="label">Apoio</span>
           <button
             type="button"
             className={step === "mapa" ? "sp-on" : undefined}
@@ -212,6 +242,8 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
             s.setKept(next);
           }}
           onPullSimilar={pullSimilar}
+          pulled={pulled}
+          onRemove={removeFromGroup}
           live={live.live ? live : null}
           onCreateTitle={openTitle}
         />

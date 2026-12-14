@@ -145,6 +145,7 @@ export const sourceGroups: { name: string; sources: Source[] }[] = [
     sources: [
       { id: "yt-dlp", name: "yt-dlp", purpose: "outliers, comentários e transcrições", usage: "sem cota · atualizado há 2 dias", key: "embutido", on: true },
       { id: "youtube-api", name: "YouTube Data API", purpose: "busca oficial, mais estável", usage: "10 mil unidades por dia", key: "falta", on: false },
+      { id: "monid", name: "Monid", purpose: "reserva da busca no YouTube e conversas do Reddit", usage: "pago por chamada", key: "falta", on: false },
     ],
   },
   {

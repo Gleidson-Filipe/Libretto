@@ -1,6 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { Check, Star } from "lucide-react";
 
+/** Menu perto da beirada da janela: desloca para dentro, com 12 px de folga. */
+function keepInside(el: HTMLElement | null) {
+  if (!el) return;
+  el.style.translate = "";
+  const r = el.getBoundingClientRect();
+  const gap = 12;
+  let dx = 0;
+  if (r.right > window.innerWidth - gap) dx = window.innerWidth - gap - r.right;
+  if (r.left + dx < gap) dx = gap - r.left;
+  if (dx) el.style.translate = `${dx}px 0`;
+}
+
 export type Option = [value: number | string, label: string];
 
 /**
@@ -60,7 +72,7 @@ export function Choice({ className, label, value, options, onChange, children, f
         {children}
       </button>
       {open && (
-        <span className="choice-menu" role="group" aria-label={label}>
+        <span className="choice-menu" role="group" aria-label={label} ref={keepInside}>
           {top.length > 0 && (
             <>
               <span className="choice-head">Favoritos</span>

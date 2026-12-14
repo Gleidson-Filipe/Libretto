@@ -118,8 +118,27 @@ export type YtComment = { author: string; text: string; likes: number };
 
 const needsApp = <T>(): Promise<T> => Promise.reject(new Error("A coleta do YouTube só roda dentro do app (Tauri)."));
 
+export type ApiVideo = {
+  id: string; title: string; channel: string; channelId: string; views: number; likes: number; comments: number;
+  durationSecs: number; /** AAAA-MM-DD */ published: string; thumbnail: string;
+};
+export type ApiChannel = { id: string; subscribers: number; views: number; videos: number; uploads: string };
+
+/** YouTube Data API (números em lote, mediana do canal; busca só de reserva) e Monid (reserva paga). */
+export const ytApi = {
+  ready: (): Promise<boolean> => (inTauri ? invoke("yt_api_ready") : Promise.resolve(false)),
+  videos: (ids: string[]): Promise<ApiVideo[]> => (inTauri ? invoke("yt_videos", { ids }) : needsApp()),
+  channels: (ids: string[]): Promise<ApiChannel[]> => (inTauri ? invoke("yt_channels", { ids }) : needsApp()),
+  uploadViews: (uploads: string, limit = 15): Promise<number[]> => (inTauri ? invoke("yt_upload_views", { uploads, limit }) : needsApp()),
+  search: (query: string, limit: number, opts: { after?: string; region?: string; lang?: string }): Promise<string[]> =>
+    inTauri ? invoke("yt_api_search", { query, limit, ...opts }) : needsApp(),
+  monidSearch: (query: string): Promise<string[]> => (inTauri ? invoke("monid_youtube_search", { query }) : needsApp()),
+};
+
 export const youtube = {
-  search: (query: string, limit = 20): Promise<VideoHit[]> => (inTauri ? invoke("youtube_search", { query, limit }) : needsApp()),
+  /** Busca pelo yt-dlp (sem cota). `days`: só vídeos da última semana, mês ou ano; `region`/`lang`: YouTube de outro país. */
+  search: (query: string, limit = 20, opts: { days?: number; region?: string; lang?: string } = {}): Promise<VideoHit[]> =>
+    inTauri ? invoke("youtube_search", { query, limit, ...opts }) : needsApp(),
   channelVideos: (channelId: string, limit = 15): Promise<VideoHit[]> => (inTauri ? invoke("youtube_channel_videos", { channelId, limit }) : needsApp()),
   details: (id: string): Promise<VideoDetails> => (inTauri ? invoke("youtube_details", { id }) : needsApp()),
   comments: (id: string, limit = 60): Promise<YtComment[]> => (inTauri ? invoke("youtube_comments", { id, limit }) : needsApp()),

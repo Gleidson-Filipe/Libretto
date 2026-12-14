@@ -6,10 +6,11 @@ import {
 } from "./api";
 import { outliers, type Candidate, type Outlier } from "./data";
 import type { Ficha } from "./fichaTypes";
+import { ver } from "../../app/route";
 
 const start = {
   live: false,
-  videos: outliers,
+  videos: ver ? outliers : [],
   scanned: 0,
   channels: 0,
   common: null as string[] | null,
@@ -19,6 +20,8 @@ const start = {
   adaptation: null as Adaptation | null,
   ficha: null as Ficha | null,
   status: null as string | null,
+  /** Tema da última busca ("" = nicho todo). */
+  theme: "",
 };
 
 export function useLive() {
@@ -49,7 +52,7 @@ export function useLive() {
       setData(start);
     },
     search(theme: string) {
-      set({ live: true, videos: [], scanned: 0, channels: 0, common: null, raio: emptyRaio, others: null, picked: null, adaptation: null });
+      set({ live: true, theme, videos: [], scanned: 0, channels: 0, common: null, raio: emptyRaio, others: null, picked: null, adaptation: null });
       void run("Buscando…", async (j) => {
         const out = await searchOutliers(j, theme, filters, (status) => set({ status }));
         set({ videos: out.outliers, scanned: out.scanned, channels: out.channels });

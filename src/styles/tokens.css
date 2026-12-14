@@ -11,6 +11,7 @@
   --menu-on-shadow: #0000002e;
   --menu-check: #72c892;
   --menu-hover: #0000000a;
+  --range: #72c89229;
   color-scheme: light;
   --bg: #e3e4e1;
   --sunken: #dcddda;
@@ -78,6 +79,7 @@
   --menu-on-shadow: #00000080;
   --menu-check: #2d7549;
   --menu-hover: #ffffff0a;
+  --range: #72c89226;
   color-scheme: dark;
   --bg: #242523;
   --sunken: #20211f;

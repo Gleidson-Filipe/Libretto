@@ -210,14 +210,61 @@ fn parse_comments(json: &str) -> Vec<Comment> {
         .unwrap_or_default()
 }
 
-/// Busca rápida (sem data de publicação; a data vem de `youtube_details` só dos candidatos).
+fn url_encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            b' ' => "+".into(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in bytes.chunks(3) {
+        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            out.push(if i <= c.len() { T[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
+}
+
+/// Filtro `sp` da busca do YouTube: só vídeos e, se pedido, o período de envio (semana, mês, ano).
+fn search_filter(days: Option<u32>) -> String {
+    let date = match days {
+        Some(d) if d <= 7 => Some(3u8),
+        Some(d) if d <= 31 => Some(4),
+        Some(d) if d <= 366 => Some(5),
+        _ => None,
+    };
+    let bytes = match date {
+        Some(d) => vec![0x12, 0x04, 0x08, d, 0x10, 0x01],
+        None => vec![0x12, 0x02, 0x10, 0x01],
+    };
+    url_encode(&base64(&bytes))
+}
+
+/// Busca pela página de resultados do YouTube (sem cota). `days`: só vídeos enviados na última
+/// semana, mês ou ano (a busca sem filtro traz quase só vídeos antigos, que o período descartava).
+/// `region`/`lang`: país e idioma da página (gl/hl), para buscar o YouTube de outro país.
 #[tauri::command]
-pub async fn youtube_search(query: String, limit: Option<u32>) -> Result<Vec<VideoHit>, String> {
+pub async fn youtube_search(query: String, limit: Option<u32>, days: Option<u32>, region: Option<String>, lang: Option<String>) -> Result<Vec<VideoHit>, String> {
     let n = limit.unwrap_or(20).clamp(1, 50);
     let query = clean_query(&query)?;
+    let mut url = format!("https://www.youtube.com/results?search_query={}&sp={}", url_encode(&query), search_filter(days));
+    if let Some(r) = region.filter(|r| r.len() == 2 && r.chars().all(|c| c.is_ascii_alphabetic())) {
+        url.push_str(&format!("&gl={}", r.to_uppercase()));
+    }
+    if let Some(l) = lang.filter(|l| (2..=5).contains(&l.len()) && l.chars().all(|c| c.is_ascii_alphabetic() || c == '-')) {
+        url.push_str(&format!("&hl={l}"));
+    }
     let mut cmd = ytdlp();
-    cmd.args(["--flat-playlist", "--dump-json", "--no-warnings", "--skip-download", "--"]);
-    cmd.arg(format!("ytsearch{n}:{query}"));
+    cmd.args(["--flat-playlist", "--dump-json", "--no-warnings", "--skip-download", "--playlist-end"]);
+    cmd.arg(n.to_string());
+    cmd.arg("--").arg(url);
     Ok(run_lines(cmd, 90).await?.iter().filter_map(|l| parse_hit(l)).collect())
 }
 
@@ -301,6 +348,12 @@ mod tests {
         assert!(valid_channel("@mente.em-foco"));
         assert!(!valid_channel("UC/../x"));
         assert!(!valid_channel("@a/b"));
+    }
+
+    #[test]
+    fn builds_search_filter() {
+        assert_eq!(base64(&[0x12, 0x04, 0x08, 0x05, 0x10, 0x01]), "EgQIBRAB");
+        assert_eq!(search_filter(None), "EgIQAQ%3D%3D");
     }
 
     #[test]

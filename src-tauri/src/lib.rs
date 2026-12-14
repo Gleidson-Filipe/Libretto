@@ -6,6 +6,7 @@ mod reader;
 mod research;
 mod secrets;
 mod usage;
+mod ytapi;
 mod youtube;
 
 use tauri::Manager;
@@ -84,6 +85,12 @@ pub fn run() {
       ai::ai_start,
       ai::ai_cancel,
       youtube::youtube_search,
+      ytapi::yt_api_ready,
+      ytapi::yt_videos,
+      ytapi::yt_channels,
+      ytapi::yt_upload_views,
+      ytapi::yt_api_search,
+      ytapi::monid_youtube_search,
       youtube::youtube_channel_videos,
       youtube::youtube_details,
       youtube::youtube_comments,

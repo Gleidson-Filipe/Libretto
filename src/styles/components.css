@@ -347,7 +347,7 @@
   flex-wrap: wrap;
 }
 
-/* "Apoio": gap 4 */
+/* Mapa do nicho e Ideias salvas (rótulo "Apoio" retirado a pedido do usuário, 2026-12-14): gap 4 */
 .support {
   display: flex;
   align-items: center;
@@ -759,6 +759,20 @@
 .empty-state svg { width: 28px; height: 28px; color: var(--text-3); }
 .empty-state h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text-1); }
 .empty-state p { margin: 0; max-width: 460px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+/* Busca em andamento: barrinha correndo, como na tela de abertura. */
+.loading-state .load-bar {
+  position: relative; width: 160px; height: 4px; margin-bottom: 8px;
+  border-radius: 999px; background: var(--bg); box-shadow: var(--inset-3); overflow: hidden;
+}
+.loading-state .load-bar::after {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  border-radius: inherit; background: var(--evidence);
+  animation: load-run 1.2s ease-in-out infinite;
+}
+@keyframes load-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-state .load-bar::after { animation-duration: 3s; }
+}
 
 /* Pen: "Erro de IA" (linha 8 · Estados): cartão em relevo, título âmbar, Tentar de novo + Trocar a IA */
 .ai-error {

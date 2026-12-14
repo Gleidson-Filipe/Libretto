@@ -100,7 +100,7 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   /* folga para o relevo da linha aberta */
   margin: 0 -8px -8px;
   padding: 0 8px 8px;

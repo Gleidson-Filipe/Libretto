@@ -1,0 +1,276 @@
+//! YouTube Data API (chave em Ajustes › Fontes) e Monid, usados pelos Outliers.
+//!
+//! Divisão do trabalho (SPEC §4.14, filtros dos Outliers): a **busca** fica com o yt-dlp, que não
+//! gasta cota; a API só completa os números em lote (videos.list e channels.list: 1 unidade a cada
+//! 50 itens, da cota geral de 10 mil por dia) e mede a mediana do canal (playlistItems + videos.list).
+//! A busca da API (search.list, cota própria de 100 por dia) e a do Monid (pago por chamada) só
+//! entram quando o yt-dlp falha.
+use serde::Serialize;
+use std::time::Duration;
+
+use crate::secrets;
+
+const API: &str = "https://www.googleapis.com/youtube/v3";
+
+fn client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder().timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())
+}
+
+fn key() -> Result<String, String> {
+    secrets::get("youtube-api").ok_or_else(|| "falta a chave da YouTube Data API".into())
+}
+
+async fn get(path: &str, query: &[(&str, String)]) -> Result<serde_json::Value, String> {
+    let key = key()?;
+    let resp = client()?
+        .get(format!("{API}/{path}"))
+        .query(query)
+        .query(&[("key", key)])
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = resp.status();
+    let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        let msg = v["error"]["message"].as_str().unwrap_or("erro da API do YouTube");
+        return Err(if status.as_u16() == 403 && msg.to_lowercase().contains("quota") { "a cota da API do YouTube acabou hoje".into() } else { msg.to_string() });
+    }
+    Ok(v)
+}
+
+fn n(v: &serde_json::Value) -> u64 {
+    v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())).unwrap_or(0)
+}
+
+/// Duração ISO 8601 da API ("PT1H2M3S") em segundos.
+fn iso_secs(s: &str) -> u64 {
+    let mut total = 0u64;
+    let mut cur = 0u64;
+    let mut in_time = false;
+    for c in s.chars() {
+        match c {
+            '0'..='9' => cur = cur * 10 + u64::from(c as u8 - b'0'),
+            'T' => in_time = true,
+            'D' => { total += cur * 86_400; cur = 0 }
+            'H' if in_time => { total += cur * 3_600; cur = 0 }
+            'M' if in_time => { total += cur * 60; cur = 0 }
+            'S' if in_time => { total += cur; cur = 0 }
+            _ => cur = 0,
+        }
+    }
+    total
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiVideo {
+    id: String,
+    title: String,
+    channel: String,
+    channel_id: String,
+    views: u64,
+    likes: u64,
+    comments: u64,
+    duration_secs: u64,
+    /// AAAA-MM-DD
+    published: String,
+    thumbnail: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiChannel {
+    id: String,
+    subscribers: u64,
+    views: u64,
+    videos: u64,
+    uploads: String,
+}
+
+fn valid_id(id: &str, len: usize) -> bool {
+    id.len() == len && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// A chave da API está no cofre?
+#[tauri::command]
+pub fn yt_api_ready() -> bool {
+    secrets::get("youtube-api").is_some()
+}
+
+/// Números, duração e data de até centenas de vídeos, 50 por chamada.
+#[tauri::command]
+pub async fn yt_videos(ids: Vec<String>) -> Result<Vec<ApiVideo>, String> {
+    let ids: Vec<String> = ids.into_iter().filter(|i| valid_id(i, 11)).collect();
+    let mut out = Vec::new();
+    for chunk in ids.chunks(50) {
+        let v = get("videos", &[("part", "snippet,statistics,contentDetails".into()), ("id", chunk.join(",")), ("maxResults", "50".into())]).await?;
+        for it in v["items"].as_array().into_iter().flatten() {
+            let sn = &it["snippet"];
+            let st = &it["statistics"];
+            let th = &sn["thumbnails"];
+            out.push(ApiVideo {
+                id: it["id"].as_str().unwrap_or_default().into(),
+                title: sn["title"].as_str().unwrap_or_default().into(),
+                channel: sn["channelTitle"].as_str().unwrap_or_default().into(),
+                channel_id: sn["channelId"].as_str().unwrap_or_default().into(),
+                views: n(&st["viewCount"]),
+                likes: n(&st["likeCount"]),
+                comments: n(&st["commentCount"]),
+                duration_secs: iso_secs(it["contentDetails"]["duration"].as_str().unwrap_or_default()),
+                published: sn["publishedAt"].as_str().unwrap_or_default().chars().take(10).collect(),
+                thumbnail: [&th["medium"], &th["high"], &th["default"]].iter().find_map(|t| t["url"].as_str()).unwrap_or_default().into(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Inscritos, views totais e playlist de envios dos canais, 50 por chamada.
+#[tauri::command]
+pub async fn yt_channels(ids: Vec<String>) -> Result<Vec<ApiChannel>, String> {
+    let ids: Vec<String> = ids.into_iter().filter(|i| valid_id(i, 24) && i.starts_with("UC")).collect();
+    let mut out = Vec::new();
+    for chunk in ids.chunks(50) {
+        let v = get("channels", &[("part", "statistics,contentDetails".into()), ("id", chunk.join(",")), ("maxResults", "50".into())]).await?;
+        for it in v["items"].as_array().into_iter().flatten() {
+            let st = &it["statistics"];
+            out.push(ApiChannel {
+                id: it["id"].as_str().unwrap_or_default().into(),
+                subscribers: if st["hiddenSubscriberCount"].as_bool() == Some(true) { 0 } else { n(&st["subscriberCount"]) },
+                views: n(&st["viewCount"]),
+                videos: n(&st["videoCount"]),
+                uploads: it["contentDetails"]["relatedPlaylists"]["uploads"].as_str().unwrap_or_default().into(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Views dos últimos envios de um canal (para a mediana): 2 unidades.
+#[tauri::command]
+pub async fn yt_upload_views(uploads: String, limit: Option<u32>) -> Result<Vec<u64>, String> {
+    if !uploads.starts_with("UU") || !valid_id(&uploads, 24) {
+        return Err("playlist inválida".into());
+    }
+    let max = limit.unwrap_or(15).clamp(3, 50).to_string();
+    let pl = get("playlistItems", &[("part", "contentDetails".into()), ("playlistId", uploads), ("maxResults", max)]).await?;
+    let ids: Vec<String> = pl["items"].as_array().into_iter().flatten().filter_map(|i| i["contentDetails"]["videoId"].as_str().map(String::from)).collect();
+    if ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let v = get("videos", &[("part", "statistics".into()), ("id", ids.join(","))]).await?;
+    Ok(v["items"].as_array().into_iter().flatten().map(|i| n(&i["statistics"]["viewCount"])).collect())
+}
+
+/// Busca da API (reserva): gasta 1 das 100 buscas do dia. Devolve só os ids.
+#[tauri::command]
+pub async fn yt_api_search(query: String, limit: Option<u32>, after: Option<String>, region: Option<String>, lang: Option<String>) -> Result<Vec<String>, String> {
+    let mut q = vec![
+        ("part", "id".to_string()),
+        ("type", "video".into()),
+        ("q", query.chars().take(200).collect()),
+        ("maxResults", limit.unwrap_or(25).clamp(1, 50).to_string()),
+    ];
+    if let Some(a) = after.filter(|a| a.len() == 10) {
+        q.push(("publishedAfter", format!("{a}T00:00:00Z")));
+    }
+    if let Some(r) = region.filter(|r| r.len() == 2) {
+        q.push(("regionCode", r.to_uppercase()));
+    }
+    if let Some(l) = lang.filter(|l| (2..=5).contains(&l.len())) {
+        q.push(("relevanceLanguage", l));
+    }
+    let v = get("search", &q).await?;
+    crate::usage::spend("youtube-api");
+    Ok(v["items"].as_array().into_iter().flatten().filter_map(|i| i["id"]["videoId"].as_str().map(String::from)).collect())
+}
+
+/* ───── Monid (pago por chamada; saldo em /v1/wallet/balance) ───── */
+
+pub const MONID: &str = "https://api.monid.ai";
+
+/// Roda um endpoint do catálogo do Monid. Provedores assíncronos devolvem `runId`: espera o fim.
+pub async fn monid_run(provider: &str, endpoint: &str, input: serde_json::Value) -> Result<serde_json::Value, String> {
+    let key = secrets::get("monid").ok_or("falta a chave do Monid")?;
+    let c = reqwest::Client::builder().timeout(Duration::from_secs(60)).build().map_err(|e| e.to_string())?;
+    let resp = c
+        .post(format!("{MONID}/v1/run"))
+        .bearer_auth(&key)
+        .json(&serde_json::json!({"provider": provider, "endpoint": endpoint, "input": input}))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = resp.status().as_u16();
+    let mut v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    if status == 402 {
+        return Err("o saldo do Monid acabou".into());
+    }
+    if status >= 400 {
+        return Err(v["error"]["message"].as_str().or(v["message"].as_str()).unwrap_or("erro do Monid").to_string());
+    }
+    if status == 202 {
+        let id = v["runId"].as_str().ok_or("o Monid não devolveu o andamento")?.to_string();
+        for _ in 0..30 {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            v = c.get(format!("{MONID}/v1/runs/{id}")).bearer_auth(&key).send().await.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())?;
+            let state = v["status"].as_str().unwrap_or_default().to_lowercase();
+            if state.contains("fail") || state.contains("error") {
+                return Err("o Monid não conseguiu completar a busca".into());
+            }
+            if state.contains("succe") || state.contains("complete") || state == "done" {
+                break;
+            }
+        }
+    }
+    crate::usage::spend("monid");
+    Ok(v)
+}
+
+/// Todos os objetos do JSON, em qualquer nível.
+pub fn objects(v: &serde_json::Value, out: &mut Vec<serde_json::Value>) {
+    match v {
+        serde_json::Value::Object(o) => {
+            out.push(v.clone());
+            o.values().for_each(|c| objects(c, out));
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|c| objects(c, out)),
+        _ => {}
+    }
+}
+
+/// Busca de vídeos pelo Monid (última reserva). Devolve os ids; os números vêm da API ou do yt-dlp.
+#[tauri::command]
+pub async fn monid_youtube_search(query: String) -> Result<Vec<String>, String> {
+    let v = monid_run("litescrape", "/youtube/search", serde_json::json!({"query": query.chars().take(200).collect::<String>()})).await?;
+    let mut all = Vec::new();
+    objects(&v, &mut all);
+    let mut ids: Vec<String> = Vec::new();
+    for o in all {
+        let id = ["video_id", "videoId", "id"].iter().find_map(|k| o[*k].as_str()).unwrap_or_default();
+        if valid_id(id, 11) && !ids.iter().any(|i| i == id) {
+            ids.push(id.to_string());
+        }
+    }
+    Ok(ids)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_iso_durations() {
+        assert_eq!(iso_secs("PT1H2M3S"), 3723);
+        assert_eq!(iso_secs("PT45S"), 45);
+        assert_eq!(iso_secs("P1DT1M"), 86_460);
+        assert_eq!(iso_secs(""), 0);
+    }
+
+    #[test]
+    fn finds_nested_ids() {
+        let v = serde_json::json!({"data": {"videos_results": [{"video_id": "yTLQn9K_kH0", "title": "a"}, {"id": "x"}]}});
+        let mut all = Vec::new();
+        objects(&v, &mut all);
+        assert!(all.iter().any(|o| o["video_id"] == "yTLQn9K_kH0"));
+    }
+}

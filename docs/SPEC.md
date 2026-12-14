@@ -637,6 +637,17 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 
 **Filtros dos Outliers (2026-12-08):** período (1, 3, **6** ou 12 meses), views (mil, **10 mil**, 50 mil, 100 mil), multiplicador mínimo (3, **5**, 10, 20×) e ordem (**multiplicador**, views, mais recentes). Apertar vale na hora; para ampliar, "Buscar de novo".
 
+**Filtros dos Outliers, ampliados (decisão de 2026-12-14; desenho escolhido: variação A, "tudo à mostra", quadros `Teste filtros — A` no OpenPencil, y=18800 claro / y=19800 escuro).** Abaixo do campo de busca, todos os filtros em botões com ícone, nome e valor, em até duas linhas; "Ordenar por" fica na linha do resumo, acima da lista. Datas abre um menu com atalhos à esquerda e, à direita, os campos De/Até e o calendário do mês (pontas do período na tecla cheia, dias do meio na faixa verde, que começa e termina no meio da ponta; 6 px entre as semanas para as pontas não se encostarem).
+- **Formato** (Todos / Longo / Short): no YouTube, que aceita os dois; nas redes só de Short o filtro não aparece.
+- **Duração:** Qualquer, menos de 5 min, 5–15, 15–60, mais de 1 h.
+- **Inscritos do canal** e **Views do canal**: dois filtros separados, cada um por faixa. Cruzados, mostram se o canal tem constância (views totais contra inscritos), porque um outlier isolado sozinho não diz nada.
+- **Datas:** um seletor de datas fácil de entender (de / até, com atalhos de período dentro dele). O nome "filtros rápidos" não serve.
+- **País** (só país; o idioma sai, porque vem do país, decisão de 2026-12-14): escolher um país busca o conteúdo daquele lugar mesmo com o termo digitado em outra língua (canal em inglês explorando o nicho russo: o termo é traduzido e a busca vai para o YouTube russo). **Global** busca em toda parte, com prioridade ao idioma do perfil. Isso reverte o "sem filtro de idioma" de 2026-12-01.
+- **Ordenar por:** a posição (junto dos filtros ou separado) se decide no desenho.
+- **Quantidade** de resultados fica de fora: o app decide.
+
+**Divisão da busca (2026-12-14, para poupar a cota da API):** a **busca** é sempre do yt-dlp (página de resultados do YouTube com o filtro de período e o país, sem cota). Com a chave da YouTube Data API, a API só completa em lote os números, a data e a duração (1 unidade a cada 50 vídeos), os inscritos e as views dos canais (1 a cada 50) e a mediana de cada canal (2 unidades), o que tira a etapa lenta de conferir datas uma a uma. Sem chave, tudo pelo yt-dlp, e os filtros de canal não reprovam ninguém (o dado não existe). A busca da API (cota própria de 100 por dia) e a do **Monid** (pago por chamada) só entram se o yt-dlp não responder. Na Pesquisa, o Monid traz o que se discute no Reddit sobre o assunto. O saldo do Monid vem da carteira (`/v1/wallet/balance`).
+
 #### Estados de vazio, erro e cota (decididos em 2026-12-13)
 Desenhados no `LibrettoDesign.fig`, linha **8 · Estados**, nos dois temas, e já no código:
 - **Vazio** = área rebaixada no lugar da lista, com ícone, título e uma frase que diz de onde o conteúdo vem; sem botão repetido (a ação já está na tela). Telas: **Projetos** ("Nenhum projeto ainda"), **Outliers** ("Nenhum outlier com esses filtros", com os filtros atuais na frase; filtros e "Buscar de novo" continuam), **Ideias salvas** ("Nenhuma ideia salva", contagens em 0) e **Mapa do nicho** ("O mapa ainda não tem dados": âncoras e apostas do nicho e, ao lado, os formatos em alta).

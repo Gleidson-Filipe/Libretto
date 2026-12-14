@@ -42,7 +42,9 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `lib/aiPatterns.ts` | detector anti-IA do Briefing e do Editor |
 | `components/Button.tsx` | quase todas as telas |
 | `components/Pill.tsx` | Descobrir, Tópicos, Pesquisa, Roteiro, Ajustes |
-| `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; ordenar do Mapa; origem das Ideias; "Rodar um revisor…" do Roteiro; `ChannelSwitch`; Idioma e seletores de IA em Ajustes |
+| `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; ordenar do Mapa; origem das Ideias; "Rodar um revisor…" do Roteiro; `ChannelSwitch`; Idioma e seletores de IA em Ajustes; `keepInside` empurra o menu para dentro da janela (vale para todos) |
+| `discover/Discover.tsx` → grupo | `pulled` (vídeos do "Puxar parecidos", removíveis pelo × só quando em Tirar); mudou o conjunto mantido → `live.read` de novo (0,9 s) e o "em comum" se refaz |
+| `discover/Title.tsx` → carregando | cartões `.t-loading` (raio-x e candidatos); "Gerar mais" com estado próprio (`asked`) e aviso `.more-error` |
 | `components/ChannelSwitch.tsx` (troca de perfil no topo dos painéis) | painel do Descobrir, painel de Projetos; chama `setActiveProfile` |
 | `components/YoutubeIcon.tsx` | Projetos, Ajustes |
 | `components/EmptyState.tsx` (estado vazio, classe `.empty-state`) | Projetos, Outliers sem resultado, Ideias salvas, Mapa do nicho |
@@ -95,7 +97,9 @@ Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O Niche
 | `db.rs` | `db_put/get/list/delete` | `projectDoc`, `profile` |
 | `secrets.rs` | `secret_set/has/delete` | Ajustes (a chave nunca volta para a interface) |
 | `ai.rs` | `ai_status/start/cancel` | `lib/ai.ts`, Ajustes |
-| `youtube.rs` | `youtube_search/channel_videos/details/comments`, `outlier_multiplier`; `keep_updated` (copia o yt-dlp embutido para a pasta de dados e roda `-U` 1×/dia) | `discover/api.ts`; `lib.rs` (setup) |
+| `youtube.rs` | `youtube_search` (página de resultados com `sp` de período + `gl`/`hl` do país), `channel_videos/details/comments`, `outlier_multiplier`; `keep_updated` (copia o yt-dlp embutido para a pasta de dados e roda `-U` 1×/dia) | `discover/api.ts`; `lib.rs` (setup) |
+| `ytapi.rs` | YouTube Data API em lote: `yt_videos` (números, data, duração; 50 por chamada), `yt_channels` (inscritos, views, envios), `yt_upload_views` (mediana), `yt_api_search` (reserva, gasta 1 das 100 buscas/dia); Monid: `monid_run`, `monid_youtube_search` (última reserva) | `discover/api.ts` `searchOutliers` (via `ytApi` em `lib/backend.ts`); `research.rs` (`monid_reddit`); `usage.rs` (saldo da carteira do Monid) |
+| `discover/filters.ts` | tipo `Filters`, opções e faixas, `passes` (filtra na hora), `dateWindow`/`searchDays`, países (gl, hl, língua da tradução) | `Outliers.tsx` (barra de filtros), `DatesFilter.tsx` (calendário), `api.ts` (busca) |
 | `research.rs` | `research_search` (conectores fixos + genérico; busca do Firecrawl na nuvem só se as outras vierem vazias; `enrich` lê até 4 páginas da web pelo `reader.rs` quando a linha Firecrawl está ligada), `source_check` (teste; Firecrawl sem chave lê wikipedia.org localmente, com chave confere o saldo), `connector_test`. `run_source` repete 1× em erro de rede; `pace` põe GDELT (5,5 s) e Semantic Scholar (1,2 s) em fila. World Bank = API Data360; OWID = `/api/search` | `research/api.ts`, `lib/connectors.ts` (Ajustes › Fontes) |
 | `reader.rs` | Firecrawl Local: sobe `firecrawl-local serve` (127.0.0.1:3002) sob demanda, `read(url)` → markdown, `excerpt`, `stop()` no `RunEvent::Exit`; comandos `page_read`, `reader_status` | `research.rs`; `lib/connectors.ts` `readerLocal()` (linha Firecrawl de Ajustes) |
 | `usage.rs` | créditos das fontes com cota: `spend`/`spend_amount` a cada busca (arquivo `uso-fontes.json` na pasta de dados; evento `source-usage`), `source_usage` com saldo real (OpenAlex, Firecrawl, Tavily, Serper; YouTube via `google.rs`) | `research.rs` (`run_source`, `exa`, `serper`); coluna "Uso do mês" em Ajustes › Fontes (`sourceUsage`, `onUsage`) |

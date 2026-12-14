@@ -693,12 +693,32 @@ async fn youtube_api(q: &str) -> Result<Vec<Finding>, String> {
     Ok(map_items(&v["items"], "YouTube Data API", "snippet.title", "snippet.channelTitle", "https://www.youtube.com/watch?v={id.videoId}"))
 }
 
+/// Monid na Pesquisa: o que as pessoas discutem no Reddit sobre o assunto (litescrape, pago por chamada).
+async fn monid_reddit(q: &str) -> Result<Vec<Finding>, String> {
+    let v = crate::ytapi::monid_run("litescrape", "/reddit/search", serde_json::json!({"query": q})).await?;
+    let mut all = Vec::new();
+    crate::ytapi::objects(&v, &mut all);
+    Ok(all
+        .iter()
+        .filter_map(|p| {
+            let title = p["title"].as_str()?.trim();
+            let link = ["permalink", "url", "link"].iter().find_map(|k| p[*k].as_str())?;
+            let url = if link.starts_with('/') { format!("https://www.reddit.com{link}") } else { link.to_string() };
+            let sub = p["subreddit"].as_str().map(|s| format!("r/{}", s.trim_start_matches("r/"))).unwrap_or_default();
+            let body = ["selftext", "body", "text", "description"].iter().find_map(|k| p[*k].as_str()).unwrap_or_default();
+            let snippet: String = [sub.as_str(), body].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ").chars().take(400).collect();
+            (!title.is_empty()).then(|| Finding { source: "Reddit (Monid)".into(), title: title.into(), snippet, url })
+        })
+        .take(5)
+        .collect())
+}
+
 /// Erro de rede (a fonte não respondeu ou caiu no meio): tenta mais uma vez e, se falhar de novo,
 /// troca a mensagem técnica do reqwest por uma frase curta.
 async fn run_source(id: &str, q: &str, lang: &str, custom: Option<Connector>) -> Result<Vec<Finding>, String> {
     let r = run_source_retry(id, q, lang, custom.clone()).await;
     // Exa e Serper registram o custo informado na própria resposta.
-    if r.is_ok() && custom.is_none() && id != "exa" && id != "serper" {
+    if r.is_ok() && custom.is_none() && id != "exa" && id != "serper" && id != "monid" {
         crate::usage::spend(id);
     }
     r
@@ -741,6 +761,7 @@ async fn run_source_once(id: &str, q: &str, lang: &str, custom: Option<Connector
         "owid" => owid(q).await,
         "ibge" => ibge(q).await,
         "youtube-api" => youtube_api(q).await,
+        "monid" => monid_reddit(q).await,
         other => Err(format!("fonte sem conector: {other}")),
     }
 }
@@ -755,6 +776,12 @@ pub async fn source_check(id: String, custom: Option<Connector>) -> Result<usize
             return Ok(usize::from(!md.is_empty()));
         };
         read_json(client()?.get("https://api.firecrawl.dev/v2/team/credit-usage").bearer_auth(key).send().await.map_err(|e| e.to_string())?).await?;
+        return Ok(1);
+    }
+    if id == "monid" && custom.is_none() {
+        // Pago por chamada: confere a chave pelo saldo da carteira, sem gastar.
+        let key = need_key("monid")?;
+        read_json(client()?.get(format!("{}/v1/wallet/balance", crate::ytapi::MONID)).bearer_auth(key).send().await.map_err(|e| e.to_string())?).await?;
         return Ok(1);
     }
     run_source(&id, "sleep", "pt", custom).await.map(|f| f.len())

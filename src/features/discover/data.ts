@@ -6,6 +6,11 @@ export type Outlier = {
   /** Só nos resultados reais, para os filtros e a ordenação. */
   viewCount?: number;
   days?: number;
+  /** AAAA-MM-DD, duração e números do canal (só quando a fonte informa). */
+  date?: string;
+  durationSecs?: number;
+  subs?: number;
+  channelViews?: number;
   id: string;
   title: string;
   channel: string;

@@ -153,6 +153,23 @@ function Main({
   const [editing, setEditing] = useState<string | null>(null);
   const [own, setOwn] = useState("");
   const audience = live?.raio.audience ?? exampleAudience;
+  // "Gerar mais": fica em andamento até a lista crescer ou o pedido terminar.
+  const [asked, setAsked] = useState<number | null>(null);
+  const [moreError, setMoreError] = useState("");
+  const moreBusy = asked !== null && !!live?.status && candidates.length === asked;
+  useEffect(() => {
+    if (asked === null) return;
+    if (candidates.length > asked) {
+      setAsked(null);
+      setMoreError("");
+    } else if (!live?.status) {
+      setAsked(null);
+      setMoreError("Não vieram títulos novos. Tente de novo ou marque outros sinais do público.");
+    } else if (!live.status.endsWith("…")) {
+      setAsked(null);
+      setMoreError(live.status);
+    }
+  }, [asked, candidates.length, live?.status]);
 
   return (
     <>
@@ -173,6 +190,13 @@ function Main({
             <h2>O que o público diz</h2>
             <span>raio-x do grupo</span>
           </div>
+          {live?.status && audience.length === 0 && (
+            <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
+              <span className="load-bar" aria-hidden="true" />
+              <h3>Lendo os comentários</h3>
+              <p>O que o público pede aparece aqui.</p>
+            </div>
+          )}
           {audience.map((a) => {
             const on = marked.has(a.id);
             return (
@@ -196,7 +220,13 @@ function Main({
             <span>outro nicho → o seu</span>
           </div>
           <button type="button" className="other-video" onClick={() => onView("dobra")}>
-            <img src={live ? (live.picked?.thumb ?? "") : dobraThumb} alt="" />
+            {live && !live.picked ? (
+              <span className="no-thumb" aria-hidden="true">
+                <Search />
+              </span>
+            ) : (
+              <img src={live ? live.picked!.thumb : dobraThumb} alt="" />
+            )}
             <span className="text">
               <span className="t">{live ? (live.picked?.title ?? "Procurar um vídeo de outro nicho") : "Why I quit hustle culture"}</span>
               <span className="m">{live ? (live.picked ? `${live.picked.niche} · ${live.picked.mult}×` : "") : "Finanças pessoais · 48× · salvo"}</span>
@@ -214,10 +244,25 @@ function Main({
         <section className="candidates">
           <div className="col-head">
             <h2>Títulos candidatos</h2>
-            <Button size="chip" icon={<Sparkles />} onClick={onMore}>
-              Gerar mais
+            <Button
+              size="chip"
+              icon={<Sparkles />}
+              disabled={moreBusy}
+              onClick={() => {
+                setAsked(candidates.length);
+                onMore();
+              }}
+            >
+              {moreBusy ? "Gerando…" : "Gerar mais"}
             </Button>
           </div>
+          {live?.status && candidates.length === 0 && (
+            <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
+              <span className="load-bar" aria-hidden="true" />
+              <h3>Criando os títulos candidatos</h3>
+              <p>{live.status}</p>
+            </div>
+          )}
           {candidates.map((c) => {
             const isOn = c.id === chosen.id;
             return (
@@ -265,6 +310,18 @@ function Main({
               </div>
             );
           })}
+          {moreBusy && (
+            <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
+              <span className="load-bar" aria-hidden="true" />
+              <h3>Criando mais candidatos</h3>
+              <p>Os novos entram nesta lista, abaixo dos que já existem.</p>
+            </div>
+          )}
+          {moreError && (
+            <p className="more-error" role="alert">
+              <TriangleAlert /> {moreError}
+            </p>
+          )}
           <label className="own-title">
             <PenLine />
             <input

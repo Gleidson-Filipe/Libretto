@@ -46,10 +46,13 @@ fn plan(id: &str) -> Option<Plan> {
         "firecrawl" => Plan { limit: 1_000.0, unit: "créditos", period: Period::Month, cost: 1.0 },
         "serper" => Plan { limit: 2_500.0, unit: "buscas", period: Period::Once, cost: 1.0 },
         "openalex" => Plan { limit: 1.0, unit: "US$", period: Period::Day, cost: 0.001 },
+        // Monid: carteira paga por chamada (US$ 0,00015 por busca no litescrape); o limite é o
+        // gasto do mês + o saldo que a carteira informa.
+        "monid" => Plan { limit: 5.0, unit: "US$", period: Period::Month, cost: 0.00015 },
         _ => return None,
     })
 }
-const PAID: [&str; 6] = ["youtube-api", "tavily", "exa", "firecrawl", "serper", "openalex"];
+const PAID: [&str; 7] = ["youtube-api", "tavily", "exa", "firecrawl", "serper", "openalex", "monid"];
 
 /// Data de hoje em UTC (ano, mês, dia), sem dependências.
 fn today(offset_hours: i64) -> (i64, u32, u32) {
@@ -147,6 +150,7 @@ async fn real(id: &str, key: &str) -> Option<(f64, f64)> {
         "tavily" => c.get("https://api.tavily.com/usage").bearer_auth(key).send().await.ok()?.json().await.ok()?,
         "youtube-api" => return crate::google::youtube_quota(key).await,
         "serper" => c.get("https://google.serper.dev/account").header("X-API-KEY", key).send().await.ok()?.json().await.ok()?,
+        "monid" => c.get(format!("{}/v1/wallet/balance", crate::ytapi::MONID)).bearer_auth(key).send().await.ok()?.json().await.ok()?,
         _ => return None,
     };
     // Campos conferidos na documentação de cada API (2026-12-14).
@@ -175,6 +179,12 @@ async fn real(id: &str, key: &str) -> Option<(f64, f64)> {
             let left = num(&v, "balance")?;
             let limit = 2_500f64.max(left);
             Some((limit - left, limit))
+        }
+        // GET /v1/wallet/balance → balance.value (US$)
+        "monid" => {
+            let left = num(&v["balance"], "value").or_else(|| v["balance"].as_f64())?;
+            let used = plan("monid").map_or(0.0, |p| counted("monid", &p));
+            Some((used, used + left))
         }
         _ => None,
     }

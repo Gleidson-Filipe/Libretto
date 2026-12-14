@@ -1,6 +1,7 @@
 // Ligação do Descobrir com o yt-dlp e a IA (SPEC §4.3). Os dados de exemplo continuam em data.ts.
 import { parseJson, runAi } from "../../lib/ai";
-import { youtube, type AiHandle, type VideoHit, type YtComment } from "../../lib/backend";
+import { youtube, ytApi, type AiHandle, type VideoHit, type YtComment } from "../../lib/backend";
+import { countryOf, dateWindow, passes, searchDays, type Filters } from "./filters";
 import { activeProfile, type Profile } from "../../lib/profile";
 import {
   audience, commentTypes, ficha as seedFicha, groupFilters, requests,
@@ -117,21 +118,33 @@ export function fallbackQueries(p: Profile, theme: string): Query[] {
     .map((q) => ({ territory: q, q }));
 }
 
-async function buildQueries(job: Job, p: Profile, theme: string): Promise<Query[]> {
+async function buildQueries(job: Job, p: Profile, theme: string, country?: { name: string; language: string }): Promise<Query[]> {
+  // Método do Faraday: muitas buscas curtas e amplas, por territórios × ângulos, mais nichos vizinhos.
+  const angles = "tema, resultado desejado, dor, opinião contrária, história pessoal, transformação, mecanismo, identidade";
   const wanted = theme
-    ? `O criador digitou o tema “${theme}”. Gere 4 buscas em torno dele, com ângulos diferentes.`
-    : "Gere 8 buscas que cubram o nicho inteiro, em territórios diferentes.";
+    ? `O criador digitou o tema “${theme}”. Gere 12 buscas em torno dele, cada uma de um ângulo (${angles}); a primeira é o próprio tema como foi digitado. Inclua 2 buscas de nichos vizinhos ao tema.`
+    : `Entenda o nicho e o público. Divida-o em 6 a 10 territórios e busque cada um por ângulos diferentes (${angles}). Inclua 3 a 5 nichos vizinhos. Gere 30 buscas no total.`;
+  const style = "Buscas curtas (2 a 5 palavras), do jeito que o público fala, mais amplas que específicas.";
+  // País escolhido: o termo vai traduzido para a língua de lá (o conteúdo daquele YouTube).
+  // Global com tema: as buscas ficam na língua em que o tema foi digitado (mais algumas no idioma do canal).
+  const tongue = country
+    ? `Escreva todas as buscas em ${country.language}, como alguém de ${country.name} digitaria, mesmo que o tema esteja em outra língua.`
+    : theme
+      ? "Escreva a maioria das buscas na língua em que o tema foi digitado e duas no idioma do canal."
+      : "Misture o idioma do canal e inglês, com prioridade para o idioma do canal.";
   try {
     const raw = await ask<unknown>(
       job,
-      `${profileText(p)}\n\n${wanted} Cada busca é o que alguém digitaria no YouTube. Misture o idioma do canal e inglês. ` +
+      `${profileText(p)}\n\n${wanted} Cada busca é o que alguém digitaria no YouTube. ${style} ${tongue}` +
         `"territorio" é um rótulo curto em português (2 a 4 palavras) que pode se repetir entre buscas.\n` +
         `JSON: [{"territorio":"...","busca":"..."}]`,
     );
     const queries = list<{ territorio?: string; busca?: string }>(raw)
       .map((r) => ({ territory: str(r.territorio, theme || p.niche), q: str(r.busca).slice(0, 180) }))
       .filter((r) => r.q)
-      .slice(0, 8);
+      .slice(0, theme ? 12 : 30);
+    // O tema digitado sempre entra como busca, tal como foi escrito.
+    if (theme && !queries.some((q) => q.q.toLowerCase() === theme.toLowerCase())) queries.unshift({ territory: theme, q: theme.slice(0, 180) });
     if (queries.length) return queries;
   } catch (e) {
     if (job.cancelled) throw e;
@@ -143,11 +156,10 @@ export type SearchOut = { outliers: Outlier[]; scanned: number; channels: number
 
 const MIN_VIEWS = 10_000;
 
-export type Filters = { maxDays: number; minViews: number; minMult: number };
-export const defaultFilters: Filters = { maxDays: 183, minViews: MIN_VIEWS, minMult: 5 };
+export { defaultFilters, type Filters } from "./filters";
 
 /** Multiplicador (views ÷ mediana do canal) para os vídeos dados; só devolve de `minMult` a 500×. */
-async function measure<T extends { hit: VideoHit }>(job: Job, found: T[], maxChannels: number, minMult = defaultFilters.minMult) {
+async function measure<T extends { hit: VideoHit }>(job: Job, found: T[], maxChannels: number, minMult = 5) {
   const byChannel = new Map<string, T[]>();
   for (const f of found) {
     if (!f.hit.channelId) continue;
@@ -168,59 +180,140 @@ async function measure<T extends { hit: VideoHit }>(job: Job, found: T[], maxCha
   return measured.flatMap((m) => m ?? []).sort((a, b) => b.mult - a.mult);
 }
 
+type Found = { hit: VideoHit; territory: string; date?: string; subs?: number; channelViews?: number; uploads?: string };
+
+const toOutlier = (c: Found & { mult: number; median: number; days: number }): Outlier => ({
+  id: c.hit.id,
+  title: c.hit.title,
+  channel: c.hit.channel,
+  territory: c.territory,
+  mult: Math.round(c.mult),
+  views: formatViews(c.hit.views),
+  median: formatViews(c.median),
+  published: formatAge(c.days),
+  thumb: c.hit.thumbnail,
+  viewCount: c.hit.views,
+  days: c.days,
+  date: c.date,
+  durationSecs: c.hit.durationSecs || undefined,
+  subs: c.subs,
+  channelViews: c.channelViews,
+  theme: "",
+  angle: "",
+  format: "",
+  trigger: "",
+});
+
+/** Um passo da busca que só a API faz; se ela falhar (cota, rede), a busca segue pelo yt-dlp. */
+async function tryApi<T>(fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch {
+    return null;
+  }
+}
+
 export async function searchOutliers(
   job: Job, theme: string, filters: Filters, onStatus: (s: string) => void, custom: string[] = [],
 ): Promise<SearchOut> {
   const profile = activeProfile();
+  const [region, countryName, hl, tongue] = countryOf(filters.country);
   onStatus("Montando as buscas a partir do perfil…");
   // Buscas escritas pelo criador ("Ver e editar as buscas") valem para o nicho todo.
-  const queries = !theme && custom.length ? custom.map((q) => ({ territory: q, q: q.slice(0, 180) })) : await buildQueries(job, profile, theme);
+  const queries = !theme && custom.length
+    ? custom.map((q) => ({ territory: q, q: q.slice(0, 180) }))
+    : await buildQueries(job, profile, theme, region ? { name: countryName, language: tongue } : undefined);
+  alive(job);
 
-  onStatus(`Rodando ${queries.length} buscas no YouTube…`);
-  const results = await pool(job, queries, 3, async (query) => ({ query, hits: await youtube.search(query.q, 15) }));
-  const unique = new Map<string, { hit: VideoHit; territory: string }>();
-  let scanned = 0;
-  for (const r of results) {
-    for (const hit of r?.hits ?? []) {
-      if (unique.has(hit.id)) continue;
-      scanned++;
-      unique.set(hit.id, { hit, territory: r!.query.territory });
+  // 1. Busca: yt-dlp (sem cota), já filtrada pelo período e pelo país.
+  onStatus(`Rodando ${queries.length} buscas no YouTube${region ? ` (${countryName})` : ""}…`);
+  const days = searchDays(filters);
+  const opts = { days, region: region || undefined, lang: hl || undefined };
+  const results = await pool(job, queries, 3, async (query) => ({ query, hits: await youtube.search(query.q, 40, opts) })).catch(() => []);
+  const unique = new Map<string, Found>();
+  for (const r of results) for (const hit of r?.hits ?? []) if (!unique.has(hit.id)) unique.set(hit.id, { hit, territory: r!.query.territory });
+
+  const api = await ytApi.ready();
+  // Reserva: se o yt-dlp não trouxe nada, a busca da API (100 por dia) e, por último, o Monid.
+  if (!unique.size) {
+    onStatus("O yt-dlp não respondeu; buscando pela reserva…");
+    const after = dateWindow(filters).from || undefined;
+    for (const query of queries) {
+      alive(job);
+      const ids = (api ? await tryApi(() => ytApi.search(query.q, 25, { after, region: opts.region, lang: opts.lang })) : null)
+        ?? (await tryApi(() => ytApi.monidSearch(query.q))) ?? [];
+      for (const id of ids) if (!unique.has(id)) unique.set(id, { hit: { id, title: "", channel: "", channelId: "", views: 0, durationSecs: 0, thumbnail: "" }, territory: query.territory });
+    }
+    if (!unique.size) throw new Error("A busca no YouTube não respondeu. Confira a internet e busque de novo.");
+  }
+  const scanned = unique.size;
+  let found = [...unique.values()];
+
+  // 2. Com a chave da API: números, data e duração de todos em lote (1 unidade a cada 50 vídeos).
+  if (api) {
+    onStatus("Conferindo números e datas…");
+    const videos = await tryApi(() => ytApi.videos(found.map((f) => f.hit.id)));
+    if (videos) {
+      const byId = new Map(videos.map((v) => [v.id, v]));
+      found = found.flatMap((f) => {
+        const v = byId.get(f.hit.id);
+        if (!v) return [];
+        return [{ ...f, date: v.published, hit: { id: v.id, title: v.title, channel: v.channel, channelId: v.channelId, views: v.views, durationSecs: v.durationSecs, thumbnail: v.thumbnail || f.hit.thumbnail } }];
+      });
     }
   }
-  const big = [...unique.values()].filter((v) => v.hit.views > filters.minViews);
-  const channels = new Set([...unique.values()].map((v) => v.hit.channelId)).size;
+  const channels = new Set(found.map((f) => f.hit.channelId)).size;
+  // Antes de medir, corta só pelo que muda a busca (período, views, formato). Duração e os filtros de
+  // canal ficam para a lista, para valerem na hora quando o criador afrouxa.
+  const scope: Filters = { ...filters, minMult: 0, duration: "qualquer", subs: "qualquer", channelViews: "qualquer" };
+  const keep = (f: Found) => passes({ ...toOutlier({ ...f, mult: 500, median: 0, days: 0 }), days: undefined }, scope);
+  found = found.filter((f) => f.hit.title && keep(f));
 
+  // 3. Inscritos e views do canal (1 unidade a cada 50 canais), para os filtros de canal.
+  if (api && found.length) {
+    const chans = await tryApi(() => ytApi.channels([...new Set(found.map((f) => f.hit.channelId))]));
+    if (chans) {
+      const byId = new Map(chans.map((c) => [c.id, c]));
+      found = found
+        .map((f) => {
+          const c = byId.get(f.hit.channelId);
+          return c ? { ...f, subs: c.subscribers || undefined, channelViews: c.views, uploads: c.uploads } : f;
+        })
+        .filter(keep);
+    }
+  }
+
+  // 4. Mediana do canal: pela API (2 unidades por canal, rápido) ou pelo yt-dlp.
   onStatus("Comparando cada vídeo com a mediana do canal…");
-  const measured = await measure(job, big, 30, filters.minMult);
-
-  onStatus("Conferindo as datas dos candidatos…");
-  const dated = await pool(job, measured.slice(0, 40), 3, async (c) => {
-    const days = ageInDays((await youtube.details(c.hit.id)).uploadDate);
-    return days === null || days > filters.maxDays ? false : { ...c, days };
+  const byChannel = new Map<string, Found[]>();
+  for (const f of found) if (f.hit.channelId) byChannel.set(f.hit.channelId, [...(byChannel.get(f.hit.channelId) ?? []), f]);
+  const top = (items: Found[]) => Math.max(...items.map((i) => i.hit.views));
+  const ranked = [...byChannel].sort((a, b) => top(b[1]) - top(a[1])).slice(0, api ? 200 : 50);
+  const measured = await pool(job, ranked, api ? 6 : 3, async ([channelId, items]) => {
+    const uploads = items[0].uploads;
+    const viaApi = api && uploads ? await tryApi(() => ytApi.uploadViews(uploads, 15)) : null;
+    const views = (viaApi ?? (await youtube.channelVideos(channelId, 15)).map((v) => v.views)).filter((v) => v > 0);
+    if (views.length < 3) return [];
+    const m = median(views);
+    return items.flatMap((item) => {
+      const mult = Math.round((item.hit.views / m) * 10) / 10;
+      // Guarda a partir de 2× (o menor do filtro), para o multiplicador valer na hora.
+      return mult >= 2 && mult <= 500 ? [{ ...item, mult, median: m }] : [];
+    });
   });
+  const ranked2 = measured.flatMap((m) => m ?? []).sort((a, b) => b.mult - a.mult);
 
-  const outliers: Outlier[] = dated.flatMap((c) =>
-    c
-      ? [{
-          id: c.hit.id,
-          title: c.hit.title,
-          channel: c.hit.channel,
-          territory: c.territory,
-          mult: Math.round(c.mult),
-          views: formatViews(c.hit.views),
-          median: formatViews(c.median),
-          published: formatAge(c.days),
-          thumb: c.hit.thumbnail,
-          viewCount: c.hit.views,
-          days: c.days,
-          theme: "",
-          angle: "",
-          format: "",
-          trigger: "",
-          live: true,
-        }]
-      : [],
-  );
+  // 5. Data: a API já trouxe; sem ela, o yt-dlp confere só os candidatos.
+  const dated = api && ranked2.every((c) => c.date)
+    ? ranked2.map((c) => ({ ...c, days: ageInDays(c.date!) ?? 0 }))
+    : (onStatus("Conferindo as datas dos candidatos…"),
+      (await pool(job, ranked2.slice(0, 40), 3, async (c) => {
+        const up = (await youtube.details(c.hit.id)).uploadDate;
+        const days = ageInDays(up);
+        return days === null ? null : { ...c, days, date: `${up.slice(0, 4)}-${up.slice(4, 6)}-${up.slice(6, 8)}` };
+      })).flatMap((c) => (c ? [c] : [])));
+
+  const outliers = dated.map(toOutlier).filter((o) => passes(o, scope));
   return { outliers, scanned, channels };
 }
 
