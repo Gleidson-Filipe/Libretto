@@ -74,6 +74,7 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![
       finish_loading,
+      google::open_video,
       db::db_put,
       db::db_get,
       db::db_list,

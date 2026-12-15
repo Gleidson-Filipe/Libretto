@@ -1,4 +1,6 @@
-import { Plus, Dot, Layers, ArrowRight, X } from "lucide-react";
+import { Plus, Dot, Layers, ArrowRight, X, ExternalLink } from "lucide-react";
+import { openVideo } from "../../lib/backend";
+import { formatViews } from "./api";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { outliers } from "./data";
@@ -9,7 +11,7 @@ type Props = {
   kept: Set<string>;
   onKeep: (id: string, keep: boolean) => void;
   onPullSimilar: () => void;
-  /** Vídeos que entraram pelo "Puxar parecidos": só esses podem sair do grupo. */
+  /** Vídeos que entraram pelo "Puxar parecidos". Qualquer vídeo em "Tirar" pode sair do grupo. */
   pulled: string[];
   onRemove: (id: string) => void;
   onCreateTitle: () => void;
@@ -17,7 +19,7 @@ type Props = {
 };
 
 /** Pen: "Descobrir / Grupo — comparar e garimpar" (XSn83). */
-export function Group({ groupIds, kept, onKeep, onPullSimilar, pulled, onRemove, onCreateTitle, live }: Props) {
+export function Group({ groupIds, kept, onKeep, onPullSimilar, onRemove, onCreateTitle, live }: Props) {
   const videos = groupIds.map((id) => (live?.videos ?? outliers).find((o) => o.id === id)!);
   const n = kept.size;
 
@@ -40,7 +42,12 @@ export function Group({ groupIds, kept, onKeep, onPullSimilar, pulled, onRemove,
             <article key={v.id} className={isKept ? "g-card" : "g-card out"}>
               <span className="thumb-wrap">
                 <img className="thumb" src={v.thumb} alt="" />
-                {pulled.includes(v.id) && !isKept && (
+                {live && (
+                  <button type="button" className="open-video" aria-label={`Abrir ${v.title} no navegador`} title="Abrir no YouTube" onClick={() => openVideo(v.id)}>
+                    <ExternalLink />
+                  </button>
+                )}
+                {!isKept && (
                   <button type="button" className="remove" aria-label={`Remover ${v.title} do grupo`} title="Remover do grupo" onClick={() => onRemove(v.id)}>
                     <X />
                   </button>
@@ -53,6 +60,7 @@ export function Group({ groupIds, kept, onKeep, onPullSimilar, pulled, onRemove,
               <span className="numbers">
                 <span className={isKept ? "seal hot" : "seal"}>{v.mult}×</span>
                 {v.views} views
+                {v.subs != null && <span className="subs">· {formatViews(v.subs)} inscritos</span>}
               </span>
               <hr />
               <span className="piece">

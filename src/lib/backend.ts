@@ -6,6 +6,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./window";
 
+/** Abre o vídeo do YouTube no navegador padrão. */
+export function openVideo(id: string) {
+  if (inTauri) void invoke("open_video", { id });
+  else window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(id)}`, "_blank");
+}
+
 /* ───── Banco: documentos JSON por coleção ───── */
 
 const lsKey = (collection: string, id: string) => `libretto.db.${collection}.${id}`;

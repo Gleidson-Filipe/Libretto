@@ -29,6 +29,16 @@ fn enc(s: &str) -> String {
         .collect()
 }
 
+/// Abre um vídeo do YouTube no navegador padrão (só links do YouTube).
+#[tauri::command]
+pub fn open_video(id: String) -> Result<(), String> {
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("id de vídeo inválido".into());
+    }
+    open_browser(&format!("https://www.youtube.com/watch?v={id}"));
+    Ok(())
+}
+
 fn open_browser(url: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
