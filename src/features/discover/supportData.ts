@@ -64,6 +64,8 @@ export type Trend = "alta" | "estavel" | "saturando";
 
 export type FormatRow = {
   id: string;
+  /** ids dos vídeos deste formato (só com dados reais). */
+  ids?: string[];
   thumb: string;
   name: string;
   structure: string;

@@ -86,6 +86,12 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
   const { live } = s;
   const chosen = s.candidates.find((c) => c.id === s.chosenId) ?? s.candidates[0] ?? { id: "", title: "", tags: [], notes: [] };
   const [pulled, setPulled] = useState<string[]>([]);
+  // Filtro vindo do Mapa do nicho ("Ver os X outliers"); some ao sair dos Outliers ou buscar de novo.
+  const [focus, setFocus] = useState<{ territory?: string; ids?: string[]; label: string } | null>(null);
+  useEffect(() => {
+    if (step !== "outliers") setFocus(null);
+  }, [step]);
+  useEffect(() => setFocus(null), [live.videos]);
   const keptVideos = live.videos.filter((v) => s.groupIds.includes(v.id) && s.kept.has(v.id));
 
   const addAll = (list: typeof s.candidates) => {
@@ -229,6 +235,8 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
           onCompare={compare}
           saved={s.saved}
           onToggleSaved={(id) => s.setSaved(toggleIn(s.saved, id))}
+          focus={focus}
+          onClearFocus={() => setFocus(null)}
         />
       )}
       {step === "grupo" && (
@@ -279,9 +287,10 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
           tab={s.mapTab}
           onTab={s.setMapTab}
           live={live.live ? live : null}
-          onSeeOutliers={() => {
+          onSeeOutliers={(f) => {
             s.setSearched(true);
             s.setSource("atual");
+            setFocus(f);
             setStep("outliers");
           }}
         />

@@ -136,7 +136,7 @@ export const ytApi = {
   videos: (ids: string[]): Promise<ApiVideo[]> => (inTauri ? invoke("yt_videos", { ids }) : needsApp()),
   channels: (ids: string[]): Promise<ApiChannel[]> => (inTauri ? invoke("yt_channels", { ids }) : needsApp()),
   uploadViews: (uploads: string, limit = 15): Promise<number[]> => (inTauri ? invoke("yt_upload_views", { uploads, limit }) : needsApp()),
-  search: (query: string, limit: number, opts: { after?: string; region?: string; lang?: string }): Promise<string[]> =>
+  search: (query: string, limit: number, opts: { after?: string; before?: string; region?: string; lang?: string }): Promise<string[]> =>
     inTauri ? invoke("yt_api_search", { query, limit, ...opts }) : needsApp(),
   monidSearch: (query: string): Promise<string[]> => (inTauri ? invoke("monid_youtube_search", { query }) : needsApp()),
 };

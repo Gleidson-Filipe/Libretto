@@ -47,11 +47,13 @@ type Props = {
   onCompare: () => void;
   saved: Set<string>;
   onToggleSaved: (id: string) => void;
-  /** Buscas do nicho todo escritas pelo criador, uma por linha. */
+  /** Vindo do Mapa do nicho: abre já no território do grupo, ou só nos vídeos de um formato. */
+  focus?: { territory?: string; ids?: string[]; label: string } | null;
+  onClearFocus?: () => void;
 };
 
 /** Pen: "Descobrir / Outliers — sem tema" (pNhnF) e "— nicho todo" (JcCJG). */
-export function Outliers({ searched, onSearch, onReset, source, selected, onToggle, onClear, onCompare, saved, onToggleSaved, live, onShowLast, filters, onFilters }: Props) {
+export function Outliers({ searched, onSearch, onReset, source, selected, onToggle, onClear, onCompare, saved, onToggleSaved, live, onShowLast, filters, onFilters, focus, onClearFocus }: Props) {
   // Exemplos do pen só com ?ver=; no app real, sem busca feita, a lista fica vazia.
   const all = live?.videos ?? (ver ? examples : []);
   const outliers = useMemo(() => all.filter((o) => passes(o, filters)), [all, filters]);
@@ -61,7 +63,8 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
   const youtubeProfile = activeProfile().network === "youtube";
   const empty = (!!live || !ver) && !live?.status && outliers.length === 0;
   const [sort, setSort] = useState("mult");
-  const [territory, setTerritory] = useState("todos");
+  const [territory, setTerritory] = useState(focus?.territory ?? "todos");
+  const focusIds = focus?.ids ? new Set(focus.ids) : null;
   // Tema da última busca ("" = nicho todo); fica guardado no useLive para sobreviver à troca de tela.
   const searchedTheme = live?.theme ?? "";
   const [query, setQuery] = useState(searchedTheme);
@@ -70,11 +73,16 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
   const rows = useMemo(
     () =>
       outliers
-        .filter((o) => (territory === "todos" || o.territory === territory) && (source === "atual" || saved.has(o.id)))
+        .filter(
+          (o) =>
+            (territory === "todos" || o.territory === territory) &&
+            (source === "atual" || saved.has(o.id)) &&
+            (!focusIds || focusIds.has(o.id)),
+        )
         .sort((a, b) =>
           sort === "views" ? (b.viewCount ?? 0) - (a.viewCount ?? 0) : sort === "days" ? (a.days ?? 0) - (b.days ?? 0) : b.mult - a.mult,
         ),
-    [outliers, territory, source, saved, sort],
+    [outliers, territory, source, saved, sort, focus],
   );
 
   const territories = live || !ver
@@ -209,6 +217,12 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
                 <span className="mono">{t.count}</span>
               </button>
             ))}
+            {focusIds && (
+              <button type="button" className="territory" aria-pressed="true" onClick={onClearFocus} title="Mostrar todos de novo">
+                {focus!.label}
+                <X />
+              </button>
+            )}
           </div>
 
           <div className="outliers" role="grid" aria-label="Outliers">

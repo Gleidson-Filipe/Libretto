@@ -162,9 +162,10 @@ pub async fn yt_upload_views(uploads: String, limit: Option<u32>) -> Result<Vec<
     Ok(v["items"].as_array().into_iter().flatten().map(|i| n(&i["statistics"]["viewCount"])).collect())
 }
 
-/// Busca da API (reserva): gasta 1 das 100 buscas do dia. Devolve só os ids.
+/// Busca da API: gasta 1 das 100 buscas do dia. Devolve só os ids. Aceita o período exato
+/// (`after`/`before`, AAAA-MM-DD), o que a busca da página do YouTube não aceita.
 #[tauri::command]
-pub async fn yt_api_search(query: String, limit: Option<u32>, after: Option<String>, region: Option<String>, lang: Option<String>) -> Result<Vec<String>, String> {
+pub async fn yt_api_search(query: String, limit: Option<u32>, after: Option<String>, before: Option<String>, region: Option<String>, lang: Option<String>) -> Result<Vec<String>, String> {
     let mut q = vec![
         ("part", "id".to_string()),
         ("type", "video".into()),
@@ -173,6 +174,9 @@ pub async fn yt_api_search(query: String, limit: Option<u32>, after: Option<Stri
     ];
     if let Some(a) = after.filter(|a| a.len() == 10) {
         q.push(("publishedAfter", format!("{a}T00:00:00Z")));
+    }
+    if let Some(b) = before.filter(|b| b.len() == 10) {
+        q.push(("publishedBefore", format!("{b}T23:59:59Z")));
     }
     if let Some(r) = region.filter(|r| r.len() == 2) {
         q.push(("regionCode", r.to_uppercase()));

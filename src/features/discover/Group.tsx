@@ -41,7 +41,15 @@ export function Group({ groupIds, kept, onKeep, onPullSimilar, onRemove, onCreat
           return (
             <article key={v.id} className={isKept ? "g-card" : "g-card out"}>
               <span className="thumb-wrap">
-                <img className="thumb" src={v.thumb} alt="" />
+                <img
+                  className="thumb"
+                  src={live ? `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg` : v.thumb}
+                  alt=""
+                  onError={(e) => {
+                    // Nem todo vídeo tem a versão em alta; cai para a da busca.
+                    if (e.currentTarget.src !== v.thumb) e.currentTarget.src = v.thumb;
+                  }}
+                />
                 {live && (
                   <button type="button" className="open-video" aria-label={`Abrir ${v.title} no navegador`} title="Abrir no YouTube" onClick={() => openVideo(v.id)}>
                     <ExternalLink />

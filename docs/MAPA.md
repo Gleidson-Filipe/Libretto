@@ -61,7 +61,7 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 
 | Área | Telas | Lógica | Exemplos do pen |
 |---|---|---|---|
-| discover | Discover (estado do funil), Outliers, Group, Title, Ficha, NicheMap, SavedIdeas, DiscoverPanel | `useLive.ts` (tarefas e filtros) → `api.ts` (yt-dlp + IA) | `data.ts`, `supportData.ts` |
+| discover | Discover (estado do funil), Outliers, Group, Title, Ficha, NicheMap, SavedIdeas, DiscoverPanel | `useLive.ts` (tarefas e filtros) → `api.ts` (yt-dlp + API + IA; cada agente = `skills/metodo.md` + skill própria: `grupo`, `candidatos`, `dobra`, `ficha`); barra de rolagem global em `styles/base.css` (trilha recuada 14 px dos cantos) | `data.ts`, `supportData.ts` |
 | projects | Projects + ProjectsPanel | `useProjects.ts` | `data.ts` |
 | briefing | Briefing | `api.ts` | `data.ts` |
 | research | Research, Triage, Sources, Findings, ResearchPanel | `api.ts` (`connectors` fixos) | `data.ts` |
@@ -98,7 +98,7 @@ Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O Niche
 | `secrets.rs` | `secret_set/has/delete` | Ajustes (a chave nunca volta para a interface) |
 | `ai.rs` | `ai_status/start/cancel` | `lib/ai.ts`, Ajustes |
 | `youtube.rs` | `youtube_search` (página de resultados com `sp` de período + `gl`/`hl` do país), `channel_videos/details/comments`, `outlier_multiplier`; `keep_updated` (copia o yt-dlp embutido para a pasta de dados e roda `-U` 1×/dia) | `discover/api.ts`; `lib.rs` (setup) |
-| `ytapi.rs` | YouTube Data API em lote: `yt_videos` (números, data, duração; 50 por chamada), `yt_channels` (inscritos, views, envios), `yt_upload_views` (mediana), `yt_api_search` (reserva, gasta 1 das 100 buscas/dia); Monid: `monid_run`, `monid_youtube_search` (última reserva) | `discover/api.ts` `searchOutliers` (via `ytApi` em `lib/backend.ts`); `research.rs` (`monid_reddit`); `usage.rs` (saldo da carteira do Monid) |
+| `ytapi.rs` | YouTube Data API em lote: `yt_videos` (números, data, duração; 50 por chamada), `yt_channels` (inscritos, views, envios), `yt_upload_views` (mediana), `yt_api_search` (busca principal quando há chave, com `publishedAfter`/`publishedBefore` exatos; até 15 termos por busca, 1 das 100 buscas/dia cada); Monid: `monid_run`, `monid_youtube_search` (última reserva) | `discover/api.ts` `searchOutliers` (via `ytApi` em `lib/backend.ts`); `research.rs` (`monid_reddit`); `usage.rs` (saldo da carteira do Monid) |
 | `discover/filters.ts` | tipo `Filters`, opções e faixas, `passes` (filtra na hora), `dateWindow`/`searchDays`, países (gl, hl, língua da tradução) | `Outliers.tsx` (barra de filtros), `DatesFilter.tsx` (calendário), `api.ts` (busca) |
 | `research.rs` | `research_search` (conectores fixos + genérico; busca do Firecrawl na nuvem só se as outras vierem vazias; `enrich` lê até 4 páginas da web pelo `reader.rs` quando a linha Firecrawl está ligada), `source_check` (teste; Firecrawl sem chave lê wikipedia.org localmente, com chave confere o saldo), `connector_test`. `run_source` repete 1× em erro de rede; `pace` põe GDELT (5,5 s) e Semantic Scholar (1,2 s) em fila. World Bank = API Data360; OWID = `/api/search` | `research/api.ts`, `lib/connectors.ts` (Ajustes › Fontes) |
 | `reader.rs` | Firecrawl Local: sobe `firecrawl-local serve` (127.0.0.1:3002) sob demanda, `read(url)` → markdown, `excerpt`, `stop()` no `RunEvent::Exit`; comandos `page_read`, `reader_status` | `research.rs`; `lib/connectors.ts` `readerLocal()` (linha Firecrawl de Ajustes) |

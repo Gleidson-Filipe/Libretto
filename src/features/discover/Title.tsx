@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import {
-  Layers, CircleCheck, CirclePlus, Circle, CircleDot, CircleAlert, Repeat, Sparkles, Pencil, PenLine,
-  TriangleAlert, ArrowLeft, ArrowRight, ChevronDown, Compass, Search, X,
+  Layers, CircleCheck, CirclePlus, Circle, CircleAlert, Repeat, Sparkles, Pencil, PenLine,
+  TriangleAlert, ArrowRight, Compass, Search, X, RefreshCw,
 } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { adapted as exampleAdapted, audience as exampleAudience, commentTypes as exampleTypes, groupFilters as exampleFilters, initialGoing, initialSignals, otherNiches, requests as exampleRequests, type Candidate, type Outlier } from "./data";
 import type { Live } from "./useLive";
-import type { OtherVideo } from "./api";
+import type { OtherVideo, Request } from "./api";
 
 const dobraThumb = "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=240&q=70";
 
@@ -35,14 +35,24 @@ export function Title(p: Props) {
   const chosen = p.candidates.find((c) => c.id === p.chosenId) ?? p.candidates[0] ?? { id: "", title: "", tags: [], notes: [] };
   const audience = p.live?.raio.audience ?? exampleAudience;
   const requests = p.live?.raio.requests ?? exampleRequests;
-  const adapted = p.live ? (p.live.adaptation?.titles ?? []) : exampleAdapted;
+  // Títulos adaptados editados à mão (lápis), por id.
+  const [edited, setEdited] = useState<Record<string, string>>({});
+  const adapted = (p.live ? (p.live.adaptation?.titles ?? []) : exampleAdapted).map((a) =>
+    edited[a.id] ? { ...a, title: edited[a.id] } : a,
+  );
   const toggleSignal = (id: string) => setSignals(toggleIn(signals, id));
+  // Com dados reais, todos os achados do raio-x começam marcados; o criador desmarca o que não quer.
+  const raioKey = p.live?.raio.live ? `${p.live.raio.key}|${requests.map((r) => r.signal).join(",")}` : "";
+  useEffect(() => {
+    if (raioKey) setSignals(new Set([...audience.map((a) => a.id), ...requests.map((r) => r.signal)]));
+  }, [raioKey]);
   const toggleGoing = (id: string) => setGoing(toggleIn(going, id));
 
+  // Um rótulo por sinal (no raio-x real, o Título e o Raio-x usam os mesmos ids).
   const signalLabels = [
-    ...audience.filter((a) => signals.has(a.id)).map((a) => ({ id: a.id, label: a.short })),
-    ...requests.filter((r) => r.signal !== "c2" && signals.has(r.signal)).map((r) => ({ id: r.signal, label: r.short })),
-  ];
+    ...audience.map((a) => ({ id: a.id, label: a.short })),
+    ...requests.map((r) => ({ id: r.signal, label: r.short })),
+  ].filter((s, i, all) => signals.has(s.id) && all.findIndex((x) => x.id === s.id) === i);
 
   const marked = () => signalLabels.map((x) => x.label);
   const generate = () => {
@@ -64,16 +74,22 @@ export function Title(p: Props) {
   return (
     <>
       {p.view === "main" && <Main {...p} chosen={chosen} mode={mode} onMode={setMode} signals={signals} onSignal={toggleSignal} onMore={() => p.onGenerate(marked())} />}
-      {p.view === "raiox" && <RaioX live={p.live} onBack={() => p.onView("main")} signals={signals} onSignal={toggleSignal} />}
+      {p.view === "raiox" && <RaioX live={p.live} signals={signals} onSignal={toggleSignal} />}
       {p.view === "dobra" && <Dobra
           live={p.live}
-          onBack={backFromDobra}
+          adapted={adapted}
+          onEdit={(id, title) => setEdited({ ...edited, [id]: title })}
           mode={mode}
-          onMode={setMode}
+          onMode={(m) => {
+            setMode(m);
+            // Trocar o modo refaz a adaptação do vídeo escolhido.
+            const v = p.live?.picked;
+            if (v && m !== mode) p.live?.adapt(v, m, p.videos, marked(), p.candidates.map((c) => c.title));
+          }}
           going={going}
           onGoing={toggleGoing}
           onPick={(v) => p.live?.adapt(v, mode, p.videos, marked(), p.candidates.map((c) => c.title))}
-          onSearch={(typed) => p.live?.others_(p.videos, typed)}
+          onSearch={(typed) => p.live?.others_(p.videos, typed, true)}
         />}
 
       {p.view === "main" && (
@@ -211,9 +227,9 @@ function Main({
               </button>
             );
           })}
-          <button type="button" className="see-more" onClick={() => onView("raiox")}>
+          <Button size="chip" className="see-more" iconEnd={<ArrowRight />} onClick={() => onView("raiox")}>
             Ver o raio-x completo
-          </button>
+          </Button>
           <hr />
           <div className="col-head">
             <h2>Dobra de nicho</h2>
@@ -237,7 +253,7 @@ function Main({
           <p className="dobra-line">
             {live ? (live.adaptation?.titles[0]?.title ?? "") : mode === "variaveis"
               ? "“Why I quit hustle culture” → “Por que eu larguei a cultura do sempre online”"
-              : "Mantém o tema validado e gera ângulos novos."}
+              : "Deixa a fórmula de lado: pega um tema que já funciona no seu nicho e conta por outros ângulos."}
           </p>
         </section>
 
@@ -322,6 +338,7 @@ function Main({
               <TriangleAlert /> {moreError}
             </p>
           )}
+          <hr className="own-sep" />
           <label className="own-title">
             <PenLine />
             <input
@@ -364,20 +381,26 @@ function Main({
   );
 }
 
-function RaioX({ live, onBack, signals, onSignal }: { live: Live | null; onBack: () => void; signals: Set<string>; onSignal: (id: string) => void }) {
+function RaioX({ live, signals, onSignal }: { live: Live | null; signals: Set<string>; onSignal: (id: string) => void }) {
   const [filter, setFilter] = useState("todos");
   const commentTypes = live?.raio.commentTypes ?? exampleTypes;
   const groupFilters = live?.raio.groupFilters ?? exampleFilters;
-  const requests = live?.raio.requests ?? exampleRequests;
+  const all: Request[] = live?.raio.requests ?? exampleRequests;
+  const [type, setType] = useState<string | null>(null);
+  const kindOf = (r: Request) => r.kind ?? "pedidos";
+  const typeId = type ?? commentTypes[0]?.id ?? "";
+  const current = commentTypes.find((t) => t.id === typeId);
+  // Lacunas junta os achados que nenhum vídeo responde; os outros tipos filtram pelo tipo do achado.
+  const byType = (r: Request) => (typeId === "lacunas" ? !!r.gap : kindOf(r) === typeId);
+  const byVideo = (r: Request) => filter === "todos" || !r.videoIds?.length || r.videoIds.includes(filter);
+  const requests = all.filter((r) => byType(r) && byVideo(r));
+  // O exemplo do pen não traz o tipo de cada pedido: todos ficam em "Pedidos".
+  const countIn = (id: string) => all.filter((r) => (id === "lacunas" ? !!r.gap : kindOf(r) === id) && byVideo(r)).length;
 
   return (
     <>
       <div className="page-head">
         <div className="text">
-          <button type="button" className="back" onClick={onBack}>
-            <ArrowLeft />
-            Título
-          </button>
           <h1>Raio-x dos comentários</h1>
           <p>O que o público do grupo pede, reclama e pergunta. Marque o que deve entrar nos títulos candidatos.</p>
         </div>
@@ -390,22 +413,24 @@ function RaioX({ live, onBack, signals, onSignal }: { live: Live | null; onBack:
       <div className="columns">
         <section className="side-list w268">
           <h2>Tipos de comentário</h2>
-          {commentTypes.map((t, i) => (
-            <div key={t.id} className={i === 0 ? "type on" : "type"}>
-              <span className="text">
-                <span className="t">{t.label}</span>
-                <span className={t.caution ? "h caution" : "h"}>{t.hint}</span>
-              </span>
-              <span className="mono n">{t.count}</span>
-            </div>
-          ))}
+          {commentTypes.map((t) => {
+            const on = t.id === typeId;
+            return (
+              <button key={t.id} type="button" className={on ? "type on" : "type"} aria-pressed={on} onClick={() => setType(t.id)}>
+                <span className="text">
+                  <span className="t">{t.label}</span>
+                  {t.hint && <span className={"caution" in t && t.caution ? "h caution" : "h"}>{t.hint}</span>}
+                </span>
+                <span className="mono n">{live ? countIn(t.id) : t.count}</span>
+              </button>
+            );
+          })}
           <hr />
           <h3>Vídeos do grupo</h3>
           {groupFilters.map((f) => {
             const on = filter === f.id;
             return (
               <button key={f.id} type="button" className={on ? "vfilter on" : "vfilter"} aria-pressed={on} onClick={() => setFilter(f.id)}>
-                {on ? <CircleDot /> : <Circle />}
                 <span className="t">{f.label}</span>
                 <span className="mono">{f.count}</span>
               </button>
@@ -415,15 +440,16 @@ function RaioX({ live, onBack, signals, onSignal }: { live: Live | null; onBack:
 
         <section className="findings">
           <div className="col-head">
-            <h2>Pedidos · {commentTypes[0]?.count ?? 212} comentários</h2>
-            <span className="order">
-              Mais citados <ChevronDown />
-            </span>
+            <h2>
+              {current?.label ?? "Achados"}
+              {live ? ` · ${requests.length} ${requests.length === 1 ? "achado" : "achados"}` : ` · ${current?.count ?? 0} comentários`}
+            </h2>
           </div>
-          {requests.map((r, i) => {
+          {live && requests.length === 0 && <p className="sub">Nada deste tipo nos comentários deste vídeo.</p>}
+          {requests.map((r) => {
             const on = signals.has(r.signal);
             return (
-              <article key={r.id} className={i === 0 ? "request raised" : "request"}>
+              <article key={r.id} className={on ? "request raised" : "request"}>
                 <div className="top">
                   <div className="text">
                     <h3>{r.title}</h3>
@@ -464,19 +490,19 @@ function RaioX({ live, onBack, signals, onSignal }: { live: Live | null; onBack:
   );
 }
 
-function Dobra({ live, onBack, mode, onMode, going, onGoing, onPick, onSearch }: { live: Live | null; onPick: (v: OtherVideo) => void; onSearch: (typed: string) => void; onBack: () => void; mode: Mode; onMode: (m: Mode) => void; going: Set<string>; onGoing: (id: string) => void }) {
+function Dobra({ live, adapted, onEdit, mode, onMode, going, onGoing, onPick, onSearch }: { live: Live | null; adapted: typeof exampleAdapted; onEdit: (id: string, title: string) => void; onPick: (v: OtherVideo) => void; onSearch: (typed: string) => void; mode: Mode; onMode: (m: Mode) => void; going: Set<string>; onGoing: (id: string) => void }) {
   const videos: OtherVideo[] = live ? (live.others ?? []) : (otherNiches as unknown as OtherVideo[]);
   const picked = live?.picked;
-  const adapted = live ? (live.adaptation?.titles ?? []) : exampleAdapted;
+  const searching = live?.status === "Procurando em outros nichos…";
+  const adapting = live?.status === "Adaptando o título…";
+  // Erro da última tarefa (status que não termina em reticências).
+  const failed = live?.status && !live.status.endsWith("…") ? live.status : null;
+  const [editing, setEditing] = useState<string | null>(null);
 
   return (
     <>
       <div className="page-head">
         <div className="text">
-          <button type="button" className="back" onClick={onBack}>
-            <ArrowLeft />
-            Título
-          </button>
           <h1>Dobra de nicho</h1>
           <p>Um vídeo que deu certo em outro nicho, adaptado ao seu. Vídeos do seu próprio nicho não entram aqui.</p>
         </div>
@@ -491,21 +517,40 @@ function Dobra({ live, onBack, mode, onMode, going, onGoing, onPick, onSearch }:
           <h2>Vídeos de outros nichos</h2>
           <span className="sub">Sugeridos pela fórmula do seu grupo</span>
           <span className="gap6" />
-          {live?.status && <span className="sub" role="status">{live.status}</span>}
-          {videos.map((v, i) => (
-            <div key={v.id} className={(picked ? picked.id === v.id : !live && i === 0) ? "niche-video on" : "niche-video"} onClick={() => onPick(v)}>
-              <span className="text">
-                <span className="t">{v.title}</span>
-                <span className="m">{v.meta}</span>
-              </span>
-              <span className="mono n">{v.mult}×</span>
-            </div>
-          ))}
-          <span className="spacer" />
           <label className="other-search">
             <Search />
-            <input placeholder="Buscar em outro nicho…" onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())} />
+            <input placeholder="Buscar em outro nicho…" disabled={searching} onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())} />
           </label>
+          <span className="gap6" />
+          {searching && (
+            <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
+              <span className="load-bar" aria-hidden="true" />
+              <h3>Procurando em outros nichos</h3>
+              <p>Os vídeos com a mesma fórmula aparecem aqui.</p>
+            </div>
+          )}
+          {failed && !picked && <span className="sub" role="status">{failed}</span>}
+          {!searching &&
+            videos.map((v, i) => (
+              <button
+                key={v.id}
+                type="button"
+                className={(picked ? picked.id === v.id : !live && i === 0) ? "niche-video on" : "niche-video"}
+                disabled={adapting}
+                onClick={() => onPick(v)}
+              >
+                <span className="text">
+                  <span className="t">{v.title}</span>
+                  <span className="m">{v.meta}</span>
+                </span>
+                <span className="mono n">{v.mult}×</span>
+              </button>
+            ))}
+          {live && !searching && (
+            <Button size="chip" className="see-more" icon={<RefreshCw />} disabled={adapting} onClick={() => onSearch("")}>
+              Buscar outros vídeos
+            </Button>
+          )}
         </section>
 
         <section className="adaptation">
@@ -533,29 +578,55 @@ function Dobra({ live, onBack, mode, onMode, going, onGoing, onPick, onSearch }:
             <Pill label="Modo da dobra" value={mode} onChange={onMode} radius={12} pad={[11, 16]} fontSize={12.5} tone="text-2" options={modeOptions()} />
             <p>
               {mode === "variaveis"
-                ? "Mantém a fórmula e troca o que está entre colchetes por âncoras do seu nicho e sinais do raio-x."
-                : "Mantém o tema validado e gera ângulos novos."}
+                ? "Usa a mesma fórmula e o mesmo ângulo do título de fora. Só troca o assunto pelo do seu nicho."
+                : "Deixa a fórmula de lado: pega um tema que já funciona no seu nicho e conta por outros ângulos."}
             </p>
           </div>
           <div className="col-head results">
             <h2>Títulos adaptados</h2>
-            <Button size="chip" icon={<Sparkles />} onClick={() => picked && onPick(picked)}>
-              Gerar mais
+            <Button size="chip" icon={<Sparkles />} disabled={adapting || !picked} onClick={() => picked && onPick(picked)}>
+              {adapting ? "Gerando…" : "Gerar mais"}
             </Button>
           </div>
-          {adapted.map((a) => {
+          {adapting && (
+            <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
+              <span className="load-bar" aria-hidden="true" />
+              <h3>Adaptando o título ao seu nicho</h3>
+              <p>Os títulos adaptados aparecem aqui.</p>
+            </div>
+          )}
+          {failed && picked && !adapting && <p className="sub" role="status">{failed}</p>}
+          {!adapting && adapted.map((a) => {
             const listed = going.has(a.id);
             return (
               <div key={a.id} className={listed ? "candidate on static" : "candidate static"}>
                 <span className="text">
-                  <span className="t">{a.title}</span>
+                  {editing === a.id ? (
+                    <input
+                      className="edit"
+                      defaultValue={a.title}
+                      autoFocus
+                      onBlur={(e) => {
+                        if (e.currentTarget.value.trim()) onEdit(a.id, e.currentTarget.value.trim());
+                        setEditing(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
+                        if (e.key === "Escape") setEditing(null);
+                      }}
+                    />
+                  ) : (
+                    <span className="t">{a.title}</span>
+                  )}
                   <span className="tags r6">
                     {a.tags.map((t) => (
                       <span key={t}>{t}</span>
                     ))}
                   </span>
                 </span>
-                <Pencil className="edit-icon" />
+                <button type="button" className="edit-btn" aria-label="Editar o título" title="Editar" onClick={() => setEditing(a.id)}>
+                  <Pencil />
+                </button>
                 {listed ? (
                   <button type="button" className="marked" onClick={() => onGoing(a.id)}>
                     <CircleCheck />

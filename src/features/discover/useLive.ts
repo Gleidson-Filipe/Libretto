@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import {
   adaptVideo, buildFicha, defaultFilters, emptyRaio, generateCandidates, groupKey, message, newJob, readComments, readGroup,
-  searchOtherNiches, searchOutliers, seedRaio, type Adaptation, type Filters, type Job, type OtherVideo, type Raio,
+  searchOtherNiches, searchOutliers, seedRaio, type Adaptation, type Filters, type Funnel, type Job, type OtherVideo, type Raio,
 } from "./api";
 import { outliers, type Candidate, type Outlier } from "./data";
 import type { Ficha } from "./fichaTypes";
@@ -13,6 +13,7 @@ const start = {
   videos: ver ? outliers : [],
   scanned: 0,
   channels: 0,
+  funnel: null as Funnel | null,
   common: null as string[] | null,
   raio: seedRaio as Raio,
   others: null as OtherVideo[] | null,
@@ -55,7 +56,7 @@ export function useLive() {
       set({ live: true, theme, videos: [], scanned: 0, channels: 0, common: null, raio: emptyRaio, others: null, picked: null, adaptation: null });
       void run("Buscando…", async (j) => {
         const out = await searchOutliers(j, theme, filters, (status) => set({ status }));
-        set({ videos: out.outliers, scanned: out.scanned, channels: out.channels });
+        set({ videos: out.outliers, scanned: out.scanned, channels: out.channels, funnel: out.funnel ?? null });
       });
     },
     read(videos: Outlier[]) {
@@ -76,8 +77,9 @@ export function useLive() {
     more(videos: Outlier[], signals: string[], existing: string[], add: (list: Candidate[]) => void) {
       void run("Criando mais candidatos…", async (j) => add(await generateCandidates(j, { videos, raio: data.raio, signals, existing })));
     },
-    others_(videos: Outlier[], typed: string) {
-      if (!typed && data.others) return;
+    /** `again`: busca de novo mesmo já tendo a lista (botão "Buscar de novo"). */
+    others_(videos: Outlier[], typed: string, again = false) {
+      if (!typed && !again && data.others) return;
       void run("Procurando em outros nichos…", async (j) => set({ others: await searchOtherNiches(j, videos, typed), picked: null, adaptation: null }));
     },
     adapt(video: OtherVideo, mode: "variaveis" | "angulo", videos: Outlier[], signals: string[], existing: string[]) {

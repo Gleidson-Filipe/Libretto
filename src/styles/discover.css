@@ -715,6 +715,10 @@
 .evidence { color: var(--evidence); }
 .caution { color: var(--caution); }
 
+hr.own-sep {
+  margin: 8px 0;
+}
+
 hr {
   flex-shrink: 0;
   width: 100%;
@@ -1095,11 +1099,9 @@ hr {
   color: var(--text-1);
 }
 
-.see-more {
+.groove:has(> .see-more) {
   align-self: flex-start;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-2);
+  margin-top: 4px;
 }
 
 /* "Vídeo de outro nicho": gap 10, padding 10, r 12 */
@@ -1479,6 +1481,13 @@ input.edit.big {
   padding: 7px 11px;
   border-radius: 12px;
   flex-shrink: 0;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+}
+
+.type:not(.on):hover {
+  background: color-mix(in srgb, var(--text-1) 4%, transparent);
 }
 
 .type.on {
@@ -1525,21 +1534,31 @@ input.edit.big {
   color: var(--text-1);
 }
 
-/* "Filtro / X": gap 8, padding [5,11] */
+/* "Filtro / X" */
+/* Mesmo desenho dos "Tipos de comentário": linha inteira clicável, a escolhida em relevo. */
 .vfilter {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 11px;
+  width: 100%;
+  padding: 7px 11px;
+  border-radius: 12px;
   text-align: left;
+  color: inherit;
   flex-shrink: 0;
 }
 
-.vfilter svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-  color: var(--text-3);
+.vfilter:not(.on):hover {
+  background: color-mix(in srgb, var(--text-1) 4%, transparent);
+}
+
+.vfilter.on {
+  background: var(--bg);
+  box-shadow: var(--relief-2);
+}
+
+.vfilter.on .t {
+  font-weight: 600;
 }
 
 .vfilter .t {
@@ -1554,8 +1573,8 @@ input.edit.big {
   color: var(--text-3);
 }
 
-.vfilter.on svg,
-.vfilter.on .t {
+.vfilter.on .t,
+.vfilter.on .mono {
   color: var(--text-1);
 }
 
@@ -1566,12 +1585,17 @@ input.edit.big {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 16px;
   border-radius: 18px;
   background: var(--sunken);
   box-shadow: var(--inset-3);
   overflow: auto;
+}
+
+/* Escala vertical do app: 4 · 8 · 12 · 16 · 24. Cartões em lista: 12 entre si, 16 por dentro. */
+.findings > .col-head {
+  margin-bottom: 4px;
 }
 
 .order {
@@ -1602,9 +1626,14 @@ input.edit.big {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 16px;
   border-radius: 14px;
   flex-shrink: 0;
+}
+
+/* Cabeçalho → falas: 12; fala → fala: 8. */
+.request .top {
+  margin-bottom: 4px;
 }
 
 .request.raised {
@@ -1623,7 +1652,7 @@ input.edit.big {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .request h3 {
@@ -1713,6 +1742,13 @@ input.edit.big {
   padding: 8px 10px;
   border-radius: 12px;
   flex-shrink: 0;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+}
+
+.niche-video:not(.on):not(:disabled):hover {
+  background: color-mix(in srgb, var(--text-1) 4%, transparent);
 }
 
 .niche-video.on {
@@ -2172,4 +2208,9 @@ input.edit.big {
 @container (max-width: 780px) {
   .o-row .c-pub { display: none; }
   .o-row .c-mult { width: 72px; }
+}
+
+/* Contagem por etapa da busca, ao lado do resumo dos Outliers */
+.summary .funnel {
+  color: var(--text-3);
 }

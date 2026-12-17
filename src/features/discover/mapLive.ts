@@ -53,6 +53,7 @@ export function liveFormats(videos: Outlier[]): FormatRow[] {
     const top = [...list].sort((a, b) => b.mult - a.mult)[0];
     return {
       id: `lf${i}`,
+      ids: list.map((v) => v.id),
       thumb: top.thumb,
       name: top.angle && top.angle !== "—" ? top.angle : top.theme,
       structure: `${list.length} vídeo(s) · gatilho ${top.trigger}`,

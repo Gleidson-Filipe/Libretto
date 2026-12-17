@@ -102,8 +102,8 @@
   flex-direction: column;
   gap: 8px;
   /* folga para o relevo da linha aberta */
-  margin: 0 -8px -8px;
-  padding: 0 8px 8px;
+  margin: -8px -8px -8px;
+  padding: 8px 8px 8px;
 }
 
 /* "Cabeçalho": padding [14,16,10,16], gap 16; rótulos 12/500 $text-3 */

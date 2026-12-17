@@ -18,7 +18,8 @@ export type MapTab = "ancoras" | "apostas" | "formatos";
 type Props = {
   tab: MapTab;
   onTab: (t: MapTab) => void;
-  onSeeOutliers: () => void;
+  /** Abre os Outliers só com os vídeos do grupo (território) ou do formato escolhido. */
+  onSeeOutliers: (focus: { territory?: string; ids?: string[]; label: string }) => void;
   /** Outliers da busca real; sem eles, o mapa mostra os exemplos do pen. */
   live: { videos: Outlier[]; scanned: number } | null;
 };
@@ -160,7 +161,7 @@ export function NicheMap({ tab, onTab, onSeeOutliers, live }: Props) {
                   {open && a.detail && (
                     <div className="sp-detail sp-anchor-detail" onClick={(e) => e.stopPropagation()}>
                       <p>{a.detail}</p>
-                      <Button icon={<Play />} onClick={onSeeOutliers}>
+                      <Button icon={<Play />} onClick={() => onSeeOutliers({ territory: a.name, label: a.name })}>
                         Ver os {a.outlierCount} outliers
                       </Button>
                       <Button
@@ -213,7 +214,7 @@ export function NicheMap({ tab, onTab, onSeeOutliers, live }: Props) {
                   {open && f.detail && (
                     <div className="sp-detail sp-format-detail" onClick={(e) => e.stopPropagation()}>
                       <p>{f.detail}</p>
-                      <Button icon={<Play />} onClick={onSeeOutliers}>Ver os {f.videos} vídeos deste formato</Button>
+                      <Button icon={<Play />} onClick={() => onSeeOutliers({ ids: f.ids, label: `Formato: ${f.formula}` })}>Ver os {f.videos} vídeos deste formato</Button>
                     </div>
                   )}
                 </div>

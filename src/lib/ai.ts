@@ -54,9 +54,41 @@ export function runAi(
 /** Extrai JSON da resposta da IA (aceita cerca de código e texto em volta). */
 export function parseJson<T>(text: string): T {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const body = (fenced ? fenced[1] : text).trim();
-  const start = body.search(/[[{]/);
-  const end = Math.max(body.lastIndexOf("}"), body.lastIndexOf("]"));
-  if (start < 0 || end < start) throw new Error("A IA não devolveu um JSON válido.");
-  return JSON.parse(body.slice(start, end + 1)) as T;
+  for (const body of fenced ? [fenced[1], text] : [text]) {
+    // Tenta cada "{" ou "[" como começo e fecha pelo par certo, ignorando o que vem antes e depois
+    // (ex.: "[Número]" no texto em volta, ou um comentário depois do JSON).
+    for (let i = 0; i < body.length; i++) {
+      if (body[i] !== "{" && body[i] !== "[") continue;
+      const end = closing(body, i);
+      if (end < 0) continue;
+      try {
+        return JSON.parse(body.slice(i, end + 1)) as T;
+      } catch {
+        /* tenta o próximo começo */
+      }
+    }
+  }
+  throw new Error("A IA não devolveu a resposta no formato esperado. Tente de novo.");
+}
+
+/** Índice do fechamento que casa com a abertura em `start`, respeitando strings; -1 se não fechar. */
+function closing(s: string, start: number): number {
+  const stack: string[] = [];
+  let inStr = false;
+  for (let i = start; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      if (c === "\\") i++;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === "{") stack.push("}");
+    else if (c === "[") stack.push("]");
+    else if (c === "}" || c === "]") {
+      if (stack.pop() !== c) return -1;
+      if (stack.length === 0) return i;
+    }
+  }
+  return -1;
 }
