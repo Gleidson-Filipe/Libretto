@@ -6,12 +6,14 @@ import {
 import type { ProjectKind, ScreenProps } from "../../app/route";
 import { Button } from "../../components/Button";
 import { AiError } from "../../components/AiError";
+import { Loading } from "../../components/Loading";
 import { findPattern } from "../../lib/aiPatterns";
 import { loadProject, patchProject } from "../../lib/projectDoc";
 import { exampleBriefing, generateBriefing, mergeVision, rewriteSentence, type BriefingDoc } from "./api";
 import { header, labels, modes, panel, vision, type Note, type SectionId } from "./data";
 import "./briefing.css";
 
+const WRITING = "Escrevendo o briefing…";
 const kindLabel: Record<ProjectKind, string> = { long: "Long-form", short: "Short", guia: "Guia em tópicos" };
 const kindIcon = { long: RectangleHorizontal, short: RectangleVertical, guia: Presentation };
 
@@ -70,7 +72,7 @@ export default function Briefing(props: ScreenProps) {
       real.current = true;
       if (saved.briefing) setDoc(saved.briefing as BriefingDoc);
       else {
-        const write = () => void run("Escrevendo o briefing…", generateBriefing(project.title, project.kind, saved.ficha), (d) => change(() => d), write);
+        const write = () => void run(WRITING, generateBriefing(project.title, project.kind, saved.ficha), (d) => change(() => d), write);
         write();
       }
     });
@@ -276,7 +278,8 @@ export default function Briefing(props: ScreenProps) {
                 onSettings={() => go({ area: "ajustes", section: "ia" })}
               />
             )}
-            <div className="br-cols">
+            {busy === WRITING && <Loading title="Escrevendo o briefing">Ideia central, problema, assuntos, argumentos e mensagem aparecem aqui.</Loading>}
+            <div className="br-cols" hidden={busy === WRITING}>
               <article className="br-preview" aria-label="Prévia do conteúdo">
                 {section(
                   "ideia",

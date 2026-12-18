@@ -274,6 +274,7 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
           live={live.live ? live : null}
           videos={keptVideos}
           onGenerate={(signals) => live.more(keptVideos, signals, s.candidates.map((c) => c.title), addAll)}
+          fichaReady={live.live && live.hasFicha(chosen.title, keptVideos)}
           onBuildFicha={() => {
             if (!chosen.id) return;
             setStep("ficha");
@@ -312,7 +313,10 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
       {step === "ficha" && (
         <Ficha
           title={chosen.title}
-          onRename={(title) => s.setCandidates(s.candidates.map((c) => (c.id === chosen.id ? { ...c, title } : c)))}
+          onRename={(title) => {
+            s.setCandidates(s.candidates.map((c) => (c.id === chosen.id ? { ...c, title } : c)));
+            if (live.live) live.renameFicha(title, keptVideos);
+          }}
           onBack={() => {
             s.setTitleView("main");
             setStep("titulo");

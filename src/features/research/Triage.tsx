@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Crosshair, SkipForward, Square, SquareCheck, UserRound, X } from "lucide-react";
 import { Pill } from "../../components/Pill";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { plannedSources, searches, triageRead, type Level, type Request } from "./data";
 
 type Props = {
@@ -31,6 +32,16 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
       onAddRequest(text);
       setDraft("");
     }
+  }
+
+  if (real?.why === "Lendo o briefing…") {
+    return (
+      <div className="rs-columns">
+        <div className="rs-scroll">
+          <Loading title="Lendo o briefing">A triagem liga cada busca a um ponto do briefing e recomenda o nível da pesquisa.</Loading>
+        </div>
+      </div>
+    );
   }
 
   return (

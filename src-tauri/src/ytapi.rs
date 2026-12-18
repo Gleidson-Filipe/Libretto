@@ -75,6 +75,8 @@ pub struct ApiVideo {
     /// AAAA-MM-DD
     published: String,
     thumbnail: String,
+    /// Categoria do YouTube ("10" = Música).
+    category_id: String,
 }
 
 #[derive(Serialize)]
@@ -119,6 +121,7 @@ pub async fn yt_videos(ids: Vec<String>) -> Result<Vec<ApiVideo>, String> {
                 duration_secs: iso_secs(it["contentDetails"]["duration"].as_str().unwrap_or_default()),
                 published: sn["publishedAt"].as_str().unwrap_or_default().chars().take(10).collect(),
                 thumbnail: [&th["medium"], &th["high"], &th["default"]].iter().find_map(|t| t["url"].as_str()).unwrap_or_default().into(),
+                category_id: sn["categoryId"].as_str().unwrap_or_default().into(),
             });
         }
     }

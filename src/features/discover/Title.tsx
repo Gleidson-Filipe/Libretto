@@ -4,14 +4,12 @@ import {
   TriangleAlert, ArrowRight, Compass, Search, X, RefreshCw,
 } from "lucide-react";
 import { Button } from "../../components/Button";
-import { Pill } from "../../components/Pill";
 import { adapted as exampleAdapted, audience as exampleAudience, commentTypes as exampleTypes, groupFilters as exampleFilters, initialGoing, initialSignals, otherNiches, requests as exampleRequests, type Candidate, type Outlier } from "./data";
 import type { Live } from "./useLive";
 import type { OtherVideo, Request } from "./api";
 
 const dobraThumb = "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=240&q=70";
 
-type Mode = "variaveis" | "angulo";
 
 type Props = {
   view: "main" | "raiox" | "dobra";
@@ -22,6 +20,8 @@ type Props = {
   onRename: (id: string, title: string) => void;
   onAdd: (c: Candidate) => void;
   onBuildFicha: () => void;
+  /** A ficha do escolhido já está montada (mesmo título e grupo): o botão só abre. */
+  fichaReady?: boolean;
   live: Live | null;
   videos: Outlier[];
   onGenerate: (signals: string[]) => void;
@@ -29,7 +29,6 @@ type Props = {
 
 /** Pen: "Título — criar o título vencedor" (uXDD1), "— raio-x completo" (tZ4RH), "— dobra de nicho" (M9rE7). */
 export function Title(p: Props) {
-  const [mode, setMode] = useState<Mode>("variaveis");
   const [signals, setSignals] = useState<Set<string>>(new Set(initialSignals));
   const [going, setGoing] = useState<Set<string>>(new Set(initialGoing));
   const chosen = p.candidates.find((c) => c.id === p.chosenId) ?? p.candidates[0] ?? { id: "", title: "", tags: [], notes: [] };
@@ -73,22 +72,15 @@ export function Title(p: Props) {
 
   return (
     <>
-      {p.view === "main" && <Main {...p} chosen={chosen} mode={mode} onMode={setMode} signals={signals} onSignal={toggleSignal} onMore={() => p.onGenerate(marked())} />}
+      {p.view === "main" && <Main {...p} chosen={chosen} signals={signals} onSignal={toggleSignal} onMore={() => p.onGenerate(marked())} />}
       {p.view === "raiox" && <RaioX live={p.live} signals={signals} onSignal={toggleSignal} />}
       {p.view === "dobra" && <Dobra
           live={p.live}
           adapted={adapted}
           onEdit={(id, title) => setEdited({ ...edited, [id]: title })}
-          mode={mode}
-          onMode={(m) => {
-            setMode(m);
-            // Trocar o modo refaz a adaptação do vídeo escolhido.
-            const v = p.live?.picked;
-            if (v && m !== mode) p.live?.adapt(v, m, p.videos, marked(), p.candidates.map((c) => c.title));
-          }}
           going={going}
           onGoing={toggleGoing}
-          onPick={(v) => p.live?.adapt(v, mode, p.videos, marked(), p.candidates.map((c) => c.title))}
+          onPick={(v, fresh) => p.live?.adapt(v, p.videos, marked(), p.candidates.map((c) => c.title), fresh)}
           onSearch={(typed) => p.live?.others_(p.videos, typed, true)}
         />}
 
@@ -98,7 +90,7 @@ export function Title(p: Props) {
           <span className="detail">Escolhido:</span>
           <span className="count chosen">{chosen.title}</span>
           <Button variant="primary" size="md" iconEnd={<ArrowRight />} onClick={p.onBuildFicha}>
-            Montar a ficha
+            {p.fichaReady ? "Ver a ficha" : "Montar a ficha"}
           </Button>
         </div>
       )}
@@ -156,22 +148,17 @@ function toggleIn(set: Set<string>, id: string) {
   return next;
 }
 
-function modeOptions() {
-  return [
-    { id: "variaveis" as const, label: "Trocar as variáveis" },
-    { id: "angulo" as const, label: "Trocar o ângulo" },
-  ];
-}
-
 function Main({
-  candidates, chosen, onChoose, onRename, onAdd, onView, mode, onMode, signals: marked, onSignal: toggle, onMore, live,
-}: Props & { onMore: () => void; chosen: Candidate; mode: Mode; onMode: (m: Mode) => void; signals: Set<string>; onSignal: (id: string) => void }) {
+  candidates, chosen, onChoose, onRename, onAdd, onView, signals: marked, onSignal: toggle, onMore, live,
+}: Props & { onMore: () => void; chosen: Candidate; signals: Set<string>; onSignal: (id: string) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [own, setOwn] = useState("");
   const audience = live?.raio.audience ?? exampleAudience;
   // "Gerar mais": fica em andamento até a lista crescer ou o pedido terminar.
   const [asked, setAsked] = useState<number | null>(null);
   const [moreError, setMoreError] = useState("");
+  // Status terminado em "…" = trabalhando; sem reticências, é a mensagem de erro.
+  const busy = !!live?.status?.endsWith("…");
   const moreBusy = asked !== null && !!live?.status && candidates.length === asked;
   useEffect(() => {
     if (asked === null) return;
@@ -206,11 +193,17 @@ function Main({
             <h2>O que o público diz</h2>
             <span>raio-x do grupo</span>
           </div>
-          {live?.status && audience.length === 0 && (
+          {busy && audience.length === 0 && (
             <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
               <span className="load-bar" aria-hidden="true" />
               <h3>Lendo os comentários</h3>
               <p>O que o público pede aparece aqui.</p>
+            </div>
+          )}
+          {live && !busy && live.raio.key && audience.length === 0 && (
+            <div className="empty-state t-loading" role="status">
+              <h3>Sem comentários para ler</h3>
+              <p>Os vídeos do grupo não trouxeram comentários. Os candidatos saíram só dos títulos.</p>
             </div>
           )}
           {audience.map((a) => {
@@ -249,11 +242,8 @@ function Main({
             </span>
             <Repeat />
           </button>
-          <Pill label="Modo da dobra" value={mode} onChange={onMode} radius={11} pad={[9, 3]} fontSize={12} tone="text-2" block options={modeOptions()} />
           <p className="dobra-line">
-            {live ? (live.adaptation?.titles[0]?.title ?? "") : mode === "variaveis"
-              ? "“Why I quit hustle culture” → “Por que eu larguei a cultura do sempre online”"
-              : "Deixa a fórmula de lado: pega um tema que já funciona no seu nicho e conta por outros ângulos."}
+            {live ? (live.adaptation?.titles[0]?.title ?? "") : "“Why I quit hustle culture” → “Por que eu larguei a cultura do sempre online”"}
           </p>
         </section>
 
@@ -272,7 +262,12 @@ function Main({
               {moreBusy ? "Gerando…" : "Gerar mais"}
             </Button>
           </div>
-          {live?.status && candidates.length === 0 && (
+          {live?.status && !busy && candidates.length === 0 && (
+            <p className="more-error" role="alert">
+              <TriangleAlert /> {live.status} Use "Gerar mais" para tentar de novo.
+            </p>
+          )}
+          {live && busy && candidates.length === 0 && (
             <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
               <span className="load-bar" aria-hidden="true" />
               <h3>Criando os títulos candidatos</h3>
@@ -490,7 +485,7 @@ function RaioX({ live, signals, onSignal }: { live: Live | null; signals: Set<st
   );
 }
 
-function Dobra({ live, adapted, onEdit, mode, onMode, going, onGoing, onPick, onSearch }: { live: Live | null; adapted: typeof exampleAdapted; onEdit: (id: string, title: string) => void; onPick: (v: OtherVideo) => void; onSearch: (typed: string) => void; mode: Mode; onMode: (m: Mode) => void; going: Set<string>; onGoing: (id: string) => void }) {
+function Dobra({ live, adapted, onEdit, going, onGoing, onPick, onSearch }: { live: Live | null; adapted: typeof exampleAdapted; onEdit: (id: string, title: string) => void; onPick: (v: OtherVideo, fresh?: boolean) => void; onSearch: (typed: string) => void; going: Set<string>; onGoing: (id: string) => void }) {
   const videos: OtherVideo[] = live ? (live.others ?? []) : (otherNiches as unknown as OtherVideo[]);
   const picked = live?.picked;
   const searching = live?.status === "Procurando em outros nichos…";
@@ -575,16 +570,11 @@ function Dobra({ live, adapted, onEdit, mode, onMode, going, onGoing, onPick, on
             </div>
           </div>
           <div className="mode">
-            <Pill label="Modo da dobra" value={mode} onChange={onMode} radius={12} pad={[11, 16]} fontSize={12.5} tone="text-2" options={modeOptions()} />
-            <p>
-              {mode === "variaveis"
-                ? "Usa a mesma fórmula e o mesmo ângulo do título de fora. Só troca o assunto pelo do seu nicho."
-                : "Deixa a fórmula de lado: pega um tema que já funciona no seu nicho e conta por outros ângulos."}
-            </p>
+            <p>Usa a mesma fórmula e o mesmo ângulo do título de fora. Só troca o assunto pelo do seu nicho.</p>
           </div>
           <div className="col-head results">
             <h2>Títulos adaptados</h2>
-            <Button size="chip" icon={<Sparkles />} disabled={adapting || !picked} onClick={() => picked && onPick(picked)}>
+            <Button size="chip" icon={<Sparkles />} disabled={adapting || !picked} onClick={() => picked && onPick(picked, true)}>
               {adapting ? "Gerando…" : "Gerar mais"}
             </Button>
           </div>

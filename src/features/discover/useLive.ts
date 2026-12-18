@@ -20,6 +20,8 @@ const start = {
   picked: null as OtherVideo | null,
   adaptation: null as Adaptation | null,
   ficha: null as Ficha | null,
+  /** Título + grupo da ficha montada: igual, a ficha não é refeita. */
+  fichaKey: "",
   status: null as string | null,
   /** Tema da última busca ("" = nicho todo). */
   theme: "",
@@ -29,6 +31,7 @@ export function useLive() {
   const [data, setData] = useState(start);
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const job = useRef<Job>(newJob());
+  const adaptations = useRef(new Map<string, Adaptation>());
   const set = (patch: Partial<typeof start>) => setData((d) => ({ ...d, ...patch }));
 
   /** Roda uma tarefa cancelando a anterior; o erro aparece no lugar do status. */
@@ -69,7 +72,14 @@ export function useLive() {
     title(videos: Outlier[], add: (list: Candidate[]) => void) {
       if (data.raio.key === groupKey(videos)) return;
       void run("Lendo os comentários do grupo…", async (j) => {
-        const raio = await readComments(j, videos);
+        // Sem comentários (desligados, vídeo novo, yt-dlp falhou), os candidatos saem só dos títulos.
+        let raio: Raio;
+        try {
+          raio = await readComments(j, videos);
+        } catch (e) {
+          if (j.cancelled) throw e;
+          raio = { ...emptyRaio, key: groupKey(videos), videos: videos.length };
+        }
         set({ raio, status: "Criando os candidatos…" });
         add(await generateCandidates(j, { videos, raio, signals: [], existing: [] }));
       });
@@ -82,13 +92,36 @@ export function useLive() {
       if (!typed && !again && data.others) return;
       void run("Procurando em outros nichos…", async (j) => set({ others: await searchOtherNiches(j, videos, typed), picked: null, adaptation: null }));
     },
-    adapt(video: OtherVideo, mode: "variaveis" | "angulo", videos: Outlier[], signals: string[], existing: string[]) {
+    /** Cada vídeo + modo é adaptado uma vez; voltar a ele mostra o mesmo. `fresh` ("Gerar mais") refaz. */
+    adapt(video: OtherVideo, videos: Outlier[], signals: string[], existing: string[], fresh = false) {
+      const key = video.id;
+      const cached = adaptations.current.get(key);
+      if (cached && !fresh) {
+        job.current.cancel();
+        set({ picked: video, adaptation: cached, status: null });
+        return;
+      }
       set({ picked: video, adaptation: null });
-      void run("Adaptando o título…", async (j) => set({ adaptation: await adaptVideo(j, { video, mode, videos, signals, existing }) }));
+      void run("Adaptando o título…", async (j) => {
+        const adaptation = await adaptVideo(j, { video, videos, signals, existing });
+        adaptations.current.set(key, adaptation);
+        set({ adaptation });
+      });
     },
+    /** A ficha deste título com este grupo já está pronta? */
+    hasFicha(title: string, videos: Outlier[]) {
+      return !!data.ficha && data.fichaKey === `${title}|${groupKey(videos)}`;
+    },
+    /** Monta a ficha só se o título ou o grupo mudaram desde a última. */
     buildFicha(candidate: Candidate, videos: Outlier[]) {
-      set({ ficha: null });
-      void run("Montando a ficha…", async (j) => set({ ficha: await buildFicha(j, { candidate, videos, raio: data.raio }) }));
+      const key = `${candidate.title}|${groupKey(videos)}`;
+      if (data.ficha && data.fichaKey === key) return;
+      set({ ficha: null, fichaKey: "" });
+      void run("Montando a ficha…", async (j) => set({ ficha: await buildFicha(j, { candidate, videos, raio: data.raio }), fichaKey: key }));
+    },
+    /** Título editado na própria Ficha: ela continua valendo para o título novo. */
+    renameFicha(title: string, videos: Outlier[]) {
+      if (data.ficha) set({ ficha: { ...data.ficha, title }, fichaKey: `${title}|${groupKey(videos)}` });
     },
   };
 }

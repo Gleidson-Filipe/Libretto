@@ -126,7 +126,7 @@ const needsApp = <T>(): Promise<T> => Promise.reject(new Error("A coleta do YouT
 
 export type ApiVideo = {
   id: string; title: string; channel: string; channelId: string; views: number; likes: number; comments: number;
-  durationSecs: number; /** AAAA-MM-DD */ published: string; thumbnail: string;
+  durationSecs: number; /** AAAA-MM-DD */ published: string; thumbnail: string; categoryId: string;
 };
 export type ApiChannel = { id: string; subscribers: number; views: number; videos: number; uploads: string };
 

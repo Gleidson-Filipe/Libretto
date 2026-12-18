@@ -17,6 +17,13 @@ import {
 } from "./data";
 import type { Ficha } from "./fichaTypes";
 
+/* ───── Vídeos de música ───── */
+// Música não serve de referência para roteiro. Com a chave, sai pela categoria do YouTube; sem ela
+// (ou quando o canal põe outra categoria), pelos termos típicos do título.
+const MUSIC_CATEGORY = "10";
+const MUSIC_TITLE = /\b(music|músic[ao]|musica|lo-?fi|playlist|ambient|ambience|soundtrack|beats?|asmr|binaural|white noise|ru[ií]do branco|\d+\s*hours?\s+of|official (audio|video|music video)|lyrics?|letra|remix|instrumental)\b/i;
+const isMusic = (title: string) => MUSIC_TITLE.test(title);
+
 /* ───── Cancelamento ───── */
 
 export type Job = { cancelled: boolean; handles: AiHandle[]; cancel: () => void };
@@ -300,7 +307,7 @@ export async function searchOutliers(
       const byId = new Map(videos.map((v) => [v.id, v]));
       found = found.flatMap((f) => {
         const v = byId.get(f.hit.id);
-        if (!v) return [];
+        if (!v || v.categoryId === MUSIC_CATEGORY) return [];
         return [{ ...f, date: v.published, hit: { id: v.id, title: v.title, channel: v.channel, channelId: v.channelId, views: v.views, durationSecs: v.durationSecs, thumbnail: v.thumbnail || f.hit.thumbnail } }];
       });
     }
@@ -319,7 +326,7 @@ export async function searchOutliers(
     format: titled.filter(only({ format: filters.format })).length,
     views: titled.filter(only({ minViews: filters.minViews })).length,
   };
-  found = titled.filter(keep);
+  found = titled.filter((f) => keep(f) && !isMusic(f.hit.title));
   const inScope = found.length;
 
   // 3. Inscritos e views do canal (1 unidade a cada 50 canais), para os filtros de canal.
@@ -515,13 +522,16 @@ export async function generateCandidates(
   input: { videos: Outlier[]; raio: Raio; signals: string[]; existing: string[] },
 ): Promise<Candidate[]> {
   const p = activeProfile();
+  // Primeira leva: 6. "Gerar mais": +4. Sempre com ângulos diferentes entre si e dos que já existem.
+  const howMany = input.existing.length === 0 ? 6 : 4;
+  const angleRule = "cada um com ângulo diferente (também dos títulos que já existem)";
   const raw = await ask<unknown>(
     job,
     `${profileText(p)}\n\nGrupo de referência (inspiração, nunca copie um título):\n${groupText(input.videos)}\n\n` +
       `O público diz:\n${input.raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}\n` +
       `Sinais que o criador marcou para entrar: ${input.signals.join("; ") || "nenhum"}\n` +
       `Títulos que já existem (não repita): ${input.existing.join(" | ") || "nenhum"}\n\n` +
-      `Siga a skill. Gere 12 internamente, filtre e devolva os 4 melhores, no idioma do canal, cada um com ângulo diferente. Para cada um: "origens" (1 ou 2 etiquetas curtas como "formato: Parei de X e Y melhorou", "dor: culpa offline", "pedido: …"), ` +
+      `Siga a skill. Gere ${howMany * 3} internamente, filtre e devolva os ${howMany} melhores, no idioma do canal, ${angleRule}. Para cada um: "origens" (1 ou 2 etiquetas curtas como "formato: Parei de X e Y melhorou", "dor: culpa offline", "pedido: …"), ` +
       `"angulo" ("nome do ângulo: o que a pessoa pensa"), "ancora" (o que o público já assiste), "aposta" (o que muda de verdade), "forcas" (até 2 frases) e "riscos" (1 frase, com a jogada e o título alternativo quando houver).\n` +
       `JSON: [{"titulo":"","origens":[""],"angulo":"","ancora":"","aposta":"","forcas":[""],"riscos":[""]}]`,
     skill(candidatosSkill),
@@ -599,12 +609,9 @@ export type Adaptation = { why: string; formula: string; titles: { id: string; t
 
 export async function adaptVideo(
   job: Job,
-  input: { video: OtherVideo; mode: "variaveis" | "angulo"; videos: Outlier[]; signals: string[]; existing: string[] },
+  input: { video: OtherVideo; videos: Outlier[]; signals: string[]; existing: string[] },
 ): Promise<Adaptation> {
-  const how =
-    input.mode === "variaveis"
-      ? `Modo: TROCAR AS VARIÁVEIS. Siga a seção desse modo na skill: mesma fórmula e mesmo ângulo do vídeo de fora, só as variáveis mudam, com a mesma carga das originais. Em cada título, "angulo" é o ângulo do original (o mesmo em todos).`
-      : `Modo: TROCAR O ÂNGULO. Siga a seção desse modo na skill: NÃO use a fórmula do vídeo de fora; um tema validado do canal, cada título com um ângulo diferente da lista.`;
+  const how = `Mesma fórmula e mesmo ângulo do vídeo de fora; só as variáveis mudam, com a mesma carga das originais. Em cada título, "angulo" é o ângulo do original (o mesmo em todos).`;
   const raw = await ask<{ porque?: string; formula?: string; titulos?: unknown }>(
     job,
     `${profileText(activeProfile())}\n\nVídeo de OUTRO nicho (${input.video.niche}): “${input.video.title}” (${input.video.mult}×)\n` +

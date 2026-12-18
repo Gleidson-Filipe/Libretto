@@ -44,7 +44,10 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `components/Pill.tsx` | Descobrir, Tópicos, Pesquisa, Roteiro, Ajustes |
 | `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; ordenar do Mapa; origem das Ideias; "Rodar um revisor…" do Roteiro; `ChannelSwitch`; Idioma e seletores de IA em Ajustes; `keepInside` empurra o menu para dentro da janela (vale para todos) |
 | `discover/Discover.tsx` → grupo | `pulled` (vídeos do "Puxar parecidos", removíveis pelo × só quando em Tirar); mudou o conjunto mantido → `live.read` de novo (0,9 s) e o "em comum" se refaz |
-| `discover/Title.tsx` → carregando | cartões `.t-loading` (raio-x e candidatos); "Gerar mais" com estado próprio (`asked`) e aviso `.more-error` |
+| `discover/Title.tsx` → carregando | cartões `.t-loading` (raio-x e candidatos); "Gerar mais" com estado próprio (`asked`) e aviso `.more-error`; status terminado em "…" = trabalhando, sem reticências = erro (vale para Title, Ficha e Group) |
+| `discover/useLive.ts` → cache | `adaptations` (Dobra, por vídeo; "Gerar mais" refaz) e `fichaKey` (título + `groupKey`): igual → `hasFicha` e o botão do Título vira "Ver a ficha"; `renameFicha` mantém a ficha ao editar o título na Ficha. Sem comentários, `title()` segue com `emptyRaio` |
+| `discover/api.ts` → música | `isMusic` (título) e `categoryId` "10" de `ytapi.rs::yt_videos` tiram vídeos de música dos Outliers |
+| `components/Loading.tsx` (carregando no lugar do conteúdo) | Ficha, Briefing (escrevendo), Tópicos, Triagem da Pesquisa, "em comum" do Grupo |
 | `components/ChannelSwitch.tsx` (troca de perfil no topo dos painéis) | painel do Descobrir, painel de Projetos; chama `setActiveProfile` |
 | `components/YoutubeIcon.tsx` | Projetos, Ajustes |
 | `components/EmptyState.tsx` (estado vazio, classe `.empty-state`) | Projetos, Outliers sem resultado, Ideias salvas, Mapa do nicho |

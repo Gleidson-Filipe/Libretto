@@ -6,6 +6,7 @@ import {
 import type { ScreenProps } from "../../app/route";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
+import { Loading } from "../../components/Loading";
 import { openPresentation } from "../../lib/window";
 import {
   intro, legend, seedComment, seedSuggestion, seedTopics, sourceCount, type Item, type ItemKind, type Topic,
@@ -383,6 +384,8 @@ export default function Topics(props: ScreenProps) {
 
             {tab === "topicos" ? (
               <>
+                {status === "Montando os tópicos…" && <Loading title="Montando os tópicos">Os tópicos saem do briefing e dos achados da pesquisa.</Loading>}
+                {status === "Reescrevendo o tópico…" && <Loading title="Reescrevendo o tópico">O tópico muda aqui; dá para desfazer.</Loading>}
                 {topics.map((t, ti) => {
                   const on = t.id === selected;
                   return (

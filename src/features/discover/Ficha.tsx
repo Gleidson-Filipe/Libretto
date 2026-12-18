@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Shuffle, FolderPlus, CircleCheck, CircleAlert } from "lucide-react";
+import { Pencil, Shuffle, FolderPlus, CircleCheck, CircleAlert, TriangleAlert } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { ficha as example, videoTypes, type VideoType } from "./data";
@@ -16,10 +16,16 @@ type Props = {
 
 /** Pen: "Descobrir / Ficha do título + tipo de vídeo" (kdUmN). */
 export function Ficha({ title, onRename, onBack, onCreateProject, data, status }: Props) {
-  const ficha = data ?? (status ? { ...example, rows: [], checks: [], checkNote: status, quotes: [] } : example);
+  // Montando (status terminado em "…") ou falhou: nada do exemplo do pen aparece como se fosse real.
+  const busy = !data && !!status?.endsWith("…");
+  const failed = !data && !!status && !busy ? status : null;
+  const waiting = busy || !!failed;
+  const ficha = data ?? (waiting ? { ...example, rows: [], checks: [], checkNote: "", quotes: [], ladderNiche: -1, ladderIdea: -1 } : example);
   const [type, setType] = useState<VideoType>("long");
   const [editing, setEditing] = useState(false);
   const [compare, setCompare] = useState(false);
+  /** Título de antes do "Usar o depois", para poder voltar. */
+  const [before, setBefore] = useState<string | null>(null);
   const after = "after" in ficha ? ficha.after : undefined;
 
   return (
@@ -46,17 +52,15 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
             <h1>{title}</h1>
           )}
           <div className="title-actions">
-            <button type="button" onClick={() => setEditing(true)}>
-              <Pencil />
+            <Button size="chip" icon={<Pencil />} onClick={() => setEditing(true)}>
               Editar
-            </button>
-            <button type="button" onClick={onBack}>
-              <Shuffle />
+            </Button>
+            <Button size="chip" icon={<Shuffle />} onClick={onBack}>
               Voltar aos candidatos
-            </button>
+            </Button>
           </div>
         </div>
-        <Button variant="primary" size="create" iconEnd={<FolderPlus />} onClick={() => onCreateProject(title, type)}>
+        <Button variant="primary" size="create" iconEnd={<FolderPlus />} disabled={waiting} onClick={() => onCreateProject(title, type)}>
           Criar projeto
         </Button>
       </div>
@@ -82,7 +86,19 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
             />
           </section>
 
-          <dl className="fields">
+          {busy && (
+            <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
+              <span className="load-bar" aria-hidden="true" />
+              <h3>Montando a ficha</h3>
+              <p>Âncora, aposta, tensão, movimento e formato aparecem aqui, com as verificações ao lado.</p>
+            </div>
+          )}
+          {failed && (
+            <p className="more-error" role="alert">
+              <TriangleAlert /> {failed} Volte aos candidatos e clique em "Montar a ficha" para tentar de novo.
+            </p>
+          )}
+          {ficha.rows.length > 0 && <dl className="fields">
             {ficha.rows.map((r) => (
               <div key={r.label} className="field-row">
                 <dt>{r.label}</dt>
@@ -92,9 +108,9 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
                 </dd>
               </div>
             ))}
-          </dl>
+          </dl>}
 
-          <section className="from-group">
+          {!waiting && <section className="from-group">
             <div className="col-head start">
               <h2>Do grupo de referência</h2>
               <span>{data ? `${data.group.length} vídeos · ${data.comments} comentários` : "3 vídeos · 2.140 comentários · 3 transcrições"}</span>
@@ -105,13 +121,14 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
                 {q.text}
               </p>
             ))}
-          </section>
+          </section>}
         </div>
 
         <aside className="evaluation">
           <section className="checks">
             <h2>Quatro verificações</h2>
             <span className="gap8" />
+            {busy && <p className="checks-wait">Saem junto com a ficha.</p>}
             {ficha.checks.map((c) => (
               <p key={c.text}>
                 {c.ok ? <CircleCheck className="evidence" /> : <CircleAlert className="caution" />}
@@ -121,7 +138,11 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
             {ficha.checkNote && (
               <div className="suggestion">
                 <p>{ficha.checkNote}</p>
-                {after && after !== title && (
+                {after && before !== null && title === after ? (
+                  <Button size="apply" onClick={() => { onRename(before); setBefore(null); }}>
+                    Voltar ao antes
+                  </Button>
+                ) : after && after !== title && (
                   compare ? (
                     <>
                       <dl className="before-after">
@@ -130,7 +151,7 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
                         <dt>Depois</dt>
                         <dd>{after}</dd>
                       </dl>
-                      <Button size="apply" onClick={() => { onRename(after); setCompare(false); }}>
+                      <Button size="apply" onClick={() => { setBefore(title); onRename(after); setCompare(false); }}>
                         Usar o depois
                       </Button>
                     </>

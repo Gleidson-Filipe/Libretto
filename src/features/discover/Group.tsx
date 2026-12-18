@@ -3,6 +3,7 @@ import { openVideo } from "../../lib/backend";
 import { formatViews } from "./api";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
+import { Loading } from "../../components/Loading";
 import { outliers } from "./data";
 import type { Live } from "./useLive";
 
@@ -112,7 +113,9 @@ export function Group({ groupIds, kept, onKeep, onPullSimilar, onRemove, onCreat
           <h2>O que os títulos têm em comum</h2>
           <p>Leitura do agente sobre os {n} mantidos</p>
         </div>
-        {live ? (
+        {live?.status?.endsWith("…") ? (
+          <Loading title="Lendo os títulos do grupo">Tema, ângulo, formato e gatilho de cada vídeo, e o que eles têm em comum.</Loading>
+        ) : live ? (
           <ul>
             {(live.status ? [live.status] : (live.common ?? [])).map((c) => (
               <li key={c}>
