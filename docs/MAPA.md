@@ -27,7 +27,7 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `research` (`ResearchDoc`) | `research/api.ts` | `script/Before.tsx`, `script/api.ts`, `guide/api.ts` |
 | `script` {doc, comments, setup} | `script/Script.tsx`, `Editor.tsx` | só o Roteiro |
 | `topics` | `guide/Topics.tsx` | só os Tópicos |
-| `stage`, `done`, `kind`, `title` | `lib/projectDoc.ts` | `App.tsx`, `projects/useProjects.ts` |
+| `stage`, `done`, `kind`, `title` | `lib/projectDoc.ts`; `stage` só avança por `reachStage` ("Seguir para…" do Briefing e da Pesquisa), nunca recua | `App.tsx`, `projects/useProjects.ts`, `lib/useReached.ts` (trava as etapas à frente no painel "Até aqui" do Briefing e da Pesquisa) |
 
 ## 2. Arquivos compartilhados (mexeu aqui, afeta muito)
 
@@ -45,9 +45,9 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `components/Choice.tsx` (menu de escolha) | filtros e ordenação dos Outliers; ordenar do Mapa; origem das Ideias; "Rodar um revisor…" do Roteiro; `ChannelSwitch`; Idioma e seletores de IA em Ajustes; `keepInside` empurra o menu para dentro da janela (vale para todos) |
 | `discover/Discover.tsx` → grupo | `pulled` (vídeos do "Puxar parecidos", removíveis pelo × só quando em Tirar); mudou o conjunto mantido → `live.read` de novo (0,9 s) e o "em comum" se refaz |
 | `discover/Title.tsx` → carregando | cartões `.t-loading` (raio-x e candidatos); "Gerar mais" com estado próprio (`asked`) e aviso `.more-error`; status terminado em "…" = trabalhando, sem reticências = erro (vale para Title, Ficha e Group) |
-| `discover/useLive.ts` → cache | `adaptations` (Dobra, por vídeo; "Gerar mais" refaz) e `fichaKey` (título + `groupKey`): igual → `hasFicha` e o botão do Título vira "Ver a ficha"; `renameFicha` mantém a ficha ao editar o título na Ficha. Sem comentários, `title()` segue com `emptyRaio` |
+| `discover/useLive.ts` → cache | raio-x guardado por `raioKey` (versão da instrução + `groupKey`: suba a versão em `api.ts` ao mudar o prompt do raio-x); `adaptations` (Dobra, por vídeo; "Gerar mais" refaz) e `fichaKey` (título + `groupKey`): igual → `hasFicha` e o botão do Título vira "Ver a ficha"; `renameFicha` mantém a ficha ao editar o título na Ficha. Só `NoComments` (grupo sem nenhum comentário) cai em `emptyRaio`; outra falha vira erro na tela |
 | `discover/api.ts` → música | `isMusic` (título) e `categoryId` "10" de `ytapi.rs::yt_videos` tiram vídeos de música dos Outliers |
-| `components/Loading.tsx` (carregando no lugar do conteúdo) | Ficha, Briefing (escrevendo), Tópicos, Triagem da Pesquisa, "em comum" do Grupo |
+| `components/Loading.tsx` (carregando no lugar do conteúdo) | Ficha, Briefing (escrevendo; `.br-cols[hidden]` esconde o resto), Tópicos, Triagem da Pesquisa, "em comum" do Grupo (esconde o cabeçalho do bloco) |
 | `components/ChannelSwitch.tsx` (troca de perfil no topo dos painéis) | painel do Descobrir, painel de Projetos; chama `setActiveProfile` |
 | `components/YoutubeIcon.tsx` | Projetos, Ajustes |
 | `components/EmptyState.tsx` (estado vazio, classe `.empty-state`) | Projetos, Outliers sem resultado, Ideias salvas, Mapa do nicho |
@@ -64,7 +64,7 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 
 | Área | Telas | Lógica | Exemplos do pen |
 |---|---|---|---|
-| discover | Discover (estado do funil), Outliers, Group, Title, Ficha, NicheMap, SavedIdeas, DiscoverPanel | `useLive.ts` (tarefas e filtros) → `api.ts` (yt-dlp + API + IA; cada agente = `skills/metodo.md` + skill própria: `grupo`, `candidatos`, `dobra`, `ficha`); barra de rolagem global em `styles/base.css` (trilha recuada 14 px dos cantos) | `data.ts`, `supportData.ts` |
+| discover | Discover (estado do funil), Outliers, Group, Title, Ficha, NicheMap, SavedIdeas, DiscoverPanel | `useLive.ts` (tarefas e filtros) → `api.ts` (yt-dlp + API + IA; cada agente = `skills/metodo.md` + skill própria: `grupo`, `candidatos`, `dobra`, `ficha`, `juiz`). `buildFicha` faz 2 chamadas: a ficha com a escada (`subir` → `Ficha.climb`) e o juiz às cegas (`skills/juiz.md`, títulos embaralhados) que reescreve `checks`/`reasons` de cada degrau; barra de rolagem global em `styles/base.css` (trilha recuada 14 px dos cantos) | `data.ts`, `supportData.ts` |
 | projects | Projects + ProjectsPanel | `useProjects.ts` | `data.ts` |
 | briefing | Briefing | `api.ts` | `data.ts` |
 | research | Research, Triage, Sources, Findings, ResearchPanel | `api.ts` (`connectors` fixos) | `data.ts` |
@@ -74,7 +74,7 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | presentation | PresentationWindow e partes; janela própria (`main.tsx`) | nenhuma | `data.ts` |
 
 Sem dado real, as telas mostram os exemplos: mudar um **tipo** em `data.ts` quebra também o caminho real.
-Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O NicheMap usa a busca real (`discover/mapLive.ts`, sem IA: âncoras = territórios, formatos = fórmulas que o Grupo classificou; lacuna = território sem palavra em comum com os títulos dos projetos). As SavedIdeas leem a coleção `ideas` (`lib/ideas.ts`); sem nenhuma, mostram o pen. Os atalhos valem pelo `lib/shortcuts.ts` (`hit(e, id)`), lido no App (gerais), no Editor e na apresentação; "Busca e comandos" (Ctrl+K) ainda não tem tela. A Pesquisa usa as fontes ligadas em Ajustes (`research/api.ts › enabledSources` + `customSources`). A busca do Descobrir e os salvos não são gravados. As buscas editadas em "Ver e editar as buscas" (`useLive.searches`) só valem na sessão e substituem as do agente quando não há tema. "Salvar como ideia" do Mapa só marca na tela. "Ver antes e depois" da Ficha usa `Ficha.after` (campo "depois" do prompt).
+Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O NicheMap usa a busca real (`discover/mapLive.ts`, sem IA: âncoras = territórios, formatos = fórmulas que o Grupo classificou; lacuna = território sem palavra em comum com os títulos dos projetos). As SavedIdeas leem a coleção `ideas` (`lib/ideas.ts`); sem nenhuma, mostram o pen. Os atalhos valem pelo `lib/shortcuts.ts` (`hit(e, id)`), lido no App (gerais), no Editor e na apresentação; "Busca e comandos" (Ctrl+K) ainda não tem tela. A Pesquisa usa as fontes ligadas em Ajustes (`research/api.ts › enabledSources` + `customSources`). A busca do Descobrir e os salvos não são gravados. As buscas editadas em "Ver e editar as buscas" (`useLive.searches`) só valem na sessão e substituem as do agente quando não há tema. "Salvar como ideia" do Mapa só marca na tela. A Ficha é uma coluna: linha de resultado (as 4 verificações com nome) + "Subir a ideia" (`Ficha.climb`); `Ficha.after` e `pick` ficam só por compatibilidade.
 
 ## 4. O que fica gravado
 
@@ -100,8 +100,8 @@ Só exemplo hoje: o conteúdo da apresentação e a aba Apostas do Mapa. O Niche
 | `db.rs` | `db_put/get/list/delete` | `projectDoc`, `profile` |
 | `secrets.rs` | `secret_set/has/delete` | Ajustes (a chave nunca volta para a interface) |
 | `ai.rs` | `ai_status/start/cancel` | `lib/ai.ts`, Ajustes |
-| `youtube.rs` | `youtube_search` (página de resultados com `sp` de período + `gl`/`hl` do país), `channel_videos/details/comments`, `outlier_multiplier`; `keep_updated` (copia o yt-dlp embutido para a pasta de dados e roda `-U` 1×/dia) | `discover/api.ts`; `lib.rs` (setup) |
-| `ytapi.rs` | YouTube Data API em lote: `yt_videos` (números, data, duração; 50 por chamada), `yt_channels` (inscritos, views, envios), `yt_upload_views` (mediana), `yt_api_search` (busca principal quando há chave, com `publishedAfter`/`publishedBefore` exatos; até 15 termos por busca, 1 das 100 buscas/dia cada); Monid: `monid_run`, `monid_youtube_search` (última reserva) | `discover/api.ts` `searchOutliers` (via `ytApi` em `lib/backend.ts`); `research.rs` (`monid_reddit`); `usage.rs` (saldo da carteira do Monid) |
+| `youtube.rs` | `youtube_search` (página de resultados com `sp` de período + `gl`/`hl` do país), `channel_videos/details`, `youtube_comments` (API oficial primeiro via `ytapi::comments`, yt-dlp de reserva; sem a chave `comments` no JSON = erro), `outlier_multiplier`; `keep_updated` (copia o yt-dlp embutido para a pasta de dados e roda `-U` 1×/dia) | `discover/api.ts`; `lib.rs` (setup) |
+| `ytapi.rs` | `comments` (commentThreads, 1 unidade da cota geral por vídeo; chamado por `youtube_comments`); YouTube Data API em lote: `yt_videos` (números, data, duração; 50 por chamada), `yt_channels` (inscritos, views, envios), `yt_upload_views` (mediana), `yt_api_search` (busca principal quando há chave, com `publishedAfter`/`publishedBefore` exatos; até 15 termos por busca, 1 das 100 buscas/dia cada); Monid: `monid_run`, `monid_youtube_search` (última reserva) | `discover/api.ts` `searchOutliers` (via `ytApi` em `lib/backend.ts`); `research.rs` (`monid_reddit`); `usage.rs` (saldo da carteira do Monid) |
 | `discover/filters.ts` | tipo `Filters`, opções e faixas, `passes` (filtra na hora), `dateWindow`/`searchDays`, países (gl, hl, língua da tradução) | `Outliers.tsx` (barra de filtros), `DatesFilter.tsx` (calendário), `api.ts` (busca) |
 | `research.rs` | `research_search` (conectores fixos + genérico; busca do Firecrawl na nuvem só se as outras vierem vazias; `enrich` lê até 4 páginas da web pelo `reader.rs` quando a linha Firecrawl está ligada), `source_check` (teste; Firecrawl sem chave lê wikipedia.org localmente, com chave confere o saldo), `connector_test`. `run_source` repete 1× em erro de rede; `pace` põe GDELT (5,5 s) e Semantic Scholar (1,2 s) em fila. World Bank = API Data360; OWID = `/api/search` | `research/api.ts`, `lib/connectors.ts` (Ajustes › Fontes) |
 | `reader.rs` | Firecrawl Local: sobe `firecrawl-local serve` (127.0.0.1:3002) sob demanda, `read(url)` → markdown, `excerpt`, `stop()` no `RunEvent::Exit`; comandos `page_read`, `reader_status` | `research.rs`; `lib/connectors.ts` `readerLocal()` (linha Firecrawl de Ajustes) |

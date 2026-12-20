@@ -4,11 +4,12 @@ import {
   RectangleHorizontal, RectangleVertical, ScanText, Sparkles, TriangleAlert, UserRound,
 } from "lucide-react";
 import type { ProjectKind, ScreenProps } from "../../app/route";
+import { useReached } from "../../lib/useReached";
 import { Button } from "../../components/Button";
 import { AiError } from "../../components/AiError";
 import { Loading } from "../../components/Loading";
 import { findPattern } from "../../lib/aiPatterns";
-import { loadProject, patchProject } from "../../lib/projectDoc";
+import { loadProject, patchProject, reachStage } from "../../lib/projectDoc";
 import { exampleBriefing, generateBriefing, mergeVision, rewriteSentence, type BriefingDoc } from "./api";
 import { header, labels, modes, panel, vision, type Note, type SectionId } from "./data";
 import "./briefing.css";
@@ -23,6 +24,8 @@ export default function Briefing(props: ScreenProps) {
   const KindIcon = kindIcon[project.kind];
   const kind = kindLabel[project.kind];
   const guide = project.kind === "guia";
+  // Etapas à frente só abrem depois de "Seguir para…" (mesma regra do funil do Descobrir).
+  const reached = useReached(project.id);
 
   const [doc, setDoc] = useState<BriefingDoc>(exampleBriefing);
   const [composing, setComposing] = useState<SectionId | null>(null);
@@ -239,14 +242,14 @@ export default function Briefing(props: ScreenProps) {
                 </span>
               </span>
             </button>
-            <button type="button" className="br-step" onClick={() => go({ area: "projeto", step: "pesquisa" })}>
+            <button type="button" className="br-step" disabled={reached < 1} onClick={() => go({ area: "projeto", step: "pesquisa" })}>
               <CircleDashed />
               <span className="br-step-text">
                 <span className="br-name">Pesquisa</span>
                 <span className="br-detail">{panel.researchDetail}</span>
               </span>
             </button>
-            <button type="button" className="br-step" onClick={() => go({ area: "projeto", step: guide ? "topicos" : "roteiro" })}>
+            <button type="button" className="br-step" disabled={reached < 2} onClick={() => go({ area: "projeto", step: guide ? "topicos" : "roteiro" })}>
               <CircleDashed />
               <span className="br-step-text">
                 <span className="br-name">{guide ? "Tópicos" : "Roteiro"}</span>
@@ -264,7 +267,7 @@ export default function Briefing(props: ScreenProps) {
               <h1>{header.title}</h1>
               <p role="status">{busy ?? header.detail}</p>
             </div>
-            <Button variant="primary" size="lg" iconEnd={<ArrowRight />} onClick={() => go({ area: "projeto", step: "pesquisa" })}>
+            <Button variant="primary" size="lg" iconEnd={<ArrowRight />} onClick={() => void reachStage(project.id, "Pesquisa").then(() => go({ area: "projeto", step: "pesquisa" }))}>
               {header.next}
             </Button>
           </header>
@@ -358,7 +361,7 @@ export default function Briefing(props: ScreenProps) {
                 <label className="br-field-group">
                   <span className="br-field-label">{vision.opinionLabel}</span>
                   <span className="br-opinion">
-                    <textarea value={opinion} rows={1} onChange={(e) => change((d) => ({ ...d, opinion: e.target.value }))} />
+                    <textarea value={opinion} rows={3} placeholder="O que você pensa sobre o assunto? Vale uma frase." onChange={(e) => change((d) => ({ ...d, opinion: e.target.value }))} />
                   </span>
                 </label>
 
@@ -373,6 +376,7 @@ export default function Briefing(props: ScreenProps) {
                         }}
                         value={x}
                         rows={1}
+                        placeholder="Algo que aconteceu com você sobre o assunto"
                         aria-label={`Experiência ${i + 1}`}
                         onChange={(e) => change((d) => ({ ...d, experiences: d.experiences.map((v, j) => (j === i ? e.target.value : v)) }))}
                         onBlur={(e) => {

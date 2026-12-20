@@ -10,7 +10,8 @@ type Props = {
   researchDetail: string;
   researchDone: boolean;
   onBriefing: () => void;
-  onNext: () => void;
+  /** Só existe quando o projeto já chegou à etapa seguinte. */
+  onNext?: () => void;
 };
 
 /** Pen: "Painel do projeto" das telas da Pesquisa (UK2GR). */
@@ -55,7 +56,7 @@ export function ResearchPanel({ project, researchDetail, researchDone, onBriefin
               {body}
             </button>
           ) : (
-            <div key={s.name} className="rs-step" aria-current="step">
+            <div key={s.name} className="rs-step" aria-current={s.current ? "step" : undefined}>
               {body}
             </div>
           );

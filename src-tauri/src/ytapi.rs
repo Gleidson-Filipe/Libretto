@@ -38,6 +38,34 @@ async fn get(path: &str, query: &[(&str, String)]) -> Result<serde_json::Value, 
     Ok(v)
 }
 
+/// Comentários mais relevantes pela API oficial (commentThreads, 1 unidade da cota geral por página).
+/// `None` quando não há chave; aí o yt-dlp lê os comentários.
+pub async fn comments(id: &str, limit: u32) -> Option<Result<Vec<crate::youtube::Comment>, String>> {
+    key().ok()?;
+    let q = [
+        ("part", "snippet".to_string()),
+        ("videoId", id.to_string()),
+        ("order", "relevance".into()),
+        ("textFormat", "plainText".into()),
+        ("maxResults", limit.clamp(1, 100).to_string()),
+    ];
+    Some(get("commentThreads", &q).await.map(|v| {
+        v["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|it| {
+                let s = &it["snippet"]["topLevelComment"]["snippet"];
+                Some(crate::youtube::Comment {
+                    author: s["authorDisplayName"].as_str().unwrap_or_default().into(),
+                    text: s["textDisplay"].as_str()?.into(),
+                    likes: n(&s["likeCount"]),
+                })
+            })
+            .collect()
+    }))
+}
+
 fn n(v: &serde_json::Value) -> u64 {
     v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())).unwrap_or(0)
 }

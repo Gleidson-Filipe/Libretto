@@ -5,6 +5,7 @@ import metodo from "./skills/metodo.md?raw";
 import grupoSkill from "./skills/grupo.md?raw";
 import candidatosSkill from "./skills/candidatos.md?raw";
 import fichaSkill from "./skills/ficha.md?raw";
+import juizSkill from "./skills/juiz.md?raw";
 
 // Cada agente = método comum + a skill da sua tarefa.
 const skill = (own: string) => `${metodo}\n\n${own}`;
@@ -444,12 +445,21 @@ export const emptyRaio: Raio = {
 };
 
 export const groupKey = (videos: Outlier[]) => videos.map((v) => v.id).join(",");
+/** Chave do raio-x guardado: muda quando o grupo muda ou quando a instrução do raio-x muda (suba a versão). */
+export const raioKey = (videos: Outlier[]) => `raio-v2|${groupKey(videos)}`;
+
+/** O grupo não trouxe comentários: só aí os candidatos saem dos títulos. Outra falha é erro de verdade. */
+export class NoComments extends Error {
+  constructor() {
+    super("Nenhum comentário foi coletado nos vídeos do grupo.");
+  }
+}
 
 export async function readComments(job: Job, videos: Outlier[]): Promise<Raio> {
   const fetched = await pool(job, videos.slice(0, 5), 2, async (v) => ({ v, comments: await youtube.comments(v.id, 60) }));
   const got = fetched.flatMap((f) => (f ? [f] : []));
   const total = got.reduce((n, g) => n + g.comments.length, 0);
-  if (!total) throw new Error("Nenhum comentário foi coletado nos vídeos do grupo.");
+  if (!total) throw new NoComments();
   // Cada vídeo ganha um número (V1, V2…) para a IA dizer onde cada achado aparece.
   const block = got
     .map((g, i) => `## V${i + 1}: ${g.v.title}\n${g.comments.map((c: YtComment) => `- ${c.text.replace(/\s+/g, " ").slice(0, 220)}`).join("\n")}`)
@@ -457,8 +467,8 @@ export async function readComments(job: Job, videos: Outlier[]): Promise<Raio> {
   const raw = await ask<Record<string, unknown>>(
     job,
     `Comentários dos vídeos de referência:\n\n${block}\n\n` +
-      `Faça o raio-x: leia o que está escrito e separe o que importa para criar um título. Não force categorias.\n` +
-      `"achados": de 4 a 12, ordenados por peso. Cada um tem "tipo" (1 ou 2 palavras que descrevem o achado como ele aparece, por exemplo Pedido, Dor, Objeção, Pergunta, Elogio, Experiência, Crítica, Dúvida técnica; só use um tipo se os comentários mostrarem isso, e repita o mesmo nome para achados do mesmo tipo), "titulo" (o achado em uma frase, em português), "rotulo" (2 a 4 palavras), "n" (quantos comentários da amostra), "videos" (os números dos vídeos onde aparece, ex.: [1,3]), "lacuna" (true se nenhum vídeo do grupo responde) e "falas" (até 2 comentários reais, copiados).\n` +
+      `Faça o raio-x: leia o que está escrito e separe só o que ajuda a escolher o assunto do próximo vídeo: brechas que nenhum vídeo cobre, pedidos, dores, objeções, dúvidas sobre o assunto e experiências que revelam um problema. Ignore elogio ao vídeo ou ao canal, dúvidas sobre a produção (edição, música, visual, equipamento) e comentários genéricos, mesmo que sejam muitos.\n` +
+      `"achados": de 4 a 12, ordenados por peso. Cada um tem "tipo" (1 ou 2 palavras que descrevem o achado como ele aparece, por exemplo Brecha, Pedido, Dor, Objeção, Pergunta, Experiência, Discordância; só use um tipo se os comentários mostrarem isso, e repita o mesmo nome para achados do mesmo tipo), "titulo" (o achado em uma frase, em português), "rotulo" (2 a 4 palavras), "n" (quantos comentários da amostra), "videos" (os números dos vídeos onde aparece, ex.: [1,3]), "lacuna" (true se nenhum vídeo do grupo responde) e "falas" (até 2 comentários reais, copiados).\n` +
       `JSON: {"achados":[{"tipo":"","titulo":"","rotulo":"","n":0,"videos":[1],"lacuna":false,"falas":[""]}]}`,
   );
   type Found = { tipo?: string; titulo?: string; rotulo?: string; n?: number; videos?: number[]; lacuna?: boolean; falas?: string[] };
@@ -495,7 +505,7 @@ export async function readComments(job: Job, videos: Outlier[]): Promise<Raio> {
   const gaps = asks.filter((r) => r.gap).length;
   return {
     live: true,
-    key: groupKey(videos),
+    key: raioKey(videos),
     audience: live,
     requests: asks,
     commentTypes: [
@@ -665,9 +675,10 @@ export async function buildFicha(job: Job, input: { candidate: Candidate; videos
     `${profileText(activeProfile())}\n\nTítulo vencedor: “${candidate.title}”\nÂncora sugerida: ${candidate.anchor ?? "—"}\nAposta sugerida: ${candidate.bet ?? "—"}\n` +
       `Grupo de referência:\n${groupText(videos)}\nO público diz:\n${raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}\n\n` +
       `Monte a ficha seguindo a skill. Cada campo tem "titulo" (curto) e "texto" (1 frase): ancora, aposta, tensao, movimento, formato.\n` +
-      `"verificacoes": 4 booleanos nesta ordem: específica; o criador assistiria; o valor é óbvio; é novo para este público. Seja exigente. "jogada": se alguma falhar, o motivo e a jogada sugerida em 2 frases; senão "". "depois": o título com a jogada aplicada, no idioma do canal; senão "".\n` +
+      `"verificacoes": 4 booleanos nesta ordem: específica; o criador assistiria; o valor é óbvio; é novo para este público. Seja exigente. "jogada": se alguma falhar, o motivo e a jogada sugerida em 2 frases; senão "".\n` +
+      `"subir": a escada para subir a ideia. Se alguma verificação falhar, dê de 1 a 3 degraus; cada um aplica UMA jogada ao degrau anterior: {"jogada": nome curto (ex.: "estreitar o assunto", "dar nome ao método", "trocar a promessa"), "titulo": a revisão no idioma do canal, mantendo a âncora, "verificacoes": 4 booleanos}. Pare no degrau que passar nas quatro. Se o original já passa, [].\n` +
       `Escada de sofisticação (índices 0 a 5): ${ladder.map((l, i) => `${i} ${l}`).join(", ")}. "degrauNicho" é onde o nicho está hoje e "degrauIdeia" onde esta ideia fica.\n` +
-      `JSON: {"ancora":{"titulo":"","texto":""},"aposta":{},"tensao":{},"movimento":{},"formato":{},"verificacoes":[true,true,true,false],"jogada":"","depois":"","degrauNicho":0,"degrauIdeia":1}`,
+      `JSON: {"ancora":{"titulo":"","texto":""},"aposta":{},"tensao":{},"movimento":{},"formato":{},"verificacoes":[true,true,true,false],"jogada":"","subir":[{"jogada":"","titulo":"","verificacoes":[true,true,true,true]}],"degrauNicho":0,"degrauIdeia":1}`,
     skill(fichaSkill),
   );
   const rows = [["Âncora", "ancora"], ["Aposta", "aposta"], ["Tensão", "tensao"], ["Movimento", "movimento"], ["Formato", "formato"]].map(
@@ -683,13 +694,51 @@ export async function buildFicha(job: Job, input: { candidate: Candidate; videos
     .slice(0, 2)
     .map((text) => ({ mult: videos[0]?.mult ?? 0, text }));
   const niche = clamp(raw.degrauNicho, 5, seedFicha.ladderNiche);
+  const steps = [
+    { move: "", title: candidate.title, checks: checks.slice(0, 4).map((c) => c === true), reasons: [] as string[] },
+    ...list<Record<string, unknown>>(raw.subir)
+      .slice(0, 3)
+      .map((s) => ({ move: str(s.jogada), title: str(s.titulo), checks: list<boolean>(s.verificacoes).slice(0, 4).map((c) => c === true), reasons: [] as string[] }))
+      .filter((s) => s.title && s.checks.length === 4),
+  ];
+  // Juiz às cegas: outra chamada, títulos embaralhados, sem saber qual é original ou revisão.
+  // O veredito dele substitui o da IA que escreveu as revisões (ela tende a aprovar o próprio último degrau).
+  let pick = -1;
+  if (steps.length > 1) {
+    const order = steps.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const letter = (k: number) => String.fromCharCode(65 + k);
+    try {
+      const judged = await ask<Record<string, unknown>>(
+        job,
+        `Grupo de referência:\n${groupText(videos)}\nO público diz:\n${raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}\n\n` +
+          `Títulos para julgar:\n${order.map((i, k) => `${letter(k)}: ${steps[i].title}`).join("\n")}\n\n` +
+          `Julgue cada um seguindo a skill. "verificacoes" em ordem: específica, assistiria, valor óbvio, novo. "publicaria": a letra do que você publicaria.\n` +
+          `JSON: {"titulos":[{"letra":"A","verificacoes":[{"ok":true,"motivo":""},{"ok":true,"motivo":""},{"ok":true,"motivo":""},{"ok":true,"motivo":""}]}],"publicaria":"A"}`,
+        skill(juizSkill),
+      );
+      for (const t of list<Record<string, unknown>>(judged.titulos)) {
+        const k = str(t.letra).trim().toUpperCase().charCodeAt(0) - 65;
+        const v = list<{ ok?: boolean; motivo?: string }>(t.verificacoes);
+        if (order[k] === undefined || v.length < 4) continue;
+        const step = steps[order[k]];
+        step.checks = v.slice(0, 4).map((c) => c.ok === true);
+        step.reasons = v.slice(0, 4).map((c) => str(c.motivo));
+      }
+      const p = str(judged.publicaria).trim().toUpperCase().charCodeAt(0) - 65;
+      pick = order[p] ?? -1;
+    } catch (e) {
+      if (job.cancelled) throw e;
+      // Sem juiz, ficam os vereditos da primeira chamada.
+    }
+  }
   return {
     title: candidate.title,
     type: "long",
     rows,
     checks: seedFicha.checks.map((c, i) => ({ text: c.text, ok: checks[i] === true })),
     checkNote: str(raw.jogada),
-    after: str(raw.depois),
+    climb: steps,
+    pick,
     ladder,
     ladderNiche: niche,
     ladderIdea: clamp(raw.degrauIdeia, 5, Math.min(5, niche + 1)),

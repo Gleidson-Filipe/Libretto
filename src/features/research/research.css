@@ -1099,3 +1099,9 @@
   .rs-src-lang { display: none; }
   .rs-call-source { width: 96px; }
 }
+
+/* Etapa à frente ainda não alcançada: sem ação e apagada, como as guias bloqueadas do funil. */
+div.rs-step:not([aria-current="step"]) {
+  opacity: 0.55;
+  cursor: default;
+}

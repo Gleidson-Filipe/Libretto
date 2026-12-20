@@ -1,7 +1,7 @@
 /** Dados reais do funil (yt-dlp + IA). Sem busca real, as telas mostram os exemplos do pen. */
 import { useRef, useState } from "react";
 import {
-  adaptVideo, buildFicha, defaultFilters, emptyRaio, generateCandidates, groupKey, message, newJob, readComments, readGroup,
+  adaptVideo, buildFicha, defaultFilters, emptyRaio, generateCandidates, groupKey, raioKey, NoComments, message, newJob, readComments, readGroup,
   searchOtherNiches, searchOutliers, seedRaio, type Adaptation, type Filters, type Funnel, type Job, type OtherVideo, type Raio,
 } from "./api";
 import { outliers, type Candidate, type Outlier } from "./data";
@@ -70,15 +70,15 @@ export function useLive() {
     },
     /** Raio-x dos comentários e primeiros candidatos. */
     title(videos: Outlier[], add: (list: Candidate[]) => void) {
-      if (data.raio.key === groupKey(videos)) return;
+      if (data.raio.key === raioKey(videos)) return;
       void run("Lendo os comentários do grupo…", async (j) => {
         // Sem comentários (desligados, vídeo novo, yt-dlp falhou), os candidatos saem só dos títulos.
         let raio: Raio;
         try {
           raio = await readComments(j, videos);
         } catch (e) {
-          if (j.cancelled) throw e;
-          raio = { ...emptyRaio, key: groupKey(videos), videos: videos.length };
+          if (j.cancelled || !(e instanceof NoComments)) throw e;
+          raio = { ...emptyRaio, key: raioKey(videos), videos: videos.length };
         }
         set({ raio, status: "Criando os candidatos…" });
         add(await generateCandidates(j, { videos, raio, signals: [], existing: [] }));

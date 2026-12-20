@@ -305,12 +305,29 @@ pub async fn youtube_comments(id: String, limit: Option<u32>) -> Result<Vec<Comm
     if !valid_video_id(&id) {
         return Err("id de vídeo inválido".into());
     }
+    // Com a chave, a API oficial: o yt-dlp esbarra no "confirme que não é um robô" do YouTube.
+    // Se a API falhar (cota, comentários desativados), tenta o yt-dlp.
+    let api_err = match crate::ytapi::comments(&id, n).await {
+        Some(Ok(list)) => return Ok(list),
+        Some(Err(e)) => Some(e),
+        None => None,
+    };
     let mut cmd = ytdlp();
     cmd.args(["--dump-single-json", "--no-warnings", "--skip-download", "--write-comments"]);
     cmd.args(["--extractor-args", &format!("youtube:comment_sort=top;max_comments={n},all,0,0")]);
     cmd.arg("--").arg(format!("https://www.youtube.com/watch?v={id}"));
-    let lines = run_lines(cmd, 180).await?;
-    Ok(parse_comments(&lines.join("\n")))
+    let with_api = |e: String| match &api_err {
+        Some(a) => format!("API do YouTube: {a}; yt-dlp: {e}"),
+        None => e,
+    };
+    let lines = run_lines(cmd, 180).await.map_err(with_api)?;
+    let json = lines.join("\n");
+    // Sem a chave "comments" o yt-dlp não leu os comentários: é erro, não lista vazia.
+    let has_key = serde_json::from_str::<serde_json::Value>(&json).is_ok_and(|v| v.get("comments").is_some_and(|c| c.is_array()));
+    if !has_key {
+        return Err(with_api(format!("o yt-dlp não trouxe os comentários do vídeo {id}")));
+    }
+    Ok(parse_comments(&json))
 }
 
 /// Multiplicador de outlier: views ÷ mediana de views do canal (SPEC §4.3).

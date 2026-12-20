@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
+import { loadProject, patchProject, reachStage, type ProjectDoc } from "../../lib/projectDoc";
+import { useReached } from "../../lib/useReached";
 import type { BriefingDoc } from "../briefing/api";
 import { callResult, connectors, customSources, distill, enabledSources, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
 import { research } from "../../lib/backend";
@@ -137,7 +138,12 @@ export default function Research(props: ScreenProps) {
     setLateRequests((rs) => [...rs, r]);
     if (data) void search([asQuery(r)]).then(() => setLateRequests([]));
   }
-  const next = () => go({ area: "projeto", step: guide ? "topicos" : "roteiro" });
+  const goNext = () => go({ area: "projeto", step: guide ? "topicos" : "roteiro" });
+  /** Avançar ("Seguir…"): grava a etapa alcançada e abre a próxima. */
+  const next = () => {
+    void reachStage(project.id, guide ? "Tópicos" : "Roteiro").then(goNext);
+  };
+  const reached = useReached(project.id);
 
   function newRequest(text: string): Request {
     return { id: `r${Date.now()}`, text, link: isLink(text) };
@@ -185,7 +191,7 @@ export default function Research(props: ScreenProps) {
             researchDetail={researchDetail}
             researchDone={phase === "pronta"}
             onBriefing={() => go({ area: "projeto", step: "briefing" })}
-            onNext={next}
+            onNext={reached >= 2 ? goNext : undefined}
           />
         </aside>
       )}

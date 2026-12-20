@@ -56,3 +56,12 @@ export function debounced<A extends unknown[]>(fn: (...a: A) => void, ms = 600) 
     t = setTimeout(() => fn(...a), ms);
   };
 }
+
+/** Ordem das etapas: só se avança para uma etapa já alcançada; voltar é sempre livre. */
+export const stageOrder: Record<ProjectDoc["stage"], number> = { Briefing: 0, Pesquisa: 1, Roteiro: 2, "Tópicos": 2 };
+
+/** Grava a etapa alcançada ("Seguir para…"); nunca recua. */
+export async function reachStage(id: string, stage: ProjectDoc["stage"]) {
+  const current = await loadProject(id);
+  if (!current || stageOrder[current.stage] < stageOrder[stage]) await patchProject(id, { stage });
+}

@@ -143,20 +143,28 @@
 }
 
 /* A tela tem 1340 px no pen: aqui as colunas rolam. Folga de 10 para o relevo. */
+/* Só a prévia rola; "Sua visão" fica sempre à vista (pedido do usuário, 2026-12-20). */
 .br-scroll {
   flex: 1;
   min-height: 0;
-  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
   margin: -10px;
   padding: 10px;
 }
 
 /* "Colunas": gap 20 */
 .br-cols {
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: stretch;
   gap: 20px;
-  min-height: 100%;
+}
+.br-cols[hidden] {
+  display: none;
 }
 
 /* ---------- Prévia: $bg, r 18, relevo 4/4 b10, padding [6,18] ---------- */
@@ -164,6 +172,7 @@
 .br-preview {
   flex: 1;
   min-width: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 6px 18px;
@@ -494,6 +503,7 @@
 .br-vision {
   width: 310px;
   flex-shrink: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -521,12 +531,24 @@
 }
 
 /* "Campo": $bg, r 11, relevo 2/2 b5, padding 11 */
+/* Campo de texto: rebaixado, sem contorno, para ler como lugar de escrever (pedido do usuário, 2026-12-20). */
 .br-opinion {
   display: flex;
   padding: 11px;
   border-radius: 11px;
   background: var(--bg);
-  box-shadow: var(--relief-2);
+  border: 1px solid transparent;
+  box-shadow: var(--inset-3);
+  cursor: text;
+}
+.br-opinion:focus-within {
+  border-color: var(--evidence);
+}
+.br-opinion textarea {
+  min-height: calc(3 * 1.4em);
+}
+.br-opinion textarea::placeholder {
+  color: var(--text-3);
 }
 
 .br-opinion textarea {
@@ -545,7 +567,15 @@
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--bg);
-  box-shadow: var(--relief-2);
+  border: 1px solid transparent;
+  box-shadow: var(--inset-3);
+  cursor: text;
+}
+.br-exp:focus-within {
+  border-color: var(--evidence);
+}
+.br-exp textarea::placeholder {
+  color: var(--text-3);
 }
 
 .br-exp svg {
@@ -680,6 +710,19 @@
 
 /* Estreito: "Sua visão" desce para baixo da prévia. */
 @container (max-width: 860px) {
+  .br-scroll {
+    overflow: hidden auto;
+  }
+
+  .br-cols {
+    flex: none;
+  }
+
+  .br-preview,
+  .br-vision {
+    overflow: visible;
+  }
+
   .br-cols {
     flex-direction: column;
   }
@@ -707,4 +750,11 @@
     flex-direction: column;
     gap: 0;
   }
+}
+
+/* Etapa à frente ainda não alcançada: bloqueada, como as guias do funil (text-3, 55%, sem hover). */
+.br-step:disabled {
+  opacity: 0.55;
+  cursor: default;
+  pointer-events: none;
 }

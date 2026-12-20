@@ -109,10 +109,10 @@ export function Group({ groupIds, kept, onKeep, onPullSimilar, onRemove, onCreat
       </div>
 
       <section className="in-common">
-        <div className="head">
+        {!live?.status?.endsWith("…") && <div className="head">
           <h2>O que os títulos têm em comum</h2>
           <p>Leitura do agente sobre os {n} mantidos</p>
-        </div>
+        </div>}
         {live?.status?.endsWith("…") ? (
           <Loading title="Lendo os títulos do grupo">Tema, ângulo, formato e gatilho de cada vídeo, e o que eles têm em comum.</Loading>
         ) : live ? (

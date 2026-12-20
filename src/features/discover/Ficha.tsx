@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Shuffle, FolderPlus, CircleCheck, CircleAlert, TriangleAlert } from "lucide-react";
+import { Pencil, Shuffle, FolderPlus, CircleCheck, CircleAlert, TriangleAlert, TrendingUp } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { ficha as example, videoTypes, type VideoType } from "./data";
@@ -23,10 +23,27 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
   const ficha = data ?? (waiting ? { ...example, rows: [], checks: [], checkNote: "", quotes: [], ladderNiche: -1, ladderIdea: -1 } : example);
   const [type, setType] = useState<VideoType>("long");
   const [editing, setEditing] = useState(false);
-  const [compare, setCompare] = useState(false);
-  /** Título de antes do "Usar o depois", para poder voltar. */
-  const [before, setBefore] = useState<string | null>(null);
-  const after = "after" in ficha ? ficha.after : undefined;
+  const climb = ("climb" in ficha && ficha.climb) || [];
+  // Nomes curtos das 4 verificações, na ordem do método.
+  const checkNames = example.checks.map((c) => c.text);
+  const short = ["específica", "assistiria", "valor óbvio", "novo para o público"];
+  /** As 4 verificações sempre com nome: verde passa, âmbar falha (o nome inteiro fica na dica). */
+  const Checks = ({ checks }: { checks: boolean[] }) => (
+    <span className="check-chips">
+      {checks.map((ok, k) => (
+        <span key={k} className={ok ? "ok" : "no"} title={`${checkNames[k]}: ${ok ? "passa" : "não passa"}`}>
+          {ok ? <CircleCheck /> : <CircleAlert />}
+          {short[k]}
+        </span>
+      ))}
+    </span>
+  );
+  // Verificações do título em uso: o degrau da escada com esse título, senão as da ficha (original).
+  const current = climb.find((s) => s.title === title)?.checks ?? ficha.checks.map((c) => c.ok);
+  // O degrau que passa nas quatro (o fim da escada), para oferecer quando o título em uso não passa.
+  const best = [...climb].reverse().find((s) => s.checks.every(Boolean));
+  const ladderNote =
+    ficha.ladderIdea === ficha.ladderNiche + 1 ? "Um degrau acima do nicho" : ficha.ladderIdea > ficha.ladderNiche ? "Mais de um degrau acima do nicho" : "No degrau do nicho ou abaixo";
 
   return (
     <>
@@ -67,6 +84,61 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
 
       <div className="ficha-columns">
         <div className="ficha-main">
+          {!waiting && ficha.checks.length > 0 && (
+            <div className="ficha-result">
+              <span className="label">Quatro verificações do método:</span>
+              <Checks checks={current} />
+              {ficha.ladderIdea >= 0 && (
+                <span>
+                  <TrendingUp className={ficha.ladderIdea === ficha.ladderNiche + 1 ? "evidence" : "caution"} />
+                  {ladderNote}
+                  <em>
+                    {ficha.ladder[ficha.ladderIdea]}
+                    {ficha.ladderNiche >= 0 && ` (o nicho está em ${ficha.ladder[ficha.ladderNiche]})`}
+                  </em>
+                </span>
+              )}
+            </div>
+          )}
+
+          {!waiting && climb.length > 1 && (
+            <section className="climb">
+              <h2>
+                {best && best.title !== title && !current.every(Boolean)
+                  ? "Subir a ideia: cada passo aplica uma jogada até passar nas quatro verificações"
+                  : "Subir a ideia · clique num degrau para usá-lo"}
+              </h2>
+              {climb.map((s, i) => {
+                const inUse = s.title === title;
+                const ok = s.checks.every(Boolean);
+                return (
+                  <div key={i} className="climb-step">
+                    {i > 0 && <span className="move">↓ {s.move || "revisão"}</span>}
+                    <div className={`climb-row${inUse ? " in-use" : ""}${ok ? " ok" : ""}`}>
+                      <span className="eyebrow">{i === 0 ? "Original" : `Revisão ${i}`}</span>
+                      <span className="t">
+                        {s.title}
+                        {!ok && (s.reasons?.length ?? 0) > 0 && (
+                          <span className="reasons">
+                            {s.checks.map((c, k) => (c || !s.reasons?.[k] ? null : <span key={k}>{short[k]}: {s.reasons[k]}</span>))}
+                          </span>
+                        )}
+                      </span>
+                      <Checks checks={s.checks} />
+                      {inUse ? (
+                        <span className="tag">em uso</span>
+                      ) : (
+                        <Button size="apply" onClick={() => onRename(s.title)}>
+                          Usar este título
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
           <section className="video-type">
             <div className="col-head start">
               <h2>Tipo de vídeo</h2>
@@ -90,7 +162,7 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
             <div className="empty-state loading-state t-loading" role="status" aria-live="polite">
               <span className="load-bar" aria-hidden="true" />
               <h3>Montando a ficha</h3>
-              <p>Âncora, aposta, tensão, movimento e formato aparecem aqui, com as verificações ao lado.</p>
+              <p>Âncora, aposta, tensão, movimento e formato aparecem aqui, com as verificações.</p>
             </div>
           )}
           {failed && (
@@ -110,78 +182,7 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
             ))}
           </dl>}
 
-          {!waiting && <section className="from-group">
-            <div className="col-head start">
-              <h2>Do grupo de referência</h2>
-              <span>{data ? `${data.group.length} vídeos · ${data.comments} comentários` : "3 vídeos · 2.140 comentários · 3 transcrições"}</span>
-            </div>
-            {ficha.quotes.map((q) => (
-              <p key={q.text}>
-                <span className="mono">{q.mult}×</span>
-                {q.text}
-              </p>
-            ))}
-          </section>}
         </div>
-
-        <aside className="evaluation">
-          <section className="checks">
-            <h2>Quatro verificações</h2>
-            <span className="gap8" />
-            {busy && <p className="checks-wait">Saem junto com a ficha.</p>}
-            {ficha.checks.map((c) => (
-              <p key={c.text}>
-                {c.ok ? <CircleCheck className="evidence" /> : <CircleAlert className="caution" />}
-                {c.text}
-              </p>
-            ))}
-            {ficha.checkNote && (
-              <div className="suggestion">
-                <p>{ficha.checkNote}</p>
-                {after && before !== null && title === after ? (
-                  <Button size="apply" onClick={() => { onRename(before); setBefore(null); }}>
-                    Voltar ao antes
-                  </Button>
-                ) : after && after !== title && (
-                  compare ? (
-                    <>
-                      <dl className="before-after">
-                        <dt>Antes</dt>
-                        <dd>{title}</dd>
-                        <dt>Depois</dt>
-                        <dd>{after}</dd>
-                      </dl>
-                      <Button size="apply" onClick={() => { setBefore(title); onRename(after); setCompare(false); }}>
-                        Usar o depois
-                      </Button>
-                    </>
-                  ) : (
-                    <Button size="apply" onClick={() => setCompare(true)}>
-                      Ver antes e depois
-                    </Button>
-                  )
-                )}
-              </div>
-            )}
-          </section>
-
-          <section className="ladder">
-            <h2>Escada de sofisticação</h2>
-            <span className="sub">Onde o nicho está, e um degrau acima.</span>
-            {ficha.ladder.map((step, i) => {
-              const cls = i === ficha.ladderNiche ? "niche" : i === ficha.ladderIdea ? "idea" : "";
-              return (
-                <div key={step} className={`step ${cls}`}>
-                  <span className="mark" />
-                  {step}
-                  <span className="spacer" />
-                  {cls === "niche" && <span className="tag">nicho hoje</span>}
-                  {cls === "idea" && <span className="tag">esta ideia</span>}
-                </div>
-              );
-            })}
-          </section>
-        </aside>
       </div>
     </>
   );

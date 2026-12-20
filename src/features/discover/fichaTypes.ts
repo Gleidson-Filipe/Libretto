@@ -10,6 +10,10 @@ export type Ficha = {
   checkNote: string;
   /** O título com a jogada aplicada ("Ver antes e depois"); vazio quando não há jogada. */
   after?: string;
+  /** "Subir a ideia" (PDF do Faraday, p. 27): degrau 0 = título original; os seguintes = jogada + revisão, até passar nas quatro. */
+  climb?: { move: string; title: string; checks: boolean[]; reasons?: string[] }[];
+  /** Degrau que o juiz às cegas publicaria (-1 = sem juiz). */
+  pick?: number;
   ladder: string[];
   ladderNiche: number;
   ladderIdea: number;
