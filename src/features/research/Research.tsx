@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadProject, patchProject, reachStage, type ProjectDoc } from "../../lib/projectDoc";
 import { useReached } from "../../lib/useReached";
 import type { BriefingDoc } from "../briefing/api";
-import { callResult, connectors, customSources, distill, enabledSources, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
+import { callResult, channelLanguage, connectors, customSources, distill, enabledSources, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
 import { research } from "../../lib/backend";
 import type { Call } from "./data";
 import { ArrowRight, CircleCheck, Library, ListChecks, ListFilter, Search, Square } from "lucide-react";
@@ -57,7 +57,8 @@ export default function Research(props: ScreenProps) {
         setPhase(d.ran ? "pronta" : "triagem");
         setTab(d.ran ? "achados" : "triagem");
       };
-      if (stored) return show(stored);
+      // Triagem montada em outro idioma (ou antes de a pesquisa seguir o canal) e ainda não pesquisada: refaz.
+      if (stored && (stored.ran || stored.lang === channelLanguage().code)) return show(stored);
       show({ ...empty, why: "Lendo o briefing…" });
       const task = triage(p);
       job = task;
@@ -117,7 +118,7 @@ export default function Research(props: ScreenProps) {
     setCall((c) => ({ ...c, status: "buscando", count: "buscando", reason: undefined }));
     const custom = await customSources();
     try {
-      const res = await research.search(group.query, [sourceId], "pt", custom);
+      const res = await research.search(group.query, [sourceId], channelLanguage().code, custom);
       const found = res.findings.map((f) => ({ ...f, point: group.pointId ?? "" }));
       setCall((c) => callResult(sourceId, c.source, group.query!, found.length, res.errors[0]?.message));
       if (found.length) {
@@ -211,8 +212,10 @@ export default function Research(props: ScreenProps) {
               fontSize={13}
               options={[
                 { id: "triagem", label: <>{tab !== "triagem" && phase !== "triagem" ? doneIcon : <ListFilter />}Triagem</> },
-                { id: "fontes", label: <>{tab !== "fontes" && phase === "pronta" ? doneIcon : <Library />}Fontes</> },
-                { id: "achados", label: <><ListChecks />Achados</> },
+                // Avançar só depois de pesquisar: Fontes e Achados ficam bloqueadas na triagem.
+                { id: "fontes", label: <>{tab !== "fontes" && phase === "pronta" ? doneIcon : <Library />}Fontes</>, disabled: phase === "triagem" },
+                // Achados só quando a busca terminou (ou foi parada).
+                { id: "achados", label: <><ListChecks />Achados</>, disabled: phase !== "pronta" },
               ]}
             />
           </div>
@@ -221,9 +224,14 @@ export default function Research(props: ScreenProps) {
               Pesquisar
             </Button>
           )}
-          {tab === "fontes" && (
+          {tab === "fontes" && phase === "pesquisando" && (
             <Button size="lg" className="rs-cta" icon={<Square />} onClick={stopSearch}>
               Parar e ver os achados
+            </Button>
+          )}
+          {tab === "fontes" && phase === "pronta" && (
+            <Button variant="primary" size="lg" className="rs-cta" icon={<ListChecks />} onClick={() => setTab("achados")}>
+              Ver os achados
             </Button>
           )}
           {tab === "achados" && (
@@ -270,7 +278,7 @@ export default function Research(props: ScreenProps) {
           <Sources
             lateRequests={lateRequests}
             onAddRequest={ask}
-            real={data ? { groups: data.groups, live: [], status: status ?? "Pesquisa", ...progress } : undefined}
+            real={data ? { groups: data.groups, live: [], status: status ?? "Pesquisando", ...progress, running: phase === "pesquisando" } : undefined}
             onRetry={(g, s) => void retry(g, s)}
             onOpenSources={() => go({ area: "ajustes", section: "fontes" })}
           />

@@ -25,9 +25,9 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `ficha` | `discover/fichaTypes.ts`, `discover/api.ts` (`buildFicha`, `exampleFicha`) | Briefing, Pesquisa, Roteiro, Tópicos |
 | `briefing` (`BriefingDoc`) | `briefing/api.ts` | `research/api.ts`, `research/Research.tsx`, `script/Before.tsx`, `script/api.ts` |
 | `research` (`ResearchDoc`) | `research/api.ts` | `script/Before.tsx`, `script/api.ts`, `guide/api.ts` |
-| `script` {doc, comments, setup} | `script/Script.tsx`, `Editor.tsx` | só o Roteiro |
+| `script` {doc, comments, setup} | `script/Script.tsx`, `Editor.tsx`; texto gerado por `script/api.ts` `writeScript` (plano → rascunho → espectador + checador + `script/measure.ts` → até 2 reparos → anti-IA), skills em `script/skills/*.md` (fontes em `FONTES.md`; anti-IA escolhido pelo `language` do perfil; `short.md` no lugar de roteiro+abertura+construção+personagem+loops+narrativa quando `kind` é short; `estilos.md` e `autores.md` só no plano, e na escrita entram só as seções escolhidas, via `pick`) | só o Roteiro |
 | `topics` | `guide/Topics.tsx` | só os Tópicos |
-| `stage`, `done`, `kind`, `title` | `lib/projectDoc.ts`; `stage` só avança por `reachStage` ("Seguir para…" do Briefing e da Pesquisa), nunca recua | `App.tsx`, `projects/useProjects.ts`, `lib/useReached.ts` (trava as etapas à frente no painel "Até aqui" do Briefing e da Pesquisa) |
+| `stage`, `done`, `kind`, `title` | `lib/projectDoc.ts`; `stage` só avança por `reachStage` ("Seguir para…" do Briefing e da Pesquisa), nunca recua; o trilho do `App.tsx` só mostra etapas até `stage` | `App.tsx`, `projects/useProjects.ts`, `lib/useReached.ts` (trava as etapas à frente no painel "Até aqui" do Briefing e da Pesquisa) |
 
 ## 2. Arquivos compartilhados (mexeu aqui, afeta muito)
 
@@ -36,6 +36,7 @@ Mudar o **formato** de um campo de `ProjectDoc` afeta todas as etapas abaixo del
 | `app/route.ts` (`Route`, `ScreenProps`, `?ver=`) | App e todas as telas |
 | `lib/projectDoc.ts` | App, Projetos, Briefing, Pesquisa, Roteiro, Tópicos |
 | `lib/profile.ts` | título da janela, Projetos, painel do Descobrir, Ajustes e os prompts de Descobrir, Briefing, Roteiro e Tópicos. Importa o tipo `Profile` e a semente de `settings/data.ts` |
+| `lib/language.ts` (`languageCode`) | idioma do perfil → código ISO. Usado por `research/api.ts` (`channelLanguage`: triagem com buscas no idioma do canal, `research.search` com o código, IBGE fora se não for português) e `research/Research.tsx` (retry; triagem gravada com `lang` é refeita se ainda não pesquisou e o idioma mudou). Mudar o idioma do perfil muda a pesquisa dos projetos ainda não pesquisados |
 | `lib/ai.ts` (`runAi`, tarefas `busca`, `escrita`, `revisores`, `design`) | todos os `api.ts`. Lê as escolhas de Ajustes › IA. `design` não tem uso |
 | `lib/backend.ts` | única ponte com o Rust; no navegador o banco cai no localStorage |
 | `lib/window.ts` | controles da janela, `inTauri`, abrir a apresentação |

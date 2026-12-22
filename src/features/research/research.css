@@ -361,17 +361,20 @@
 
 .rs-search-q {
   flex: 1;
-  min-width: 0;
+  min-width: 200px;
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-1);
   overflow-wrap: anywhere;
 }
 
+/* O motivo quebra linha e fica com no máximo 45% da largura: um motivo longo da IA não espreme a pergunta. */
 .rs-search-why {
+  flex: 0 1 auto;
+  max-width: 45%;
   font-size: 12px;
+  line-height: 1.45;
   color: var(--text-3);
-  white-space: nowrap;
 }
 
 .rs-remove {
@@ -762,12 +765,13 @@
   padding: 9px 12px;
   border-radius: 10px;
   background: var(--bg);
-  box-shadow: var(--relief-2);
+  /* Campo de escrever: rebaixado, como os do Briefing; contorno verde só no foco. */
+  border: 1px solid transparent;
+  box-shadow: var(--inset-3);
 }
 
 .rs-field:focus-within {
-  outline: 2px solid var(--evidence);
-  outline-offset: 2px;
+  border-color: var(--evidence);
 }
 
 .rs-field input {
@@ -807,6 +811,12 @@
 }
 
 /* "Resumo": gap 8, padding [0,2]; "Filtro / X": r9, padding [6,10], gap 6 */
+/* Abaixo das guias, a rolagem não sobe por cima do intervalo: o texto que rola para 12 px antes delas. */
+.rs-briefing > .rs-scroll {
+  margin-top: 0;
+  padding-top: 4px;
+}
+
 .rs-filters {
   display: flex;
   align-items: center;

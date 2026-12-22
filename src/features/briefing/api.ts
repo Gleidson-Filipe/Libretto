@@ -17,7 +17,17 @@ export type BriefingDoc = {
   mode: WritingMode;
   /** Frases em que o criador clicou em "Manter" no detector. */
   kept: string[];
+  /** Assinatura da visão (opinião, experiências, notas) na última união, para não unir de novo o que não mudou. */
+  mergedVision?: string;
 };
+
+/** O que o "Unir minha visão" tem para unir, numa assinatura; vazio se não há nada escrito. */
+export function visionSignature(d: BriefingDoc) {
+  const opinion = d.opinion.trim();
+  const experiences = d.experiences.map((e) => e.trim()).filter(Boolean);
+  const notes = Object.values(d.notes).flat().map((n) => n.text.trim()).filter(Boolean);
+  return opinion || experiences.length || notes.length ? JSON.stringify({ opinion, experiences, notes }) : "";
+}
 
 export const exampleBriefing: BriefingDoc = {
   ideia, problema, assuntos, argumentos,
@@ -81,7 +91,9 @@ export function mergeVision(doc: BriefingDoc) {
     prompt:
       `Briefing atual:\n${JSON.stringify(content)}\n\nOpinião do criador: ${doc.opinion || "(nenhuma)"}\n` +
       `Experiências: ${doc.experiences.join(" | ") || "(nenhuma)"}\nNotas por ponto:\n${notes.join("\n") || "(nenhuma)"}\n\n` +
-      `Junte a visão do criador ao briefing e ajuste os pontos para o lado dele. Mude só o necessário; mantenha o resto palavra por palavra.\nJSON: ${SHAPE}`,
+      `Junte a visão do criador ao briefing e enviese os pontos para o lado dele. A opinião, cada experiência e cada nota precisam aparecer, ditas com as palavras do briefing, em todo ponto em que tocam ` +
+      `(a opinião costuma mudar a ideia central, os argumentos e a mensagem final; uma experiência vira prova num argumento ou assunto). ` +
+      `Não refaça o briefing: o que a visão não toca fica palavra por palavra.\nJSON: ${SHAPE}`,
   });
   return { cancel: handle.cancel, done: handle.done.then((t) => check(parseJson<Content>(t))) };
 }

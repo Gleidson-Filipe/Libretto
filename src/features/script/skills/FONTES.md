@@ -1,0 +1,30 @@
+# Fontes das skills de escrita
+
+Lidas nos repositórios originais em 2026-12-22 (clone raso do branch principal). Cada skill daqui condensa e adapta o arquivo indicado ao fluxo do Libretto; as adaptações estão descritas no topo de cada arquivo.
+
+| Skill do Libretto | Repositório | Arquivos lidos | Licença |
+|---|---|---|---|
+| `roteiro.md` | paullabs/roteiro-youtube | `skills/roteiro-youtube/SKILL.md`, `references/estrutura.md` | MIT |
+| `roteiro.md`, `abertura.md`, `short.md` | Jakeschincariol/youtube-agent-skill | `skills/yt-script/SKILL.md`, `skills/yt-script/hooks.json`, `skills/yt-shorts/SKILL.md` | MIT |
+| `abertura.md` | paullabs/roteiro-youtube | `references/abertura.md` | MIT |
+| `voz.md` | paullabs/roteiro-youtube; rics/humanizar-ptbr | `references/voz-e-oralidade.md`; `references/perfis.md` | MIT; Apache 2.0 |
+| `espectador.md` | paullabs/roteiro-youtube | `agents/espectador-leigo.md` | MIT |
+| `checador.md` | paullabs/roteiro-youtube | `agents/checador-de-fatos.md` | MIT |
+| `anti-ia.md` | blader/humanizer; hardikpandya/stop-slop; rics/humanizar-ptbr; conorbronsdon/avoid-ai-writing (desenho do modo detectar) | `SKILL.md`; `SKILL.md`, `references/structures.md`; `SKILL.md` | MIT; MIT; Apache 2.0; MIT |
+| `anti-ia.pt-BR.md` | rics/humanizar-ptbr | `references/padroes.md` | Apache 2.0 |
+| `anti-ia.en.md` | blader/humanizer; hardikpandya/stop-slop | `SKILL.md`; `references/phrases.md`, `references/structures.md` | MIT |
+| `narrativa.md` | e06084/claude-screenwriting; jtydhr88/screenwriting-skills | `skills/screenwriting/references/theory-mckee.md`, `theory-vogler.md`, `theory-save-the-cat.md` (em chinês, traduzidos); `plugins/screenwriting/skills/sw-scene-craft/SKILL.md` | MIT; MIT |
+| `narrativa.md` (acréscimos) | nuwa-skills/mckee-skill; nuwa-skills/campbell-skill; Nanako0129/sepia | `SKILL.md` (em chinês); `SKILL.md` (em chinês); `references/model-fingerprints.md` | MIT (c) 2026 Panmax; idem; MIT (c) 2026 Nanako Tsai |
+| `estilos.md` (Stephen King) | nuwa-skills/stephenking-skill | `SKILL.md` (em chinês) | MIT (c) 2026 Panmax |
+| `anti-ia.md` (calibragem) | Nanako0129/sepia | `skills/sepia/SKILL.md`, `references/style-pass.md` §1–7, `references/model-fingerprints.md` | MIT (c) 2026 Nanako Tsai |
+| `estilos.md` | saofraga/humanizador-pt | `references/estilos/` machadiano, hemingway, graciliano, orwell, gladwell, didatico, conversacional, jornalistico | MIT (c) 2026 Sergio Fraga |
+| `personagem.md` | jtydhr88/screenwriting-skills; nuwa-skills/kurosawa-skill, tolstoy-skill | `sw-character-conflict/SKILL.md`, `chekhov-dramaturgy/SKILL.md` §3, `ozu-screenplay-style/SKILL.md` §2; `SKILL.md` (em chinês) | MIT (c) 2026 Terry Jia; MIT (c) 2026 Panmax |
+| `loops.md` | jtydhr88/screenwriting-skills; nuwa-skills/kafka-skill, hemingway-skill, kurosawa-skill | `sw-series-structure/SKILL.md` §3 e `reference.md` §5–6, `sw-truby-anatomy/SKILL.md` §5, `sw-dialogue/SKILL.md` §2, `sw-story-structure/SKILL.md` §6 e §9, `sw-american-case-studies/SKILL.md`, `chekhov-dramaturgy`, `ozu-screenplay-style`; `SKILL.md`, `references/research.md` (em chinês) | idem |
+| `construcao.md` | jtydhr88/screenwriting-skills | `sw-premise-theme/SKILL.md` §1–5, `sw-truby-anatomy/SKILL.md` §2 e §9, `sw-scene-craft/SKILL.md` §3, `sw-genre-anatomy/SKILL.md` §1 e §17, `sw-japanese-screenwriting/SKILL.md` §2, `sw-story-structure/SKILL.md` §6 | MIT (c) 2026 Terry Jia |
+| `autores.md` | jtydhr88/screenwriting-skills; nuwa-skills/kurosawa-, miyazaki-, tolstoy-, kafka-, borges-skill | `chekhov-dramaturgy/SKILL.md` §0–4, `ozu-screenplay-style/SKILL.md` §0–2, `sw-american-case-studies/SKILL.md` §3–4 e §15; `SKILL.md` + `references/research.md` (em chinês) | MIT (c) 2026 Terry Jia; MIT (c) 2026 Panmax |
+| `estilos.md` (Hemingway e Orwell, diagnóstico) | nuwa-skills/hemingway-skill, orwell-skill | `SKILL.md` (em chinês) | MIT (c) 2026 Panmax |
+| `script/measure.ts` (algoritmo, sem IA) | paullabs/roteiro-youtube | `scripts/medir_roteiro.py` | MIT |
+
+Avisos de licença: MIT (c) dos respectivos autores; Apache 2.0 (rics/humanizar-ptbr), com as modificações descritas acima.
+
+Terceira rodada (2026-12-22, pedido do usuário: "use tudo o que for favorável à construção do roteiro"): personagem, loops, construção (premissa, tema, cena, ritmo, gênero) e técnicas de autor de cinema e literatura (Tchekhov, Ozu, Kurosawa, Miyazaki, Wilder/Lubitsch, Tolstói, Kafka, Borges), adaptados à não ficção. Das skills de pessoa do nuwa entrou só o que serve para construir narrativa, não a imitação de voz. Não puxados, por não servirem a roteiro de vídeo: ópera chinesa (banqiang, qupai), negócios da indústria, sala de roteiristas, bíblia de série, sitcom e formato de página. O nuwa-skill (alchaincyf, gerador) ainda não rodou: Tolkien, Martin e Tarantino não têm skill pronta, e gerar exige pesquisa própria. McKee, Vogler e Snyder vêm do claude-screenwriting; Machado e os outros estilos, do humanizador-pt (achados na segunda busca, com o `gh` logado). Os scripts Python não rodam no app; o medidor foi portado para TypeScript.

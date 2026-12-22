@@ -12,7 +12,8 @@ type Props = {
   /** Pedidos feitos depois da triagem (Faltou algo? / Aprofundar um ponto): entram em "Seus pedidos", na fila. */
   lateRequests: Request[];
   onAddRequest: (text: string) => void;
-  real?: { groups: CallGroup[]; live: { text: string; source: string }[]; status: string; done: number; total: number };
+  /** running: a busca está em andamento (senão, mostra a pesquisa concluída). */
+  real?: { groups: CallGroup[]; live: { text: string; source: string }[]; status: string; done: number; total: number; running: boolean };
 };
 
 /** Pen: "Colunas" das Fontes (aTNai). */
@@ -34,13 +35,15 @@ export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSourc
       <div className="rs-scroll">
         <section className="rs-card rs-progress">
           <div className="rs-progress-line">
-            <Loader className="rs-ico15" />
-            <span className="rs-h15" role="status">{real?.status ?? "Pesquisando"}</span>
-            <span className="rs-progress-detail">{real ? `${done} de ${total} buscas` : "12 de 16 chamadas · cerca de 40 s"}</span>
+            {real && !real.running ? <CircleCheck className="rs-ico15 evidence" /> : <Loader className="rs-ico15" />}
+            <span className="rs-h15" role="status">{real && !real.running ? "Pesquisa concluída" : real?.status ?? "Pesquisando"}</span>
+            <span className="rs-progress-detail">
+              {real ? (real.running ? `${done} de ${total} buscas` : `${real.groups.length} ${real.groups.length === 1 ? "busca feita" : "buscas feitas"}`) : "12 de 16 chamadas · cerca de 40 s"}
+            </span>
             <span className="rs-progress-level">{real ? "" : "profunda"}</span>
           </div>
           <div className="rs-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-            <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+            <span style={{ width: `${real && !real.running ? 100 : total ? (done / total) * 100 : 0}%` }} />
           </div>
         </section>
 

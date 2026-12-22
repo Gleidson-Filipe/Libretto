@@ -1318,6 +1318,17 @@ input.edit.big {
   height: 14px;
 }
 
+/* Campo do título próprio + "Usar este título" ao lado, fora da caixa. */
+.own-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.own-row .own-title {
+  flex: 1;
+  min-width: 0;
+}
+
 .own-title input,
 .other-search input {
   flex: 1;

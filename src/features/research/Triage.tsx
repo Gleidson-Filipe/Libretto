@@ -82,7 +82,7 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
           {list.map((s, i) => (
             <div key={s.id} className="rs-plan-item">
               <div className="rs-search">
-                <span className="rs-search-type">{s.type}</span>
+                <span className="rs-search-type">{s.type || "Pesquisa"}</span>
                 <span className="rs-search-q">{s.question}</span>
                 <span className="rs-search-why">{s.reason}</span>
               </div>

@@ -170,14 +170,30 @@ export function App() {
     // Sem perfil, só Ajustes fica aberto: projeto e Descobrir dependem do nicho do perfil.
     if (noProfile && r.area !== "ajustes") r = { area: "ajustes", section: "novo-perfil" };
     if (r.area === "projeto") {
-      setVisited((v) => (v.has(r.step) ? v : new Set(v).add(r.step)));
-      const stage = stepToStage[r.step];
+      // Etapa à frente só abre depois do "Seguir para…" (reachStage); o trilho e os atalhos não avançam sozinhos.
+      const target = r;
       void loadProject(project.id).then((p) => {
-        if (p && stageOrder.indexOf(stage) > stageOrder.indexOf(p.stage)) void patchProject(p.id, { stage });
+        const at = p ? Math.min(stageOrder.indexOf(p.stage), 2) : 2;
+        if (p) setReached(at);
+        if (Math.min(stageOrder.indexOf(stepToStage[target.step]), 2) > at) return;
+        setVisited((v) => (v.has(target.step) ? v : new Set(v).add(target.step)));
+        setRoute(target);
       });
+      return;
     }
     setRoute(r);
   };
+  /** Até que etapa o projeto aberto chegou (0 Briefing, 1 Pesquisa, 2 Roteiro/Tópicos). */
+  const [reached, setReached] = useState(2);
+  useEffect(() => {
+    let alive = true;
+    void loadProject(project.id).then((p) => {
+      if (alive) setReached(p ? Math.min(stageOrder.indexOf(p.stage), 2) : 2);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [project.id, route]);
   const inProject = route.area === "projeto";
   const guide = project.kind === "guia";
 
@@ -234,7 +250,7 @@ export function App() {
               Descobrir
             </button>
             {projectOpen &&
-              steps.map((s) => {
+              steps.slice(0, reached + 1).map((s) => {
                 const Icon = s.icon;
                 return (
                   <button

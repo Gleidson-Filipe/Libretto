@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight, Circle, CircleDashed, CircleDot, GitMerge, Layers, Loader, MessageSquarePlus, Pencil, Plus, Presentation,
-  RectangleHorizontal, RectangleVertical, ScanText, Sparkles, TriangleAlert, UserRound,
+  RectangleHorizontal, RectangleVertical, ScanText, Sparkles, TriangleAlert, UserRound, X,
 } from "lucide-react";
 import type { ProjectKind, ScreenProps } from "../../app/route";
 import { useReached } from "../../lib/useReached";
@@ -10,11 +10,12 @@ import { AiError } from "../../components/AiError";
 import { Loading } from "../../components/Loading";
 import { findPattern } from "../../lib/aiPatterns";
 import { loadProject, patchProject, reachStage } from "../../lib/projectDoc";
-import { exampleBriefing, generateBriefing, mergeVision, rewriteSentence, type BriefingDoc } from "./api";
+import { exampleBriefing, generateBriefing, mergeVision, rewriteSentence, visionSignature, type BriefingDoc } from "./api";
 import { header, labels, modes, panel, vision, type Note, type SectionId } from "./data";
 import "./briefing.css";
 
 const WRITING = "Escrevendo o briefing…";
+const MERGING = "Unindo sua visão…";
 const kindLabel: Record<ProjectKind, string> = { long: "Long-form", short: "Short", guia: "Guia em tópicos" };
 const kindIcon = { long: RectangleHorizontal, short: RectangleVertical, guia: Presentation };
 
@@ -32,6 +33,8 @@ export default function Briefing(props: ScreenProps) {
   const [editing, setEditing] = useState<SectionId | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Resultado da última união: em que pontos a visão entrou. */
+  const [merged, setMerged] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<{ of: string; text: string } | null>({
     of: exampleBriefing.mensagem.final,
     text: "Quem desliga às 19h chega no dia seguinte com a cabeça no lugar.",
@@ -282,7 +285,8 @@ export default function Briefing(props: ScreenProps) {
               />
             )}
             {busy === WRITING && <Loading title="Escrevendo o briefing">Ideia central, problema, assuntos, argumentos e mensagem aparecem aqui.</Loading>}
-            <div className="br-cols" hidden={busy === WRITING}>
+            {busy === MERGING && <Loading title="Unindo sua visão ao briefing">Sua opinião, suas experiências e suas notas entram nos pontos que elas tocam.</Loading>}
+            <div className="br-cols" hidden={busy === WRITING || busy === MERGING}>
               <article className="br-preview" aria-label="Prévia do conteúdo">
                 {section(
                   "ideia",
@@ -418,19 +422,36 @@ export default function Briefing(props: ScreenProps) {
                   <button
                     type="button"
                     className="btn primary br-merge"
+                    // Apagado sem visão escrita, depois de unir a mesma visão e durante outra tarefa da IA.
+                    disabled={busy ? busy !== MERGING : !visionSignature(doc) || visionSignature(doc) === doc.mergedVision}
+                    title={busy ? undefined : !visionSignature(doc) ? "Escreva sua opinião, uma experiência ou uma nota para unir." : visionSignature(doc) === doc.mergedVision ? "Esta visão já foi unida. Mude algo para unir de novo." : undefined}
                     onClick={() => {
-                      if (busy) job.current?.cancel();
-                      else {
-                        const again = () => void run("Unindo sua visão…", mergeVision(doc), (c) => change((d) => ({ ...d, ...c })), again);
+                      // Só cancela a própria união; outra tarefa da IA em andamento deixa o botão desligado.
+                      if (busy === MERGING) job.current?.cancel();
+                      else if (!busy) {
+                        setMerged(null);
+                        const sig = visionSignature(doc);
+                        const again = () =>
+                          void run(MERGING, mergeVision(doc), (c) =>
+                            change((d) => {
+                              const keys = (Object.keys(c) as (keyof typeof c)[]).filter((k) => JSON.stringify(c[k]) !== JSON.stringify(d[k]));
+                              setMerged(
+                                keys.length
+                                  ? `Sua visão entrou em: ${keys.map((k) => labels[k as SectionId]).join(", ")}.`
+                                  : "Nada mudou: a IA achou que o briefing já segue sua visão. Escreva a opinião mais direta e tente de novo.",
+                              );
+                              return { ...d, ...c, mergedVision: sig };
+                            }),
+                          again);
                         again();
                       }
                     }}
                   >
-                    <GitMerge />
-                    {busy ? "Cancelar" : vision.merge}
+                    {busy === MERGING ? <X /> : <GitMerge />}
+                    {busy === MERGING ? "Cancelar" : vision.merge}
                   </button>
                 </span>
-                <p className="br-note-small br-merge-note">{vision.mergeNote}</p>
+                <p className="br-note-small br-merge-note" role="status">{merged ?? vision.mergeNote}</p>
               </aside>
             </div>
           </div>

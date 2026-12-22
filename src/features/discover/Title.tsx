@@ -153,6 +153,12 @@ function Main({
 }: Props & { onMore: () => void; chosen: Candidate; signals: Set<string>; onSignal: (id: string) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [own, setOwn] = useState("");
+  /** O título escrito à mão entra nos candidatos e vira o escolhido. */
+  const addOwn = () => {
+    if (!own.trim()) return;
+    onAdd({ id: `own-${Date.now()}`, title: own.trim(), tags: [], notes: [] });
+    setOwn("");
+  };
   const audience = live?.raio.audience ?? exampleAudience;
   // "Gerar mais": fica em andamento até a lista crescer ou o pedido terminar.
   const [asked, setAsked] = useState<number | null>(null);
@@ -334,20 +340,22 @@ function Main({
             </p>
           )}
           <hr className="own-sep" />
-          <label className="own-title">
-            <PenLine />
-            <input
-              value={own}
-              onChange={(e) => setOwn(e.target.value)}
-              placeholder="Escrever o meu título…"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && own.trim()) {
-                  onAdd({ id: `own-${Date.now()}`, title: own.trim(), tags: [], notes: [] });
-                  setOwn("");
-                }
-              }}
-            />
-          </label>
+          <div className="own-row">
+            <label className="own-title">
+              <PenLine />
+              <input
+                value={own}
+                onChange={(e) => setOwn(e.target.value)}
+                placeholder="Escrever o meu título…"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addOwn();
+                }}
+              />
+            </label>
+            <Button size="md" icon={<CircleCheck />} disabled={!own.trim()} onClick={addOwn}>
+              Usar este título
+            </Button>
+          </div>
           <span className="spacer" />
           {chosen.anchor && (
             <section className="reading">
