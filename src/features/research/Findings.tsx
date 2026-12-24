@@ -1,6 +1,7 @@
 import { Fragment, useState, type FormEvent } from "react";
 import { ArrowUp, Check, CircleCheck, CircleDot, CircleX, Pencil, Star, TriangleAlert, X } from "lucide-react";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { citedSources, points, type Finding, type FindingState, type Point } from "./data";
 
 const stateIcon: Record<FindingState, typeof Star> = { destacar: Star, manter: CircleCheck, decidir: CircleDot, descartar: CircleX };
@@ -16,11 +17,15 @@ type Props = {
   onState: (id: string, state: FindingState) => void;
   onEdit: (id: string, text: string) => void;
   onAddRequest: (text: string) => void;
-  real?: { points: Point[]; cited: { n: string; title: string; meta: string }[] };
+  /** "Pesquisar mais" num ponto sem achados: buscas novas só para ele. */
+  onMore?: (point: Point) => void;
+  /** Pontos pesquisando agora (busy) ou cuja pesquisa falhou. */
+  runs?: Record<string, { text: string; busy: boolean }>;
+  real?: { points: Point[]; cited: { n: string; title: string; meta: string }[]; searched: Set<string>; planned: Set<string> };
 };
 
 /** Pen: "Colunas" dos Achados (SSu1y). */
-export function Findings({ findings, onState, onEdit, onAddRequest, real }: Props) {
+export function Findings({ findings, onState, onEdit, onAddRequest, onMore, runs, real }: Props) {
   const all = real?.points ?? points;
   const cited = real?.cited ?? citedSources;
   const [filter, setFilter] = useState<string>("todos");
@@ -64,12 +69,17 @@ export function Findings({ findings, onState, onEdit, onAddRequest, real }: Prop
                     <span className="rs-point-label">{p.label}</span>
                     <span className="rs-point-sentence">{p.sentence}</span>
                   </div>
-                  {items.length === 0 && (p.empty || real) && (
+                  {runs?.[p.id]?.busy && (
+                    <div className="rs-point-loading">
+                      <Loading title="Pesquisando este ponto" radius={11}>{runs[p.id].text}</Loading>
+                    </div>
+                  )}
+                  {items.length === 0 && !runs?.[p.id]?.busy && (p.empty || real) && (
                     <div className="rs-empty">
                       <TriangleAlert />
-                      <span className="rs-empty-text">{p.empty ?? "Nada encontrado para este ponto."}</span>
+                      <span className="rs-empty-text">{runs?.[p.id]?.text ?? p.empty ?? (real?.searched.has(p.id) ? "As fontes não trouxeram nada útil para este ponto." : real?.planned.has(p.id) ? "A busca deste ponto ainda não foi feita." : "A triagem achou que este ponto não precisa de busca.")}</span>
                       <span className="rs-more">
-                        <Button className="rs-more-btn" onClick={() => onAddRequest(p.sentence)}>Pesquisar mais</Button>
+                        <Button className="rs-more-btn" onClick={() => (onMore ? onMore(p) : onAddRequest(p.sentence))}>{runs?.[p.id] ? "Tentar de novo" : "Pesquisar mais"}</Button>
                       </span>
                     </div>
                   )}

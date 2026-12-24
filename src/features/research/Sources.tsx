@@ -13,7 +13,7 @@ type Props = {
   lateRequests: Request[];
   onAddRequest: (text: string) => void;
   /** running: a busca está em andamento (senão, mostra a pesquisa concluída). */
-  real?: { groups: CallGroup[]; live: { text: string; source: string }[]; status: string; done: number; total: number; running: boolean };
+  real?: { groups: CallGroup[]; live: { text: string; source: string }[]; status: string; done: number; total: number; running: boolean; failed?: boolean };
 };
 
 /** Pen: "Colunas" das Fontes (aTNai). */
@@ -35,7 +35,7 @@ export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSourc
       <div className="rs-scroll">
         <section className="rs-card rs-progress">
           <div className="rs-progress-line">
-            {real && !real.running ? <CircleCheck className="rs-ico15 evidence" /> : <Loader className="rs-ico15" />}
+            {real?.failed ? <TriangleAlert className="rs-ico15 rs-call-falhou" /> : real && !real.running ? <CircleCheck className="rs-ico15 evidence" /> : <Loader className="rs-ico15" />}
             <span className="rs-h15" role="status">{real && !real.running ? "Pesquisa concluída" : real?.status ?? "Pesquisando"}</span>
             <span className="rs-progress-detail">
               {real ? (real.running ? `${done} de ${total} buscas` : `${real.groups.length} ${real.groups.length === 1 ? "busca feita" : "buscas feitas"}`) : "12 de 16 chamadas · cerca de 40 s"}
@@ -111,9 +111,11 @@ export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSourc
 
       <aside className="rs-side">
         <h2 className="rs-side-title">O que já apareceu</h2>
-        <p className="rs-side-detail">Achados em tempo real. O briefing organiza tudo no fim.</p>
-        {(real?.live ?? liveFindings).map((f) => (
-          <div key={f.text} className="rs-live">
+        <p className="rs-side-detail">
+          {!real ? "Achados em tempo real. O briefing organiza tudo no fim." : real.running ? "O que as fontes trouxeram. No fim, a IA separa os achados por ponto do briefing." : "O que esta pesquisa trouxe."}
+        </p>
+        {(real?.live ?? liveFindings).map((f, i) => (
+          <div key={i} className="rs-live">
             <span className="rs-live-text">{f.text}</span>
             <span className="rs-live-source">{f.source}</span>
           </div>

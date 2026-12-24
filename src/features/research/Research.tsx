@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { loadProject, patchProject, reachStage, type ProjectDoc } from "../../lib/projectDoc";
 import { useReached } from "../../lib/useReached";
 import type { BriefingDoc } from "../briefing/api";
-import { callResult, channelLanguage, connectors, customSources, distill, enabledSources, runSearches, triage, type ResearchDoc, type Search as Query } from "./api";
+import { callResult, channelLanguage, connectors, customSources, distill, enabledSources, mixSources, moreSearches, REQUEST, runSearches, searchesFor, triage, type Raw, type ResearchDoc, type Search as Query } from "./api";
 import { research } from "../../lib/backend";
 import type { Call } from "./data";
-import { ArrowRight, CircleCheck, Library, ListChecks, ListFilter, Search, Square } from "lucide-react";
+import { ArrowRight, CircleCheck, Library, ListChecks, ListFilter, RotateCw, Search, Square } from "lucide-react";
 import type { ScreenProps } from "../../app/route";
 import { Pill } from "../../components/Pill";
 import { Button } from "../../components/Button";
@@ -13,7 +13,7 @@ import { ResearchPanel } from "./ResearchPanel";
 import { Triage } from "./Triage";
 import { Sources } from "./Sources";
 import { Findings } from "./Findings";
-import { seedFindings, seedRequests, type Finding, type Level, type Request } from "./data";
+import { seedFindings, seedRequests, type Finding, type Level, type Point, type Request } from "./data";
 import "./research.css";
 
 type Tab = "triagem" | "fontes" | "achados";
@@ -40,9 +40,23 @@ export default function Research(props: ScreenProps) {
   const [status, setStatus] = useState<string | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const stop = useRef(false);
+  /** O que a pesquisa faz agora; null quando terminou ou falhou. */
+  const [run, setRun] = useState<"buscando" | "parando" | "organizando" | null>(null);
+  /** Resultados brutos, conforme chegam ("O que já apareceu"). */
+  const [live, setLive] = useState<{ text: string; source: string }[]>([]);
+  /** Se a IA falhar ao organizar, o que já foi buscado fica aqui para tentar de novo. */
+  const pending = useRef<Raw[]>([]);
+  /** Pontos com "Pesquisar mais" em andamento, ou com o motivo da falha (busy: false). */
+  const [pointRuns, setPointRuns] = useState<Record<string, { text: string; busy: boolean }>>({});
+  /** Quantas fontes já foram citadas: a numeração continua daqui, mesmo com buscas de pontos em paralelo. */
+  const citedCount = useRef(0);
+  /** A tela foi fechada. */
+  const gone = useRef(false);
 
   useEffect(() => {
     let job: { cancel: () => void } | null = null;
+    gone.current = false;
+    setPointRuns({});
     void loadProject(project.id).then(async (p) => {
       if (!p) return;
       setSaved(p);
@@ -50,6 +64,7 @@ export default function Research(props: ScreenProps) {
       const empty: ResearchDoc = { level: "leve", why: "", searches: [], requests: [], sourcesOff: [], points: [], groups: [], findings: [], cited: [], ran: false };
       const show = (d: ResearchDoc) => {
         setData(d);
+        citedCount.current = d.cited.length;
         setLevel(d.level);
         setRequests(d.requests);
         setFindings(d.findings);
@@ -70,6 +85,7 @@ export default function Research(props: ScreenProps) {
     });
     return () => {
       stop.current = true;
+      gone.current = true;
       job?.cancel();
     };
   }, [project.id]);
@@ -81,31 +97,136 @@ export default function Research(props: ScreenProps) {
     }
   }, [data, level, requests, findings, sourcesOff]);
 
-  /** Busca nas fontes marcadas e junta os achados. */
+  /** Junta os achados novos, com as fontes numeradas depois das que já existem. */
+  function addFindings(out: Awaited<ReturnType<typeof distill>>) {
+    const from = citedCount.current;
+    citedCount.current += out.cited.length;
+    const shift = (n: string) => String(Number(n) + from);
+    setFindings((f) => [...f, ...out.findings.map((x) => ({ ...x, sources: shift(x.sources) }))]);
+    setData((d) => d && { ...d, cited: [...d.cited, ...out.cited.map((c) => ({ ...c, n: shift(c.n) }))], ran: true });
+  }
+
+  /** Busca nas fontes marcadas e junta os achados. Pontos que ficarem vazios ganham uma segunda tentativa. */
   async function search(queries: Query[]) {
     if (!data) return;
-    const custom = await customSources();
-    const sources = [...enabledSources(), ...custom.map((c) => c.id)].filter((id) => !sourcesOff.has(id));
     stop.current = false;
+    pending.current = [];
+    setLive([]);
     setPhase("pesquisando");
     setTab("fontes");
-    setProgress({ done: 0, total: queries.length });
-    setStatus("Pesquisando");
     try {
-      let done = 0;
-      const raw = await runSearches(queries, sources, () => stop.current, (g) => {
+      await collect(queries, "Pesquisando");
+      await organize([...data.groups.map((g) => g.query ?? ""), ...queries.map((q) => q.query)], new Set(queries.map((q) => q.id)));
+    } catch (e) {
+      setRun(null);
+      setStatus(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** Roda as buscas e guarda os resultados brutos em `pending`. */
+  async function collect(queries: Query[], label: string) {
+    const custom = await customSources();
+    const sources = [...enabledSources(), ...custom.map((c) => c.id)].filter((id) => !sourcesOff.has(id));
+    let done = 0;
+    setRun("buscando");
+    setStatus(label);
+    setProgress({ done: 0, total: queries.length });
+    await runSearches(
+      queries,
+      sources,
+      () => stop.current,
+      (g) => {
         if (g.calls.every((c) => c.status !== "buscando")) setProgress({ done: ++done, total: queries.length });
         setData((d) => d && { ...d, groups: [...d.groups.filter((x) => x.id !== g.id), g] });
-      }, custom);
+      },
+      custom,
+      (found) => {
+        pending.current.push(...found);
+        setLive((l) => [...mixSources(found, 3).map((r) => ({ text: r.title, source: r.source })), ...l]);
+      },
+    );
+  }
+
+  /** A IA separa os achados de `pending`; `searched` são os pontos desta rodada (vazio: sem segunda tentativa). */
+  async function organize(tried: string[], searched: Set<string>) {
+    if (!data) return;
+    const { points } = data;
+    const distillPending = async () => {
+      setRun("organizando");
       setStatus("Organizando os achados");
-      const out = raw.length ? await distill(project.title, data.points, raw, data.cited.length) : { findings: [], cited: [] };
-      setFindings((f) => [...f, ...out.findings]);
-      setData((d) => d && { ...d, cited: [...d.cited, ...out.cited], ran: true });
-      setPhase("pronta");
-      setTab("achados");
-      setStatus(null);
-    } catch (e) {
+      const raw = pending.current;
+      const out = raw.length ? await distill(project.title, points, raw, 0) : { findings: [], cited: [] };
+      pending.current = [];
+      addFindings(out);
+      return out.findings;
+    };
+    const got = await distillPending();
+    const empty = points.filter((p) => searched.has(p.id) && ![...findings, ...got].some((f) => f.point === p.id));
+    if (empty.length && !stop.current) {
+      // A segunda tentativa é um extra: se falhar, os achados da primeira continuam valendo.
+      try {
+        setRun("buscando");
+        setStatus("Tentando outro caminho nos pontos sem achados");
+        const again = await moreSearches(project.title, empty, tried);
+        if (again.length && !stop.current) {
+          await collect(again, "Tentando outro caminho nos pontos sem achados");
+          await distillPending();
+        }
+      } catch {
+        pending.current = [];
+      }
+    }
+    setPhase("pronta");
+    setRun(null);
+    setStatus(null);
+    // Quem parou a busca continua em Fontes e abre os achados quando quiser.
+    if (!stop.current) setTab("achados");
+  }
+
+  /** A IA falhou ao organizar: tenta de novo com o que já foi buscado. */
+  function organizeAgain() {
+    void organize([], new Set()).catch((e) => {
+      setRun(null);
       setStatus(e instanceof Error ? e.message : String(e));
+    });
+  }
+
+  /** "Pesquisar mais" num ponto: roda sem sair dos Achados; só o ponto mostra o carregando. Vários podem rodar juntos. */
+  async function searchPoint(p: Point) {
+    if (!data || pointRuns[p.id]?.busy) return;
+    const mark = (text: string, busy = true) => setPointRuns((r) => ({ ...r, [p.id]: { text, busy } }));
+    try {
+      const tried = data.groups.map((g) => g.query ?? "").filter(Boolean);
+      // Primeiro as buscas que a triagem previu e não rodaram (nível leve ou busca parada); só depois a IA monta outras.
+      const left = data.searches.filter((s) => s.id === p.id && !tried.includes(s.query));
+      mark("Montando as buscas");
+      const queries = left.length ? left : await moreSearches(project.title, [p], tried);
+      const custom = await customSources();
+      const sources = [...enabledSources(), ...custom.map((c) => c.id)].filter((id) => !sourcesOff.has(id));
+      let done = 0;
+      const label = () => `Busca ${Math.min(done + 1, queries.length)} de ${queries.length}: ${queries[Math.min(done, queries.length - 1)]?.question ?? ""}`;
+      if (queries.length) mark(label());
+      const raw = await runSearches(
+        queries,
+        sources,
+        () => gone.current,
+        (g) => {
+          setData((d) => d && { ...d, groups: [...d.groups.filter((x) => x.id !== g.id), g] });
+          if (g.calls.every((c) => c.status !== "buscando")) {
+            done++;
+            mark(label());
+          }
+        },
+        custom,
+      );
+      if (gone.current) return;
+      if (raw.length) {
+        mark("Organizando os achados");
+        addFindings(await distill(project.title, [p], raw, 0));
+      }
+      setPointRuns(({ [p.id]: _, ...rest }) => rest);
+    } catch (e) {
+      mark(e instanceof Error ? e.message : String(e), false);
     }
   }
 
@@ -122,16 +243,14 @@ export default function Research(props: ScreenProps) {
       const found = res.findings.map((f) => ({ ...f, point: group.pointId ?? "" }));
       setCall((c) => callResult(sourceId, c.source, group.query!, found.length, res.errors[0]?.message));
       if (found.length) {
-        const out = await distill(project.title, data.points, found, data.cited.length);
-        setFindings((f) => [...f, ...out.findings]);
-        setData((d) => d && { ...d, cited: [...d.cited, ...out.cited] });
+        addFindings(await distill(project.title, data.points, found, 0));
       }
     } catch (e) {
       setCall((c) => callResult(sourceId, c.source, group.query!, 0, e instanceof Error ? e.message : String(e)));
     }
   }
 
-  const asQuery = (r: Request): Query => ({ id: "op", type: "Seu pedido", question: r.text, query: r.text, reason: "seu pedido" });
+  const asQuery = (r: Request): Query => ({ id: REQUEST, type: "Seu pedido", question: r.text, query: r.text, reason: "seu pedido" });
 
   /** "Faltou algo?" e "Aprofundar um ponto". */
   function ask(text: string) {
@@ -153,7 +272,7 @@ export default function Research(props: ScreenProps) {
   function startSearch() {
     if (data) {
       if (level === "nenhuma") return next();
-      const queries = level === "leve" ? data.searches.slice(0, 3) : data.searches;
+      const queries = searchesFor(level, data.searches);
       return void search([...queries, ...requests.map(asQuery)]);
     }
     setPhase("pesquisando");
@@ -162,8 +281,9 @@ export default function Research(props: ScreenProps) {
 
   function stopSearch() {
     stop.current = true;
-    setPhase("pronta");
-    setTab("achados");
+    if (!data) return setPhase("pronta");
+    setRun("parando");
+    setStatus("Parando depois da busca atual");
   }
 
   const kept = findings.filter((f) => f.state === "manter" || f.state === "destacar").length;
@@ -224,9 +344,14 @@ export default function Research(props: ScreenProps) {
               Pesquisar
             </Button>
           )}
-          {tab === "fontes" && phase === "pesquisando" && (
-            <Button size="lg" className="rs-cta" icon={<Square />} onClick={stopSearch}>
-              Parar e ver os achados
+          {tab === "fontes" && phase === "pesquisando" && (!data || run === "buscando" || run === "parando") && (
+            <Button size="lg" className="rs-cta" icon={<Square />} disabled={run === "parando"} onClick={stopSearch}>
+              {run === "parando" ? "Parando…" : "Parar busca"}
+            </Button>
+          )}
+          {tab === "fontes" && phase === "pesquisando" && data && run === null && (
+            <Button size="lg" className="rs-cta" icon={<RotateCw />} onClick={organizeAgain}>
+              Tentar de novo
             </Button>
           )}
           {tab === "fontes" && phase === "pronta" && (
@@ -261,7 +386,7 @@ export default function Research(props: ScreenProps) {
             real={
               data
                 ? {
-                    searches: data.searches,
+                    searches: level === "nenhuma" ? data.searches : searchesFor(level, data.searches),
                     sources: connectors,
                     why: data.why,
                     read: [
@@ -278,7 +403,7 @@ export default function Research(props: ScreenProps) {
           <Sources
             lateRequests={lateRequests}
             onAddRequest={ask}
-            real={data ? { groups: data.groups, live: [], status: status ?? "Pesquisando", ...progress, running: phase === "pesquisando" } : undefined}
+            real={data ? { groups: data.groups, live: live.length ? live : findings.map((f) => ({ text: f.text, source: data.points.find((p) => p.id === f.point)?.filter ?? "" })), failed: phase === "pesquisando" && run === null, status: status ?? "Pesquisando", ...progress, running: phase === "pesquisando" } : undefined}
             onRetry={(g, s) => void retry(g, s)}
             onOpenSources={() => go({ area: "ajustes", section: "fontes" })}
           />
@@ -289,7 +414,9 @@ export default function Research(props: ScreenProps) {
             onState={(id, state) => setFindings((fs) => fs.map((f) => (f.id === id ? { ...f, state } : f)))}
             onEdit={(id, text) => setFindings((fs) => fs.map((f) => (f.id === id ? { ...f, text } : f)))}
             onAddRequest={ask}
-            real={data ? { points: data.points, cited: data.cited } : undefined}
+            runs={pointRuns}
+            onMore={data ? (p) => void searchPoint(p) : undefined}
+            real={data ? { points: data.points, cited: data.cited, searched: new Set(data.groups.map((g) => g.pointId ?? "")), planned: new Set(data.searches.map((s) => s.id)) } : undefined}
           />
         )}
       </main>

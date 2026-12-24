@@ -1011,6 +1011,20 @@
   color: var(--text-1);
 }
 
+/* Carregando dentro do ponto: o mesmo Loading, baixo o bastante para não empurrar os outros. */
+.rs-point-loading .loading-state {
+  gap: 4px;
+  padding: 16px;
+}
+
+.rs-point-loading .loading-state h3 {
+  font-size: 13px;
+}
+
+.rs-point-loading .loading-state p {
+  font-size: 12px;
+}
+
 /* "Sulco / Pedir mais": r10; face r8, padding [5,10] */
 .rs-more .groove {
   border-radius: 10px;

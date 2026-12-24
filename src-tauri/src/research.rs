@@ -695,7 +695,7 @@ async fn youtube_api(q: &str) -> Result<Vec<Finding>, String> {
 
 /// Monid na Pesquisa: o que as pessoas discutem no Reddit sobre o assunto (litescrape, pago por chamada).
 async fn monid_reddit(q: &str) -> Result<Vec<Finding>, String> {
-    let v = crate::ytapi::monid_run("litescrape", "/reddit/search", serde_json::json!({"query": q})).await?;
+    let v = crate::ytapi::monid_run("litescrape", "/reddit/search", serde_json::json!({"queryParams": {"q": q}})).await?;
     let mut all = Vec::new();
     crate::ytapi::objects(&v, &mut all);
     Ok(all

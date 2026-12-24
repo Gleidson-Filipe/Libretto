@@ -63,7 +63,7 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
               stacked
               options={[
                 { id: "nenhuma", label: "Nenhuma", sub: "só a opinião" },
-                { id: "leve", label: "Leve", sub: "1–3 fontes" },
+                { id: "leve", label: "Leve", sub: "1–3 buscas por ponto" },
                 { id: "profunda", label: "Profunda", sub: "recomendada" },
               ]}
             />
@@ -80,7 +80,7 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
         <section className="rs-card rs-plan">
           <h2 className="rs-h15">O que a pesquisa vai procurar, ponto a ponto</h2>
           {list.map((s, i) => (
-            <div key={s.id} className="rs-plan-item">
+            <div key={i} className="rs-plan-item">
               <div className="rs-search">
                 <span className="rs-search-type">{s.type || "Pesquisa"}</span>
                 <span className="rs-search-q">{s.question}</span>
