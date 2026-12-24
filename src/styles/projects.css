@@ -138,11 +138,11 @@
   height: 13px;
 }
 
-/* "Lista": gap 2, padding 8, r 20, rebaixada */
+/* "Lista": padding 8, r 20, rebaixada; vão de 8 entre as linhas (pedido do usuário, 2026-12-24; no pen era 2) */
 .p-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   padding: 8px;
   border-radius: 20px;
   background: var(--sunken);
@@ -151,6 +151,10 @@
 
 .p-list.done {
   gap: 0;
+}
+
+.d-row + .d-row {
+  margin-top: 8px;
 }
 
 /* "Projeto / X" em andamento: gap 20, padding [14,18], r 14 */
@@ -346,6 +350,46 @@
   color: var(--text-3);
 }
 
+/* Excluir: o botão de ícone de Perfis (face 30, sulco r 12); aparece com o mouse ou o foco na linha */
+.groove.p-delete {
+  margin: -8px 0;
+  border-radius: 12px;
+  opacity: 0;
+}
+
+.p-row:hover .p-delete,
+.d-row:hover .p-delete,
+.p-delete:focus-within {
+  opacity: 1;
+}
+
+.btn.p-delete-face {
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+}
+
+.btn.p-delete-face svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Confirmação na própria linha: as ações ocupam a largura de data + lixeira + seta (120 + 34 + 16 e 2 vãos de 20) */
+.p-confirm {
+  cursor: default;
+  background: var(--bg);
+  box-shadow: var(--relief-3);
+}
+
+.p-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 210px;
+  flex-shrink: 0;
+}
+
 /* Responsividade */
 @container (max-width: 820px) {
   .p-edited,
@@ -359,5 +403,15 @@
 
   .d-row .f {
     width: 100px;
+  }
+
+  /* Sem espaço para tudo: a etapa sai e a pergunta fica ao lado das ações */
+  .p-confirm .p-stage,
+  .p-confirm .f {
+    display: none;
+  }
+
+  .p-confirm-actions {
+    width: auto;
   }
 }

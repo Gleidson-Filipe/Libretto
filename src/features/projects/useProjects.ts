@@ -1,7 +1,7 @@
 /** Projetos reais do SQLite; os exemplos do pen só aparecem com ?ver= (revisão). */
 import { useEffect, useState } from "react";
 import { ver } from "../../app/route";
-import { listProjects, type ProjectDoc } from "../../lib/projectDoc";
+import { listProjects, onProjectDeleted, type ProjectDoc } from "../../lib/projectDoc";
 import { active, counts, months, type Active, type Done, type Format } from "./data";
 
 const labels: Record<Format, string> = { long: "Long-form", short: "Short", guia: "Guia em tópicos" };
@@ -50,7 +50,10 @@ function build(list: ProjectDoc[]) {
 export function useProjects() {
   const [data, setData] = useState(() => (ver ? { real: false, active, months, counts } : build([])));
   useEffect(() => {
-    if (!ver) void listProjects().then((list) => setData(build(list)));
+    if (ver) return;
+    const load = () => void listProjects().then((list) => setData(build(list)));
+    load();
+    return onProjectDeleted(load);
   }, []);
   return data;
 }

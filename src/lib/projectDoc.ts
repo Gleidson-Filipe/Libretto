@@ -25,9 +25,29 @@ const COLLECTION = "projects";
 
 export const loadProject = (id: string) => db.get<ProjectDoc>(COLLECTION, id);
 export const listProjects = () => db.list<ProjectDoc>(COLLECTION);
-export const deleteProject = (id: string) => db.delete(COLLECTION, id);
 
-/** Mescla `patch` no documento (cria se não existir) e grava. */
+/** Excluídos nesta sessão: uma etapa ainda aberta ou uma escrita em andamento não os traz de volta. */
+const deleted = new Set<string>();
+const listeners = new Set<() => void>();
+
+/** Avisa quando um projeto é excluído (lista e contagens de Projetos). */
+export function onProjectDeleted(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  deleted.add(id);
+  try {
+    await db.delete(COLLECTION, id);
+  } catch (e) {
+    deleted.delete(id);
+    throw e;
+  }
+  listeners.forEach((l) => l());
+}
+
+/** Mescla `patch` no documento (cria se não existir) e grava; projeto excluído não é gravado. */
 export async function patchProject(
   id: string,
   patch: Partial<Omit<ProjectDoc, "id" | "createdAt" | "updatedAt">>,
@@ -44,7 +64,7 @@ export async function patchProject(
     id,
     updatedAt: now,
   } as ProjectDoc;
-  await db.put(COLLECTION, id, next);
+  if (!deleted.has(id)) await db.put(COLLECTION, id, next);
   return next;
 }
 
