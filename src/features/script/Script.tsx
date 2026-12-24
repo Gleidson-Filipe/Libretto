@@ -6,9 +6,9 @@ import { AiError } from "../../components/AiError";
 import { Editor, reviewers, useEditor, type EditorState } from "./Editor";
 import { Choice, type Option } from "../../components/Choice";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
-import { writeScript } from "./api";
+import { clearJob, startWriting, useJob } from "./jobs";
 import type { Comment, Doc } from "./Editor";
-import { doneSteps, type DurationMode, type Purpose } from "./data";
+import { doneSteps, type DurationMode } from "./data";
 import "./script.css";
 
 export type Setup = {
@@ -16,7 +16,6 @@ export type Setup = {
   target: number;
   /** Alvos em que o criador escolheu manter o tempo mesmo com o aviso do agente. */
   kept: number[];
-  purpose: Purpose;
 };
 
 const kindLabel = { long: "Long-form", short: "Short", guia: "Guia" } as const;
@@ -26,12 +25,14 @@ export default function Script(props: ScreenProps) {
   const { panelOpen, project, go, ver } = props;
   const startEditor = ver.includes("editor");
   const [view, setView] = useState<"antes" | "editor">(startEditor ? "editor" : "antes");
-  const [writing, setWriting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [setup, setSetup] = useState<Setup>({ mode: "tempo", target: startEditor ? 9 : 3, kept: [], purpose: "documentario" });
+  /** Só o exemplo do pen (sem projeto real); a escrita de verdade vive em `jobs.ts`. */
+  const [demo, setDemo] = useState<number | null>(null);
+  const job = useJob(project.id);
+  const error = job?.state === "falhou" ? (job.error ?? "") : null;
+  const writing = job?.state === "escrevendo" ? { stage: job.stage, startedAt: job.startedAt } : demo ? { stage: "rascunho" as const, startedAt: demo } : null;
+  const [setup, setSetup] = useState<Setup>({ mode: "tempo", target: startEditor ? 9 : 3, kept: [] });
   const [saved, setSaved] = useState<ProjectDoc | null>(null);
   const editor = useEditor();
-  const job = useRef<{ cancel: () => void } | null>(null);
   const example = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -40,52 +41,54 @@ export default function Script(props: ScreenProps) {
       setSaved(p);
       const script = p.script as { doc: Doc; comments: Comment[]; setup: Setup } | undefined;
       if (!script) return;
-      editor.load(script.doc, script.comments);
+      editor.load(script.doc, script.comments, p);
       setSetup(script.setup);
       setView("editor");
     });
     return () => {
       window.clearTimeout(example.current);
-      job.current?.cancel();
     };
   }, [project.id]);
 
+  // A escrita segue mesmo fora desta tela: ao terminar (ou na volta), abre o que foi gravado.
+  useEffect(() => {
+    if (job?.state === "escrevendo") setView("editor");
+    // Pen "Estado / Roteiro — erro de IA": o aviso volta para Antes de escrever, de onde o pedido partiu.
+    if (job?.state === "falhou") setView("antes");
+    if (job?.state === "pronto")
+      void loadProject(project.id).then((p) => {
+        const script = p?.script as { doc: Doc; comments: Comment[] } | undefined;
+        if (!p || !script) return;
+        setSaved(p);
+        editor.load(script.doc, script.comments, p);
+        setView("editor");
+        clearJob(project.id);
+      });
+  }, [job?.state, project.id]);
+
   // Grava o roteiro a cada mudança (só projetos reais).
   useEffect(() => {
-    if (saved && editor.doc.real) void patchProject(saved.id, { script: { doc: editor.doc, comments: editor.comments.filter((c) => !c.draft), setup } });
+    if (saved && editor.doc.real) void patchProject(saved.id, { script: { doc: editor.doc, comments: editor.comments, setup } });
   }, [editor.doc, editor.comments]);
 
   async function write() {
     setView("editor");
-    setError(null);
-    setWriting(true);
     // Relê o projeto: o Briefing e a Pesquisa podem ter mudado depois que esta etapa abriu.
     const current = await loadProject(project.id);
     if (!current) {
       editor.reset();
-      example.current = window.setTimeout(() => setWriting(false), 1600);
+      setDemo(Date.now());
+      example.current = window.setTimeout(() => setDemo(null), 1600);
       return;
     }
     setSaved(current);
-    const task = writeScript(current, setup);
-    job.current = task;
-    try {
-      const script = await task.done;
-      editor.load({ ...script, ignored: [], real: true });
-    } catch (e) {
-      editor.load({ blocks: [], sections: [], ignored: [] });
-      setError(e instanceof Error ? e.message : String(e));
-      // Pen "Estado / Roteiro — erro de IA": o aviso volta para Antes de escrever, de onde o pedido partiu.
-      setView("antes");
-    }
-    setWriting(false);
+    startWriting(current, setup);
   }
 
   function cancel() {
     window.clearTimeout(example.current);
-    job.current?.cancel();
-    setWriting(false);
-    setError(null);
+    setDemo(null);
+    clearJob(project.id);
     setView("antes");
   }
 
@@ -196,13 +199,13 @@ function EditorPanel({ s }: { s: EditorState }) {
         <button type="button" className="sc-row rev" onClick={() => s.scrollTo("comentarios")}>
           <MessageSquare />
           <span className="label">Seus comentários</span>
-          <span className="mono c">{s.comments.length}</span>
+          <span className="mono c">{s.openComments.length}</span>
         </button>
         <Choice
           className="sc-row run"
           label="Rodar um revisor"
           value=""
-          options={[["anti-ia", "Revisor anti-IA"], ...Object.entries(reviewers).map(([k, r]) => [k, r.label] as Option)]}
+          options={[["fala", "Fala mais humana (roteiro todo)"], ["anti-ia", "Revisor anti-IA"], ...Object.entries(reviewers).map(([k, r]) => [k, r.label] as Option)]}
           onChange={s.runReviewer}
         >
           <Play />

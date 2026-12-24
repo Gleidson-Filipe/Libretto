@@ -17,8 +17,9 @@ Confirmar o clique que o título prometeu, abrir uma pergunta que o espectador n
 - Se prometeu um artefato, mostre em até 20 s.
 - Nunca abra com quem você é. O pedido de inscrição ainda não foi merecido.
 
-## Gere cinco hooks, com fórmulas diferentes, e fique com os dois melhores (yt-script)
-Cada fórmula: forma → quando falha.
+## Escreva cinco aberturas por caminhos diferentes e fique com as duas melhores (yt-script)
+Decisão do Libretto (2026-12-23): a lista é repertório, não molde. Parta do que só este material tem; se a abertura couber em outro vídeo trocando duas palavras, descarte. Não repita o caminho dos últimos roteiros.
+Cada caminho: forma → quando falha.
 1. **Estatística:** número que o espectador não sabia, dito seco, depois a consequência. → Morre se o número for vago ou sem fonte (só use número da pesquisa).
 2. **Resultado de outro:** o resultado de alguém nomeado, depois o mecanismo. → Não invente o número; sem nome, use outra fórmula.
 3. **O erro:** nomeie o erro que o espectador provavelmente comete agora. → Só funciona se o erro for comum e verificável em um segundo.
@@ -50,14 +51,14 @@ Filtre: corte o hook genérico (serviria para qualquer vídeo), o que promete ma
 4. A promessa finita, herdando a imagem: quantas etapas, quanto tempo, onde termina.
 Nunca funciona: cena inventada apresentada como real, ou primeira pessoa que não aconteceu. A cena hipotética declarada ("imagine que…") é outra coisa e pode abrir o vídeo.
 
-## Quatro tempos do primeiro minuto
+## Quatro tempos do primeiro minuto (referência de ritmo, não roteiro fixo)
 1. 0–5 s: mostre antes de narrar. Nada de vinheta ou "e aí, pessoal".
 2. 5–15 s: o gancho.
 3. 15–30 s: a promessa finita.
 4. 30–60 s: o primeiro degrau já rodando. Aos 60 s a pessoa já aprendeu ou viu uma coisa.
 
-## O contrato (ponte entre o gancho e o 1º bloco)
-Duas linhas: o número real do percurso, a recompensa em imagem um degrau acima da figura do gancho, e uma largada na voz do criador.
+## O contrato (ponte entre o gancho e o 1º bloco; quando o vídeo pedir)
+Duas linhas, no máximo: o número real do percurso, a recompensa em imagem um degrau acima da figura do gancho, e uma largada na voz do criador.
 
 ## Carga percebida
 Aumenta: número grande sem custo unitário, três ou mais termos técnicos antes do primeiro exemplo, pré-requisito não resolvido, promessa de completude sem limite. Diminui: custo unitário ("cada um leva menos de um minuto"), "você não precisa de ___", nomear o susto e desarmar na frase seguinte, mostrar onde o mapa termina.

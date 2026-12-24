@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, PenLine, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PenLine, TriangleAlert } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
-import { baseItems, minCoherent, purposes, targets, type DurationMode } from "./data";
+import { baseItems, minCoherent, targets, type DurationMode } from "./data";
 import type { Setup } from "./Script";
 import type { ProjectDoc } from "../../lib/projectDoc";
 import type { BriefingDoc } from "../briefing/api";
+import { studyGroup, type GroupStudy } from "./reference";
 
 type Props = {
   setup: Setup;
@@ -25,31 +26,41 @@ function realItems(p: ProjectDoc) {
     { label: "Sua visão", value: b && (b.opinion || b.experiences.length) ? `${b.opinion ? "Opinião" : "Sem opinião"} + ${b.experiences.length} experiências` : "sem opinião: narração de documentário" },
     { label: "Achados", value: research?.findings ? `${research.findings.length} achados` : "sem pesquisa" },
     { label: "Modo de escrita", value: b?.mode === "documental" ? "Documental (do briefing)" : "Falado, para voz de IA (do briefing)" },
+    { label: "Estrutura", value: "Criada para este vídeo, diferente da dos seus últimos roteiros" },
   ];
+}
+
+/** Estuda como falam nos vídeos do grupo enquanto o criador escolhe a duração (só no modo Falado). */
+function useGroupStudy(project: ProjectDoc | null) {
+  const [state, setState] = useState<GroupStudy | null>(null);
+  const spoken = !!project && (project.briefing as BriefingDoc | undefined)?.mode !== "documental";
+  useEffect(() => {
+    if (!project || !spoken) return setState(null);
+    const run = studyGroup(project);
+    const read = () => setState(run.state);
+    read();
+    run.listeners.add(read);
+    return () => void run.listeners.delete(read);
+  }, [project?.id, spoken]);
+  if (!state?.total) return null;
+  const { studies, total, finished } = state;
+  if (!finished) return `Vendo como falam nos vídeos do grupo: ${studies.length} de ${total}…`;
+  if (!studies.length) return "Não deu para ler a fala dos vídeos do grupo; o roteiro sai sem essa referência";
+  const count = (d: string) => studies.filter((s) => s.delivery === d).length;
+  const kinds = [[count("improviso"), "de improviso"], [count("misto"), "em parte lido"], [count("lido"), "com texto lido"]].flatMap(([n, label]) => (n ? [`${n} ${label}`] : [])).join(", ");
+  const missing = total - studies.length;
+  return `${studies.length} ${studies.length > 1 ? "vídeos do grupo estudados" : "vídeo do grupo estudado"}: ${kinds}${missing ? ` (${missing} sem leitura)` : ""}. Só a estrutura entra, nenhum texto`;
 }
 
 /** "Projeto / Roteiro — antes de escrever" (R0xLda / WevUH). */
 export function Before({ setup, setSetup, onWrite, project, error }: Props) {
-  const { mode, target, kept, purpose } = setup;
+  const { mode, target, kept } = setup;
+  const speech = useGroupStudy(project);
   const custom = !(targets as readonly number[]).includes(target);
-  const [frameworkOpen, setFrameworkOpen] = useState(false);
-  const [frameworkOverride, setFrameworkOverride] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const current = purposes.find((p) => p.id === purpose)!;
-  const framework = frameworkOverride ?? current.framework;
 
   // Aviso do agente: o alvo é curto para o material (pesquisa profunda, mínimo coerente ~9 min).
   const many = !project || ((project.research as { findings?: unknown[] } | undefined)?.findings?.length ?? 0) >= 5;
   const warn = many && mode === "tempo" && target < 8 && !kept.includes(target);
-
-  useEffect(() => {
-    if (!frameworkOpen) return;
-    const close = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setFrameworkOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [frameworkOpen]);
 
   const set = (patch: Partial<Setup>) => setSetup((s) => ({ ...s, ...patch }));
 
@@ -142,60 +153,11 @@ export function Before({ setup, setSetup, onWrite, project, error }: Props) {
                 </div>
               )}
             </section>
-
-            <section className="sc-card">
-              <div className="sc-card-head">
-                <h2>Propósito e framework</h2>
-                <p>Define o método de escrita que o roteirista vai seguir.</p>
-              </div>
-              <div className="sc-purposes" role="group" aria-label="Propósito">
-                {purposes.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={"sc-purpose" + (p.id === purpose ? " on" : "")}
-                    aria-pressed={p.id === purpose}
-                    onClick={() => {
-                      set({ purpose: p.id });
-                      setFrameworkOverride(null);
-                    }}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              <div className="sc-framework" ref={menuRef}>
-                <span className="label">Framework</span>
-                <button type="button" className="value" aria-haspopup="listbox" aria-expanded={frameworkOpen} onClick={() => setFrameworkOpen((v) => !v)}>
-                  {framework}
-                  <ChevronDown />
-                </button>
-                {frameworkOpen && (
-                  <div className="sc-menu" role="listbox" aria-label="Framework">
-                    {purposes.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        role="option"
-                        aria-selected={p.framework === framework}
-                        className={p.framework === framework ? "on" : ""}
-                        onClick={() => {
-                          setFrameworkOverride(p.framework);
-                          setFrameworkOpen(false);
-                        }}
-                      >
-                        {p.framework}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </section>
           </div>
 
           <aside className="sc-base" aria-label="O que o roteirista vai usar">
             <h2>O que o roteirista vai usar</h2>
-            {(project ? realItems(project) : baseItems).map((i) => (
+            {(project ? [...realItems(project), ...(speech ? [{ label: "Jeito de falar", value: speech }] : [])] : baseItems).map((i) => (
               <div key={i.label} className="sc-base-item">
                 <span className="label">{i.label}</span>
                 <span className="value">{i.value}</span>

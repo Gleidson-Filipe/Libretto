@@ -1,27 +1,47 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Anchor, Check, ChevronDown, Download, LoaderCircle, Maximize2, MessageSquarePlus, Minimize2, PenLine, Redo2, ScanSearch,
+  Anchor, ArrowDown, Check, CheckCheck, ChevronDown, Copy, Download, Maximize2, MessageSquarePlus, Minimize2, PenLine, Redo2, RefreshCw, ScanSearch,
   SlidersHorizontal, Sparkles, Timer, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { Pill } from "../../components/Pill";
+import type { ProjectDoc } from "../../lib/projectDoc";
 import { findPattern } from "../../lib/aiPatterns";
+import { channelOf, useProfiles } from "../../lib/profile";
 import { hit, isTyping } from "../../lib/shortcuts";
-import { reviseText, timed, type Section } from "./api";
+import { humanize, reviseInScript, reviseWhole, reviseText, timed, type Section } from "./api";
 import { antiAi, estimate, firstComment, hookReview, initialBlocks, sections as exampleSections, type Block } from "./data";
 
 type Tab = "roteiro" | "fontes";
+
+import type { Took, WriteStage } from "./api";
+import type { Shape } from "./variety";
+import { applyRevision, applyWhole, linkedTo, settle } from "./fit";
+import { narration, spokenOnly } from "./spoken";
+import { Writing } from "./Writing";
 
 export type Doc = {
   blocks: Block[];
   sections: Section[];
   /** Frases em que o criador clicou em "Ignorar". */
   ignored: string[];
+  /** Reescritas recusadas, por parágrafo: a IA não volta a elas. */
+  refused?: Record<string, string[]>;
+  /** Forma criada para este vídeo (`variety.ts`): os próximos roteiros fogem dela. */
+  shape?: Shape;
+  /** Abertura reserva do plano. */
+  hooks?: string[];
+  /** Revisão que não rodou porque a IA falhou. */
+  notice?: string;
+  /** Segundos por etapa da escrita. */
+  took?: Took;
   /** Falso só no roteiro de exemplo do pen. */
   real?: boolean;
 };
 
-export type Comment = { id: string; text: string; reply?: string; draft?: boolean };
+export type Comment = { id: string; text: string; /** Parágrafo comentado (no comentário sobre o roteiro todo, a primeira mudança). */ blockId?: string; whole?: boolean; /** Parte do texto a que o comentário se refere. */ quote?: string; reply?: string };
+type Composing = { /** Nulo: o roteiro todo. */ blockId: string | null; quote: string; range: Range | null; text: string };
 
 const startDoc: Doc = { blocks: initialBlocks, sections: exampleSections, ignored: [] };
 const startComments: Comment[] = [{ id: "c1", text: firstComment.text, reply: firstComment.reply }];
@@ -35,7 +55,7 @@ export const reviewers: Record<string, { label: string; request: string; note: s
   },
   ritmo: {
     label: "Revisor de ritmo (seção atual)",
-    request: "Revise o ritmo para ser falado em voz alta: frases mais curtas, respiração natural, sem perder nenhuma informação.",
+    request: "Revise o ritmo para ser falado em voz alta: frases de tamanhos variados, respiração natural, sem perder nenhuma informação.",
     note: "Revisor de ritmo",
   },
   clareza: {
@@ -45,6 +65,25 @@ export const reviewers: Record<string, { label: string; request: string; note: s
   },
 };
 
+type Action = { label: string; request: string; note: string };
+
+/** Menu "Tom" da barra do trecho. Pedido fora da lista vai por Comentar. */
+const tones: Action[] = [
+  ["Mais próximo", "Deixe o tom mais próximo, como uma conversa com um amigo."],
+  ["Mais direto", "Deixe o tom mais direto: vá ao ponto, sem rodeio."],
+  ["Mais leve", "Deixe o tom mais leve, com um toque de humor natural, sem piada forçada."],
+  ["Mais sério", "Deixe o tom mais sério e contido, sem ficar formal."],
+  ["Mais intenso", "Aumente a tensão do trecho, sem exagero nem frase de efeito."],
+].map(([label, request]) => ({ label, request, note: `Tom: ${label.toLowerCase()}` }));
+
+/** Menu "Revisor" da barra do trecho; o de abertura só vale na primeira seção. */
+const reviews = (opening: boolean): Action[] => [
+  { label: "Vícios de IA", request: "Revise como editor: tire vícios de escrita de IA, redundâncias e frases de efeito.", note: "Revisor anti-IA" },
+  { label: "Ritmo", request: reviewers.ritmo.request, note: reviewers.ritmo.note },
+  { label: "Clareza", request: reviewers.clareza.request, note: reviewers.clareza.note },
+  ...(opening ? [{ label: "Força do hook", request: reviewers.hook.request, note: reviewers.hook.note }] : []),
+];
+
 /** Estado do editor (fica no Script para o painel e o editor lerem o mesmo). */
 export function useEditor() {
   const [doc, setDoc] = useState<Doc>(startDoc);
@@ -53,8 +92,20 @@ export function useEditor() {
   const [comments, setComments] = useState<Comment[]>(startComments);
   const [suggestion, setSuggestion] = useState(antiAi.suggestion);
   const [busy, setBusy] = useState<string | null>(null);
-  /** Bloco em que o próximo comentário atua. */
-  const commentOn = useRef<string | null>(null);
+  /** Parágrafos sendo reescritos (texto vazio) ou que falharam (motivo): o aviso aparece neles. */
+  const [working, setWorking] = useState<Record<string, string>>({});
+  const mark = (id: string, text: string | null) =>
+    setWorking(({ [id]: _old, ...rest }) => (text === null ? rest : { ...rest, [id]: text }));
+  const latest = useRef(doc);
+  latest.current = doc;
+  /** Muda ao abrir outro roteiro: uma reescrita atrasada não cai no texto errado. */
+  const opened = useRef(0);
+  /** Projeto aberto: modo de escrita, opinião e pesquisa. */
+  const project = useRef<ProjectDoc | undefined>(undefined);
+  /** Mudança no roteiro todo em andamento: o carregando toma o lugar do texto. */
+  const [overall, setOverall] = useState<{ title: string; detail: string } | null>(null);
+  /** Comentário sendo escrito (a caixa sob o parágrafo). */
+  const [composing, setComposing] = useState<Composing | null>(null);
   const flagged = doc.blocks.filter((b): b is Extract<Block, { kind: "p" }> => b.kind === "p" && !!findPattern(b.text) && !doc.ignored.includes(b.text));
   const [activeSection, setActiveSection] = useState(1);
   const [tab, setTab] = useState<Tab>("roteiro");
@@ -86,11 +137,14 @@ export function useEditor() {
     commit((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === id && x.kind === "p" ? { ...x, text } : x)) }));
   }
 
-  function decide(id: string, accept: boolean) {
-    commit((d) => ({
-      ...d,
-      blocks: d.blocks.map((x) => (x.id === id && x.kind === "diff" ? { id, kind: "p", text: accept ? x.added : x.removed } : x)),
-    }));
+  /** Guarda a versão recusada (as 5 últimas de cada parágrafo). */
+  function refuse(d: Doc, id: string): Doc {
+    const b = d.blocks.find((x) => x.id === id);
+    return b?.kind === "diff" ? { ...d, refused: { ...d.refused, [id]: [...(d.refused?.[id] ?? []), b.added].slice(-5) } } : d;
+  }
+
+  function decide(id: string, accept: boolean, all = false) {
+    commit((d) => ({ ...(accept ? d : refuse(d, id)), blocks: settle(d.blocks, id, accept, all) }));
     setBarAt(null);
   }
 
@@ -105,25 +159,54 @@ export function useEditor() {
     setSuggestion("");
   }
 
-  /** Pede a reescrita de um parágrafo; o resultado aparece como diff no texto. */
-  async function revise(blockId: string, request: string, note: string): Promise<string> {
+  /** O que está na tela vale mais que o gravado: pode haver digitação ainda não salva. */
+  function textOf(blockId: string): string | null {
     const b = doc.blocks.find((x) => x.id === blockId);
-    const text = b?.kind === "p" ? b.text : b?.kind === "diff" ? b.added : null;
-    if (!text) return "";
+    const typed = document.querySelector<HTMLElement>(`[data-block="${blockId}"] > .sc-p`)?.innerText.trimEnd();
+    return b?.kind === "p" ? typed || b.text : b?.kind === "diff" ? b.added : null;
+  }
+
+  /** Pede a reescrita de um parágrafo; ele e os que dependiam dele aparecem como diff no texto. */
+  async function revise(blockId: string, request: string, note: string, again = false): Promise<string | null> {
+    // "Outra versão": parte do texto original, com a versão atual já contada como recusada.
+    const start = (d: Doc): Doc => (again ? { ...refuse(d, blockId), blocks: settle(d.blocks, blockId, false) } : d);
+    const base = start(doc);
+    const block = base.blocks.find((x) => x.id === blockId);
+    const text = again && block?.kind === "p" ? block.text : textOf(blockId);
+    if (!text || working[blockId] === "") return null;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    document.getSelection()?.removeAllRanges();
     setBarAt(null);
-    setBusy("Reescrevendo o trecho…");
+    mark(blockId, "");
+    const here = opened.current;
     try {
-      const added = await reviseText(text, request).done;
-      setPast((p) => [...p, doc]);
+      const revision = await reviseInScript(base.blocks, base.sections, blockId, text, request, base.refused?.[blockId], (project.current?.briefing as { mode?: string } | undefined)?.mode !== "documental");
+      if (here !== opened.current) return null;
+      const before = latest.current;
+      setPast((p) => [...p, before]);
       setFuture([]);
-      setDoc((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === blockId ? { id: blockId, kind: "diff", removed: text, added, note } : x)) }));
-      setBusy(null);
-      return "Roteirista reescreveu o trecho. Veja o antes e depois no texto.";
+      const from = start(before);
+      const blocks = applyRevision(from.blocks, base.blocks, blockId, text, revision, note, request);
+      setDoc({ ...from, blocks });
+      mark(blockId, null);
+      const others = linkedTo(blocks, blockId).length;
+      return others
+        ? `Roteirista reescreveu o trecho e ajustou mais ${others === 1 ? "um" : others} para encaixar. Veja o antes e depois no texto.`
+        : "Roteirista reescreveu o trecho. Veja o antes e depois no texto.";
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      setBusy(message);
-      return message;
+      if (here === opened.current) mark(blockId, message);
+      return null; // o motivo aparece no parágrafo
     }
+  }
+
+  /** "Outra versão" de um diff, com o mesmo pedido. */
+  function another(id: string) {
+    const b = doc.blocks.find((x) => x.id === id);
+    if (b?.kind !== "diff") return;
+    // Diffs de antes de 2026-12-24 não guardavam o pedido: vale o comentário feito no trecho.
+    const request = b.request ?? comments.filter((c) => c.quote && b.removed.includes(c.quote)).pop()?.text ?? "Reescreva mantendo o sentido.";
+    void revise(id, request, b.note, true);
   }
 
   async function suggest() {
@@ -138,8 +221,64 @@ export function useEditor() {
     }
   }
 
+  /** Põe no texto as mudanças do roteiro todo e leva até a primeira; devolve o id dela. */
+  function proposeAll(seen: Block[], changes: { id: string; text: string }[], note: string): string | undefined {
+    const before = latest.current;
+    const { blocks, main } = applyWhole(before.blocks, seen, changes, note);
+    if (!main) return;
+    setPast((p) => [...p, before]);
+    setFuture([]);
+    setDoc({ ...before, blocks });
+    window.setTimeout(() => document.querySelector(`[data-block="${main}"]`)?.scrollIntoView({ block: "center" }), 60);
+    return main;
+  }
+
+  /** Comentário sobre o roteiro todo. */
+  async function judge(text: string) {
+    if (overall) return;
+    const here = opened.current;
+    const seen = doc.blocks;
+    const id = `c${Date.now()}`;
+    setComposing(null);
+    setOverall({ title: "Aplicando o seu comentário", detail: "Relendo o roteiro inteiro e mudando o que for preciso" });
+    try {
+      const { reply, changes } = await reviseWhole(seen, doc.sections, project.current, text);
+      if (here !== opened.current) return;
+      const blockId = proposeAll(seen, changes, "Mudado pelo seu comentário");
+      setComments((c) => [...c, { id, text, quote: "Roteiro todo", whole: true, blockId, reply: reply || (blockId ? "Veja o antes e depois no texto." : "Nada mudou no roteiro.") }]);
+    } catch (e) {
+      // Não perde o que foi escrito: a caixa volta com o texto.
+      if (here !== opened.current) return;
+      setComposing({ blockId: null, quote: "", range: null, text });
+      setBusy(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (here === opened.current) setOverall(null);
+    }
+  }
+
+  /** "Fala mais humana (roteiro todo)": cada parágrafo mudado vira diff, ligado ao primeiro ("Aceitar tudo"). */
+  async function speak() {
+    if (overall) return;
+    const here = opened.current;
+    const seen = doc.blocks;
+    setTab("roteiro");
+    setBarAt(null);
+    setBusy(null);
+    setOverall({ title: "Deixando a fala mais humana", detail: "Pausas, hesitações e primeira pessoa, sem mexer nos fatos" });
+    try {
+      const changes = await humanize(seen, doc.sections, project.current?.briefing);
+      if (here !== opened.current) return;
+      if (!proposeAll(seen, changes, "Fala mais humana")) setBusy("A fala já está natural");
+    } catch (e) {
+      if (here === opened.current) setBusy(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (here === opened.current) setOverall(null);
+    }
+  }
+
   /** "Rodar um revisor…": o anti-IA pede sugestão; os outros reescrevem o 1º parágrafo da seção (o hook, na seção 1). */
   function runReviewer(kind: string) {
+    if (kind === "fala") return void speak();
     if (kind === "anti-ia") {
       scrollTo("anti-ia");
       if (flagged[0]) void suggest();
@@ -169,28 +308,62 @@ export function useEditor() {
     requestAnimationFrame(() => document.querySelector(`[data-block="s${n}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
+  /** "Comentar": abre a caixa sob o parágrafo e guarda a parte marcada. */
   function addComment() {
-    commentOn.current = barAt;
-    setComments((c) => [...c, { id: `c${Date.now()}`, text: "", draft: true }]);
-    requestAnimationFrame(() => document.getElementById("sc-m-comentarios")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+    if (!barAt) return;
+    const text = textOf(barAt);
+    if (!text) return;
+    const root = document.querySelector<HTMLElement>(`[data-block="${barAt}"]`);
+    const el = root?.querySelector<HTMLElement>(".sc-added p") ?? root?.querySelector<HTMLElement>(".sc-p");
+    const sel = document.getSelection();
+    let range: Range | null = null;
+    if (el) {
+      range = document.createRange();
+      range.selectNodeContents(el);
+      if (sel?.rangeCount) {
+        // Seleção que passa do parágrafo: vale só a parte dentro dele.
+        const r = sel.getRangeAt(0);
+        if (el.contains(r.startContainer)) range.setStart(r.startContainer, r.startOffset);
+        if (el.contains(r.endContainer)) range.setEnd(r.endContainer, r.endOffset);
+      }
+    }
+    const quote = range?.toString().trim() || text;
+    setComposing((c) => ({ blockId: barAt, quote, range, text: c?.text ?? "" }));
+    setBarAt(null);
   }
 
-  function saveComment(id: string, text: string) {
-    setComments((c) => (text.trim() ? c.map((x) => (x.id === id ? { ...x, text: text.trim(), draft: false } : x)) : c.filter((x) => x.id !== id)));
-    const block = commentOn.current;
-    if (!text.trim() || !block) return;
-    commentOn.current = null;
-    void revise(block, text.trim(), "Reescrito a partir do seu comentário").then((reply) =>
-      setComments((c) => c.map((x) => (x.id === id ? { ...x, reply } : x))),
-    );
+  function sendComment() {
+    const text = composing?.text.trim();
+    if (!composing || !text) return;
+    if (composing.blockId === null) return void judge(text);
+    const { blockId, quote } = composing;
+    const id = `c${Date.now()}`;
+    const whole = quote === textOf(blockId)?.trim();
+    setComments((c) => [...c, { id, text, quote, blockId }]);
+    setComposing(null);
+    const request = whole ? text : `${text}\n\nO pedido fala desta parte: "${quote}". Mude o resto só se for preciso para o texto encaixar.`;
+    void revise(blockId, request, "Reescrito a partir do seu comentário").then((reply) => {
+      if (reply) setComments((c) => c.map((x) => (x.id === id ? { ...x, reply } : x)));
+    });
   }
+
+  /** Atendido o comentário (mudança aceita, rejeitada ou desfeita), ele sai da margem; volta se a decisão for desfeita. */
+  const openComments = comments.filter(
+    (c) => !c.reply || !c.quote || (c.whole && !c.blockId) || doc.blocks.some((b) => b.kind === "diff" && (c.blockId ? b.id === c.blockId || b.with === c.blockId : b.removed.includes(c.quote!))),
+  );
 
   /** Abre um roteiro gravado ou recém-escrito. */
-  function load(next: Doc, list: Comment[] = []) {
-    setDoc(next);
+  function load(next: Doc, list: Comment[] = [], from?: ProjectDoc) {
+    project.current = from;
+    setOverall(null);
+    opened.current++;
+    setWorking({});
+    // Roteiros de antes de 2026-12-24 tinham indicações de tela no meio da fala.
+    setDoc({ ...next, blocks: spokenOnly(next.blocks) });
     setPast([]);
     setFuture([]);
     setComments(list);
+    setComposing(null);
     setSuggestion("");
     setBusy(null);
     setActiveSection(1);
@@ -199,10 +372,13 @@ export function useEditor() {
   }
 
   function reset() {
+    opened.current++;
+    setWorking({});
     setDoc(startDoc);
     setPast([]);
     setFuture([]);
     setComments(startComments);
+    setComposing(null);
     setSuggestion(antiAi.suggestion);
     setActiveSection(1);
     setTab("roteiro");
@@ -210,15 +386,25 @@ export function useEditor() {
   }
 
   return {
-    doc, comments, suggestion, setSuggestion, activeSection, tab, setTab, barAt, setBarAt,
-    flagged, busy, load, revise, suggest, timing: timed(doc.sections, doc.blocks), antiAiCount: flagged.length, canUndo: past.length > 0, canRedo: future.length > 0,
-    undo, redo, setText, decide, resolveAntiAi, scrollTo, runReviewer, goToSection, addComment, saveComment, reset,
+    doc, comments, openComments, suggestion, setSuggestion, activeSection, tab, setTab, barAt, setBarAt,
+    flagged, busy, overall, working, dismiss: (id: string) => mark(id, null), load, revise, another, suggest, timing: timed(doc.sections, doc.blocks), antiAiCount: flagged.length, canUndo: past.length > 0, canRedo: future.length > 0,
+    undo, redo, setText, decide, resolveAntiAi, scrollTo, runReviewer, goToSection, addComment, sendComment, composing,
+    commentAll: () => {
+      setTab("roteiro");
+      setBarAt(null);
+      setBusy(null);
+      setComposing((c) => ({ blockId: null, quote: "", range: null, text: c?.text ?? "" }));
+    },
+    writeComment: (text: string) => setComposing((c) => c && { ...c, text }),
+    cancelComment: () => setComposing(null),
+    removeComment: (id: string) => setComments((c) => c.filter((x) => x.id !== id)),
+    reset,
   };
 }
 
 export type EditorState = ReturnType<typeof useEditor>;
 
-type Props = { s: EditorState; writing: boolean; onCancel: () => void; target: string; title: string; error: string | null; onExport: () => void };
+type Props = { s: EditorState; writing: { stage: WriteStage; startedAt: number } | null; onCancel: () => void; target: string; title: string; error: string | null; onExport: () => void };
 
 /** "Projeto / Editor de roteiro" (OE2FI / AahCA). */
 export function Editor({ s, writing, onCancel, target, error, onExport: exported, title }: Props) {
@@ -242,6 +428,14 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
     document.addEventListener("selectionchange", onSelection);
     return () => document.removeEventListener("selectionchange", onSelection);
   }, [setBarAt]);
+
+  // O foco vai para a caixa do comentário, e a seleção some: o trecho segue aceso por um destaque próprio.
+  const marked = s.composing?.range;
+  useEffect(() => {
+    if (!marked || !("highlights" in CSS)) return;
+    CSS.highlights.set("sc-comentando", new Highlight(marked));
+    return () => void CSS.highlights.delete("sc-comentando");
+  }, [marked]);
 
   // Atalhos do editor (Ajustes › Atalhos): comentar o trecho, aceitar/rejeitar a sugestão, desfazer/refazer.
   const sRef = useRef(s);
@@ -300,25 +494,25 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
             </>
           )}
         </span>
-        <Button size="head" className="sc-icon" aria-label="Desfazer" title="Desfazer" onClick={s.undo} disabled={writing}>
+        <Button size="head" className="sc-icon" aria-label="Desfazer" title="Desfazer" onClick={s.undo} disabled={!!writing}>
           <Undo2 />
         </Button>
-        <Button size="head" className="sc-icon" aria-label="Refazer" title="Refazer" onClick={s.redo} disabled={writing}>
+        <Button size="head" className="sc-icon" aria-label="Refazer" title="Refazer" onClick={s.redo} disabled={!!writing}>
           <Redo2 />
         </Button>
-        <ExportButton s={s} disabled={writing} onExport={onExport} />
+        <Button size="create" className="sc-copy" icon={<MessageSquarePlus />} disabled={!!writing || !!s.overall || !blocks.length} title="Diga o que achou do roteiro todo, e a IA muda o que for preciso" onClick={s.commentAll}>
+          Comentar
+        </Button>
+        <CopyButton blocks={blocks} disabled={!!writing} />
+        <ExportButton s={s} disabled={!!writing} onExport={onExport} />
       </div>
 
       <div className="sc-editor-cols">
-        <div className="sc-doc" ref={docRef} aria-busy={writing}>
+        <div className="sc-doc" ref={docRef} aria-busy={!!writing}>
           {writing ? (
-            <div className="sc-loading" role="status">
-              <LoaderCircle className="spin" />
-              <span>Escrevendo o roteiro…</span>
-              <Button size="sm" className="sc-b11" onClick={onCancel}>
-                Cancelar
-              </Button>
-            </div>
+            <Writing stage={writing.stage} onCancel={onCancel} />
+          ) : s.overall ? (
+            <Loading title={s.overall.title}>{s.overall.detail}</Loading>
           ) : error ? (
             <div className="sc-loading" role="alert">
               <span>{error}</span>
@@ -329,20 +523,31 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
           ) : s.tab === "fontes" ? (
             <SourcesList blocks={blocks} />
           ) : (
-            blocks.map((b) => (
+            <>
+            {s.composing?.blockId === null && <Composer whole error={s.busy} text={s.composing.text} onText={s.writeComment} onSend={s.sendComment} onCancel={s.cancelComment} />}
+            {blocks.map((b) => (
               <Fragment key={b.id}>
-                {s.barAt === b.id && b.kind !== "section" && <SelectionBar onComment={s.addComment} onRevise={(r) => void s.revise(b.id, r, "Reescrito pelo roteirista")} />}
+                {b.kind !== "section" &&
+                  (b.id in s.working ? (
+                    <WorkingNote error={s.working[b.id]} onClose={() => s.dismiss(b.id)} />
+                  ) : (
+                    s.barAt === b.id && <SelectionBar opening={/^p1-/.test(b.id)} onComment={s.addComment} onRevise={(a) => void s.revise(b.id, a.request, a.note)} />
+                  ))}
                 <DocBlock b={b} s={s} />
+                {s.composing?.blockId === b.id && (
+                  <Composer text={s.composing.text} onText={s.writeComment} onSend={s.sendComment} onCancel={s.cancelComment} />
+                )}
               </Fragment>
-            ))
+            ))}
+            </>
           )}
         </div>
 
         {!writing && (
           <div className="sc-margin" aria-label="Comentários e pendências">
-            {s.busy && <p className="sc-pattern" role="status">{s.busy}</p>}
-            {s.comments.map((c, i) => (
-              <CommentCard key={c.id} c={c} first={i === 0} onSave={(t) => s.saveComment(c.id, t)} />
+            {s.doc.notice && <p className="sc-notice" role="status">{s.doc.notice}</p>}
+            {s.openComments.map((c, i) => (
+              <CommentCard key={c.id} c={c} first={i === 0} real={!!s.doc.real} onRemove={() => s.removeComment(c.id)} />
             ))}
             {s.flagged.length > 0 && (
               <section className="sc-mcard" id="sc-m-anti-ia">
@@ -351,6 +556,7 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
                   <span className="name">{antiAi.name}</span>
                 </p>
                 <p className="sc-pattern">Padrão {findPattern(s.flagged[0].text)}.</p>
+                {s.busy && <p className="sc-comment" role="status">{s.busy}</p>}
                 <Editable className="sc-suggestion" text={s.suggestion} onCommit={s.setSuggestion} label="Sugestão do revisor" />
                 <div className="sc-mactions">
                   <Button variant="primary" size="sm" className="sc-b11" onClick={() => (s.suggestion ? s.resolveAntiAi(true) : void s.suggest())}>
@@ -389,29 +595,57 @@ function DocBlock({ b, s }: { b: Block; s: EditorState }) {
     );
   }
   if (b.kind === "diff") {
+    const linked = linkedTo(s.doc.blocks, b.id);
+    // No principal, leva ao primeiro ajuste; num ajuste, ao seguinte do mesmo grupo.
+    const siblings = b.with ? linkedTo(s.doc.blocks, b.with) : [];
+    const busy = s.working[b.id] === "";
+    const next = linked[0] ?? siblings[siblings.indexOf(b.id) + 1];
     return (
-      <div className="sc-diff" data-block={b.id}>
+      <div className={busy ? "sc-diff busy" : "sc-diff"} data-block={b.id} inert={busy}>
         <div className="sc-removed">
           <span className="mono sign">−</span>
           <p>{b.removed}</p>
         </div>
         <div className="sc-added">
           <span className="mono sign">+</span>
-          <p>{b.added}</p>
+          <p>{b.added || <em>Parágrafo cortado</em>}</p>
         </div>
         <div className="sc-decision">
           <Button variant="primary" size="sm" className="sc-b11" icon={<Check />} onClick={() => s.decide(b.id, true)}>
             Aceitar
           </Button>
-          <Button size="sm" className="sc-b11" icon={<X />} onClick={() => s.decide(b.id, false)}>
+          {linked.length > 0 && (
+            <Button size="sm" className="sc-b11" icon={<CheckCheck />} onClick={() => s.decide(b.id, true, true)}>
+              Aceitar tudo
+            </Button>
+          )}
+          {!b.with && !b.whole && (
+            <Button size="sm" className="sc-b11" icon={<RefreshCw />} title="Descarta esta e escreve de outro jeito" onClick={() => s.another(b.id)}>
+              Outra versão
+            </Button>
+          )}
+          <Button
+            size="sm"
+            className="sc-b11"
+            icon={<X />}
+            title={linked.length ? "Desfaz também os ajustes que dependiam deste trecho" : undefined}
+            onClick={() => s.decide(b.id, false)}
+          >
             Rejeitar
           </Button>
           <span className="note">{b.note}</span>
+          {next && (
+            <button type="button" className="sc-next" onClick={() => document.querySelector(`[data-block="${next}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+              {linked.length ? `${linked.length} ${linked.length === 1 ? "ajuste" : "ajustes"} no resto do texto` : "Próximo ajuste"}
+              <ArrowDown />
+            </button>
+          )}
         </div>
       </div>
     );
   }
-  const para = <Editable className="sc-p" text={b.text} onCommit={(t) => s.setText(b.id, t)} label="Parágrafo do roteiro" />;
+  const rewriting = s.working[b.id] === "";
+  const para = <Editable className={rewriting ? "sc-p rewriting" : "sc-p"} locked={rewriting} text={b.text} onCommit={(t) => s.setText(b.id, t)} label="Parágrafo do roteiro" />;
   return (
     <>
       <div className={s.flagged.some((f) => f.id === b.id) ? "sc-flagged" : "sc-block"} data-block={b.id}>
@@ -423,7 +657,7 @@ function DocBlock({ b, s }: { b: Block; s: EditorState }) {
 }
 
 /** Texto editável à mão (contentEditable). O DOM só é reescrito quando o texto muda por fora (aceitar, desfazer…). */
-function Editable({ text, onCommit, className, label }: { text: string; onCommit: (t: string) => void; className: string; label: string }) {
+function Editable({ text, onCommit, className, label, locked }: { text: string; onCommit: (t: string) => void; className: string; label: string; locked?: boolean }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -433,7 +667,7 @@ function Editable({ text, onCommit, className, label }: { text: string; onCommit
     <p
       ref={ref}
       className={className}
-      contentEditable="plaintext-only"
+      contentEditable={locked ? false : "plaintext-only"}
       suppressContentEditableWarning
       spellCheck={false}
       role="textbox"
@@ -444,56 +678,126 @@ function Editable({ text, onCommit, className, label }: { text: string; onCommit
   );
 }
 
-/** "Barra do trecho": Comentar · Reescrever · Encurtar · Expandir · Tom · Revisor. */
-function SelectionBar({ onComment, onRevise }: { onComment: () => void; onRevise: (request: string) => void }) {
+/** "Barra do trecho": Comentar · Reescrever · Encurtar · Expandir · Tom · Revisor. Flutua sobre o texto, sem empurrá-lo. */
+function SelectionBar({ opening, onComment, onRevise }: { opening: boolean; onComment: () => void; onRevise: (a: Action) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
   const keep = (e: React.MouseEvent) => e.preventDefault(); // não perde a seleção ao clicar
-  const action = (icon: ReactNode, label: string, request: string, menu?: boolean) => (
-    <button type="button" className="sc-action" onMouseDown={keep} onClick={() => onRevise(request)}>
+  const action = (icon: ReactNode, label: string, request: string) => (
+    <button type="button" className="sc-action" onClick={() => onRevise({ label, request, note: "Reescrito pelo roteirista" })}>
       {icon}
       {label}
-      {menu && <ChevronDown className="open" />}
     </button>
   );
+  const menu = (icon: ReactNode, label: string, options: Action[]) => (
+    <span className="sc-action-menu">
+      <button type="button" className={open === label ? "sc-action on" : "sc-action"} aria-haspopup="menu" aria-expanded={open === label} onClick={() => setOpen(open === label ? null : label)}>
+        {icon}
+        {label}
+        <ChevronDown className="open" />
+      </button>
+      {open === label && (
+        <span className="choice-menu" role="menu" aria-label={label}>
+          {options.map((o) => (
+            <button key={o.label} type="button" role="menuitem" onClick={() => onRevise(o)}>
+              {o.label}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
   return (
-    <div className="sc-bar" role="toolbar" aria-label="Ações no trecho" onMouseDown={keep}>
-      <Button variant="primary" size="sm" className="sc-w500" icon={<MessageSquarePlus />} onClick={onComment}>
-        Comentar
-      </Button>
-      {action(<PenLine />, "Reescrever", "Reescreva mantendo o sentido.")}
-      {action(<Minimize2 />, "Encurtar", "Encurte, mantendo o essencial.")}
-      {action(<Maximize2 />, "Expandir", "Expanda com mais desenvolvimento, sem inventar fatos.")}
-      {action(<SlidersHorizontal />, "Tom", "Deixe o tom mais próximo, como uma conversa com um amigo.", true)}
-      {action(<ScanSearch />, "Revisor", "Revise como editor: tire vícios de escrita de IA, redundâncias e frases de efeito.", true)}
+    <div className="sc-float">
+      <div className="sc-bar" role="toolbar" aria-label="Ações no trecho" onMouseDown={keep}>
+        <Button variant="primary" size="sm" className="sc-w500" icon={<MessageSquarePlus />} onClick={onComment}>
+          Comentar
+        </Button>
+        {action(<PenLine />, "Reescrever", "Reescreva mantendo o sentido.")}
+        {action(<Minimize2 />, "Encurtar", "Encurte, mantendo o essencial.")}
+        {action(<Maximize2 />, "Expandir", "Expanda com mais desenvolvimento, sem inventar fatos.")}
+        {menu(<SlidersHorizontal />, "Tom", tones)}
+        {menu(<ScanSearch />, "Revisor", reviews(opening))}
+      </div>
     </div>
   );
 }
 
-function CommentCard({ c, first, onSave }: { c: Comment; first: boolean; onSave: (t: string) => void }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (c.draft) ref.current?.focus();
-  }, [c.draft]);
+/** Aviso no próprio parágrafo, no lugar da barra: reescrevendo, ou por que não deu. */
+function WorkingNote({ error, onClose }: { error: string; onClose: () => void }) {
   return (
-    <section className="sc-mcard" id={first ? "sc-m-comentarios" : undefined}>
-      <p className="sc-author">
-        <span className="sc-avatar">{firstComment.initials}</span>
-        <span className="name">{firstComment.author}</span>
-        <span className="when">{firstComment.when}</span>
-      </p>
-      {c.draft ? (
+    <div className="sc-float">
+      <div className="sc-bar sc-working loading-state" role={error ? "alert" : "status"}>
+        {error ? <TriangleAlert className="caution" /> : <span className="load-bar" aria-hidden="true" />}
+        <span className="text">{error ? `Não deu para reescrever: ${error}` : "Reescrevendo…"}</span>
+        {error && (
+          <button type="button" className="sc-action" aria-label="Fechar aviso" onClick={onClose}>
+            <X />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Caixa do comentário, logo abaixo do parágrafo; o trecho marcado segue aceso no texto. */
+function Composer({ whole, error, text, onText, onSend, onCancel }: { /** Sobre o roteiro todo: fica no alto do texto, mesmo rolando. */ whole?: boolean; error?: string | null; text: string; onText: (t: string) => void; onSend: () => void; onCancel: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true });
+    if (!whole) box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, []);
+  return (
+    <div className={whole ? "sc-float whole" : "sc-float"}>
+      <div className="sc-composer" ref={box} role="group" aria-label={whole ? "Comentar o roteiro todo" : "Comentar o trecho"}>
+        {whole && <p className="sc-composer-title">Sobre o roteiro todo</p>}
         <textarea
-          ref={ref}
-          className="sc-comment-input"
-          aria-label="Seu comentário sobre o trecho"
-          rows={3}
-          onBlur={(e) => onSave(e.currentTarget.value)}
+          ref={field}
+          rows={2}
+          value={text}
+          placeholder={whole ? "O que você achou? O que quer mudar?" : "O que você quer mudar neste trecho?"}
+          aria-label="Seu comentário"
+          onChange={(e) => onText(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.blur();
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") onCancel();
+            else if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              onSend();
+            } else return;
+            e.stopPropagation(); // Ctrl+Enter aqui envia; não aceita um diff aberto
           }}
         />
-      ) : (
-        <p className="sc-comment">{c.text}</p>
-      )}
+        {error && <p className="sc-composer-error" role="alert">{error}</p>}
+        <div className="sc-mactions">
+          <Button size="sm" className="sc-b11" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button variant="primary" size="sm" className="sc-b11" disabled={!text.trim()} onClick={onSend}>
+            Enviar
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CommentCard({ c, first, real, onRemove }: { c: Comment; first: boolean; real: boolean; onRemove: () => void }) {
+  const { active } = useProfiles();
+  return (
+    <section className="sc-mcard" id={first ? "sc-m-comentarios" : undefined}>
+      <div className="sc-author">
+        <span className="sc-avatar">{real ? channelOf(active).initials : firstComment.initials}</span>
+        <span className="name">{firstComment.author}</span>
+        {!real && <span className="when">{firstComment.when}</span>}
+        {real && (
+          <button type="button" className="sc-remove" aria-label="Remover comentário" title="Remover comentário" onClick={onRemove}>
+            <X />
+          </button>
+        )}
+      </div>
+      {c.quote && <p className="sc-quote">{c.quote}</p>}
+      <p className="sc-comment">{c.text}</p>
       {c.reply && (
         <p className="sc-reply">
           <Sparkles />
@@ -519,7 +823,7 @@ function SourcesList({ blocks }: { blocks: Block[] }) {
   );
 }
 
-type ExportKind = "copiar" | "md" | "txt";
+type ExportKind = "md" | "txt";
 
 function exportDoc(kind: ExportKind, title: string, doc: Doc) {
   const body = doc.blocks
@@ -532,7 +836,6 @@ function exportDoc(kind: ExportKind, title: string, doc: Doc) {
     })
     .join("\n\n");
   const text = `${kind === "md" ? "# " : ""}${title}\n\n${body}\n`;
-  if (kind === "copiar") return void navigator.clipboard.writeText(text);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   a.download = `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 80)}.${kind}`;
@@ -540,9 +843,34 @@ function exportDoc(kind: ExportKind, title: string, doc: Doc) {
   URL.revokeObjectURL(a.href);
 }
 
+/** Copia só a narração, pronta para colar na voz de IA. */
+function CopyButton({ blocks, disabled }: { blocks: Block[]; disabled: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <Button
+      size="create"
+      className="sc-copy"
+      icon={copied ? <Check /> : <Copy />}
+      disabled={disabled || !blocks.length}
+      title="Copia só a fala, sem títulos nem fontes"
+      onClick={() =>
+        void navigator.clipboard.writeText(narration(blocks)).then(() => {
+          setCopied(true);
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => setCopied(false), 2000);
+        })
+      }
+    >
+      {copied ? "Copiado" : "Copiar"}
+    </Button>
+  );
+}
+
 function ExportButton({ s, disabled, onExport }: { s: EditorState; disabled: boolean; onExport: (k: ExportKind) => void }) {
   const [open, setOpen] = useState(false);
-  const options: [ExportKind, string][] = [["copiar", "Copiar texto"], ["md", "Baixar Markdown"], ["txt", "Baixar TXT"]];
+  const options: [ExportKind, string][] = [["md", "Baixar Markdown"], ["txt", "Baixar TXT"]];
   return (
     <span className="sc-framework">
       <Button variant="primary" size="create" className="sc-export" iconEnd={<Download />} disabled={disabled || !s.doc.blocks.length} onClick={() => setOpen((v) => !v)}>

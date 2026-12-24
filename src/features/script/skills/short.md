@@ -8,7 +8,6 @@ Um Short precisa sobreviver sem nenhum vídeo em volta. Três condições ao mes
 3. **Termina numa frase, não num rastro.**
 
 Escreva também:
-- **Texto na tela para os dois primeiros segundos**, com palavras diferentes da fala.
 - **Ponto de loop:** a última frase prepara algo que a primeira responde, para o vídeo rodar de novo sem emenda.
 - Duração de 20 a 55 segundos falados (cerca de 50 a 140 palavras a ~150 por minuto).
 - Sem CTA longo.

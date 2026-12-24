@@ -12,7 +12,13 @@ Frases mais curtas que na escrita; repetição de palavra-chave é bem-vinda (o 
 
 ## Revisão de uma frase
 1. Qual ideia ela entrega? 2. Dá para entender ouvindo uma vez só? 3. Tem palavra técnica antes de a pessoa precisar dela? 4. São duas ideias que deveriam ser duas frases? 5. O criador diria isso em voz alta? 6. Dá para cortar sem perder sentido?
-Uma ideia por frase. 8 a 18 palavras é o normal na fala; acima de 30, quase sempre dá para quebrar.
+
+## Tamanho das frases (vale acima de qualquer regra de frase curta, nos dois modos)
+Frases curtas e iguais em fila são a marca mais audível de texto feito por máquina. Medido pelo Libretto em seis palestras humanas transcritas (TED): média de 11,5 a 15,8 palavras por frase; de 11% a 28% das frases passam de 20, algumas de 60; só de 11% a 27% vêm em fila de três ou mais do mesmo tamanho. Pela sepia (style-pass §5), frases uniformemente curtas são o mesmo defeito das uniformemente longas.
+- O tamanho segue o sentido: raciocínio, lista de coisas da vida, cena e lembrança correm numa frase comprida, emendada com "e", "porque", "só que", "aí"; a conclusão, o susto e a resposta vêm secos.
+- Nunca três frases seguidas de tamanho parecido, nem alternância fixa (longa, curta, longa, curta), que também é molde.
+- Frase longa boa de ouvir anda em linha reta, um pedaço depois do outro; a ruim obriga a guardar o começo para entender o fim.
+- Parágrafos também variam: um de uma frase só, outro que se estende.
 
 ## Movimentos de voz que funcionam (dois por bloco, no máximo; empilhar vira paródia)
 - Definição pela negativa: nega o vizinho conhecido antes de afirmar o novo, quando o vizinho é algo que o público de fato confunde.
@@ -30,7 +36,7 @@ Uma boa ponte mostra o que acabou de ser resolvido, o limite e por que a próxim
 
 ## Os dois modos de escrita do Libretto (SPEC §4.7)
 - **Documental:** texto limpo, tom de documentário. As regras acima sem marcas de fala; narração preparada.
-- **Falado (para voz de IA):** o texto vai ser lido por voz sintética e precisa soar o mais humano possível: pausas, hesitações, repetições e autocorreções. Use-as onde uma pessoa de fato hesitaria ou se corrigiria, nunca por fórmula; a regra central acima continua valendo (marcas de fala empilhadas viram paródia). Contrações ("pra", "tá") são marca humana a preservar (humanizar-ptbr).
+- **Falado (para voz de IA):** o texto vai ser lido por voz sintética e precisa soar como alguém falando de improviso, em primeira pessoa: pausas, hesitações, repetições e autocorreções. Vale a skill da fala espontânea, que passa por cima das regras de frase curta e texto limpo daqui. Contrações ("pra", "tá") são marca humana a preservar (humanizar-ptbr).
 
 ## Texto final
-Só o que vai ser falado. Indicação visual entre parênteses, só quando ajuda quem vai editar ou gravar. Sem rótulos editoriais na narração. Leia mentalmente em voz alta: se tropeçou, reescreva.
+Só o que vai ser falado. Nenhuma indicação visual, de som ou de edição, nem entre parênteses. Sem rótulos editoriais na narração. Leia mentalmente em voz alta: se tropeçou, reescreva.

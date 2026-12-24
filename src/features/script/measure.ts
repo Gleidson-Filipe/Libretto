@@ -1,12 +1,13 @@
 /**
  * Medidor do roteiro, sem IA: porte de scripts/medir_roteiro.py do roteiro-youtube (paullabs, MIT).
  * Emite alertas, não veredito. As listas de termos são em português, como no original;
- * em outro idioma só valem as medidas que não dependem de palavra (frases longas, percentuais).
+ * em outro idioma só valem as medidas que não dependem de palavra (ritmo das frases, percentuais).
  */
+
+import { rhythmAlert } from "./rhythm";
 
 const WORD = /[A-Za-zÀ-ÖØ-öø-ÿ0-9]+(?:[-’'][A-Za-zÀ-ÖØ-öø-ÿ0-9]+)*/g;
 const SENTENCE = /[^.!?]+[.!?]+|[^.!?]+$/g;
-const LONG = 30;
 
 const LINK = /\b(?:só que|porque|por isso|mas|agora que|com isso|então|aí|e é por isso|acontece que|o problema (?:é|disso)|isso significa|depois disso|a partir daí)\b/i;
 const PAYOFF = /\b(?:por exemplo|olha (?:só|aqui|isso)|repara|vou (?:te )?mostrar|na prática|isso significa|a diferença é|funciona assim|pensa (?:num|numa|em)|aqui (?:ó|está|tá)|veja|imagina|não é (?:um|uma|o|a)|ao invés de)\b/gi;
@@ -23,29 +24,35 @@ const words = (t: string) => t.match(WORD) ?? [];
 
 export type Measured = { words: number; alerts: string[] };
 
-/** sections: o texto falado de cada seção, na ordem. sourced: textos dos parágrafos que têm fonte. */
-export function measure(sections: string[], sourced: Set<string> = new Set()): Measured {
+/**
+ * sections: o texto falado de cada seção, na ordem. sourced: textos dos parágrafos que têm fonte.
+ * portuguese: só então valem as medidas por lista de palavras; em outro idioma elas acusariam sempre.
+ */
+export function measure(sections: string[], sourced: Set<string> = new Set(), portuguese = true): Measured {
   const text = sections.join("\n\n");
   const total = words(text).length;
   const at = (index: number) => words(text.slice(0, index)).length;
   const alerts: string[] = [];
 
-  const long = (text.match(SENTENCE) ?? []).map((s) => s.trim()).filter((s) => words(s).length > LONG);
-  if (long.length) alerts.push(`${long.length} frase(s) com mais de ${LONG} palavras, difíceis de falar e de entender ouvindo. Primeira: "${long[0].slice(0, 90)}"`);
+  // O original acusava frase longa; isso achatava o ritmo. Vale a faixa medida em gente falando (`rhythm.ts`).
+  const flat = rhythmAlert(text);
+  if (flat) alerts.push(flat);
 
   const low = text.toLowerCase();
   const cliches = CLICHES.filter((c) => low.includes(c));
   if (cliches.length) alerts.push("Frases de anúncio ou de IA: " + cliches.join(", "));
 
   const pay = [...text.matchAll(PAYOFF)];
-  if (!pay.length) alerts.push("Nenhum marcador de pagamento concreto (exemplo, demonstração). O texto pode estar só explicando.");
+  if (!portuguese) {
+    // sem lista de marcadores neste idioma
+  } else if (!pay.length) alerts.push("Nenhum marcador de pagamento concreto (exemplo, demonstração). O texto pode estar só explicando.");
   else {
     const w = at(pay[0].index ?? 0);
     if (total >= 800 && (w / total) * 100 > 15) alerts.push(`Primeiro pagamento concreto só aos ${Math.round((w / total) * 100)}% do roteiro. Antecipe a primeira demonstração ou exemplo.`);
     else if (total < 800 && w > 120) alerts.push(`Primeiro pagamento concreto na palavra ${w}.`);
   }
 
-  if (sections.length >= 4) {
+  if (portuguese && sections.length >= 4) {
     let loose = 0;
     for (let i = 1; i < sections.length; i++) {
       const prev = (sections[i - 1].match(SENTENCE) ?? []).map((s) => s.trim()).filter(Boolean);

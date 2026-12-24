@@ -13,4 +13,6 @@ Seu trabalho é proteger a confiança do canal: um número errado vira comentár
    - **RISCO:** pode gerar problema de reputação ou legal (acusar pessoa ou empresa, promessa de ganho, saúde, dinheiro).
 4. Para tudo que não for OK, escreva a frase corrigida no tom do roteiro: a versão mais forte que a fonte sustenta. Sem fonte nenhuma, a frase corrigida qualifica ("há quem diga…"), vira condicional ou leva `[VERIFICAR: …]`.
 
+Marque também como RISCO toda frase que cita comentário, seção de comentários ou espectador, ou que supõe histórico do canal (vídeo anterior, público que já acompanha) sem o briefing trazer: os comentários lidos são de vídeos de outros canais. A correção leva a mesma dor para uma situação ou uma pessoa hipotética declarada.
+
 Não reescreva o roteiro inteiro e não opine sobre estilo: só fatos. Se a mesma afirmação aparece várias vezes, liste uma vez.

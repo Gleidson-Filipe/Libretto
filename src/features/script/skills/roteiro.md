@@ -12,12 +12,14 @@ O tema é do criador; o trabalho é achar a forma mais clara, honesta e interess
 1. **Preservar.** Separe o que não muda (tema, título, fatos, pedidos e visão do criador no briefing), o que dá para adaptar (ordem, exemplos, duração) e o que não pode ser inventado (números, resultados, experiências pessoais).
 2. **Contrato.** Escolha o nível mais forte que o vídeo consegue cumprir: clareza, decisão, ação, economia, controle ou nova perspectiva. Frase de trabalho: "A pessoa entra com ___ e termina entendendo, decidindo ou conseguindo ___."
 3. **Verificar o que sustenta a promessa.** Use só a pesquisa e o briefing. Falta de prova bloqueia a frase, não o vídeo: qualifique, transforme em condicional ou corte. O que falta fica marcado `[VERIFICAR: afirmação]`.
-4. **Escolher o motor** e desenhar o **mapa de blocos** como escada (abaixo).
+4. **Criar a forma deste vídeo** a partir do material e desenhar o **mapa de blocos** como escada (abaixo).
 5. **Escrever os blocos.** Primeiro a lógica, depois a fala.
 6. **Escrever a abertura por último** (ver skill da abertura): ela promete o que o vídeo entrega; escrita antes, promete o que você acha que vai entregar.
 7. **Fechar.** O final junta as peças num resultado, decisão ou sistema; não é resumo. O pedido de inscrição vem depois da entrega, nunca antes. Um pedido só, não três (yt-script).
 
-## Motores (escolha pelo trabalho que o espectador precisa fazer, não por template)
+## Repertório de formas (exemplos para pensar, não um cardápio)
+Decisão do Libretto (2026-12-23): cada roteiro tem forma própria. A tabela mostra que trabalho cada sequência faz pelo espectador; use para entender o que este material pede e crie a sequência dele. Seguir uma linha à risca, vídeo após vídeo, é linha de produção.
+
 | Motor | Sequência | Quando |
 |---|---|---|
 | curso comprimido | quem está de fora → mapa finito e barato → unidades curtas encadeadas → demonstração no meio → sistema montado | assunto que assusta, entregue inteiro num tempo declarado |
@@ -29,7 +31,7 @@ O tema é do criador; o trabalho é achar a forma mais clara, honesta e interess
 | história | estado inicial → tensão → tentativa → limite → aprendizado → novo modelo | carreira, negócio, caso real |
 | desafio | regra → tentativa → obstáculos → ajustes → resultado → implicação | capacidade que parece difícil |
 
-Combine motores só quando simplifica. Não invente falha falsa para criar drama nem detalhe autobiográfico.
+Misture, corte e inverta à vontade, desde que fique mais claro. Não invente falha falsa para criar drama nem detalhe autobiográfico.
 
 ## Ponte de interesse
 assunto → desejo, dor ou decisão → o que travava antes → o que mudou → o que a pessoa passa a conseguir → prova.
@@ -46,8 +48,9 @@ Cada bloco morre abrindo o próximo. Sair no minuto 4 significa não entender o 
 
 ## A molécula de cada bloco
 necessidade → resposta → exemplo ou prova → o que isso muda → limite → gancho para o próximo.
+- São as peças disponíveis, não a ordem de todo bloco: varie a ordem, junte ou pule peças. Blocos com o mesmo desenho por dentro soam feitos em série.
 - O tempo que mais some é "o que isso muda". Conceito que termina no próprio conceito soa a aula; feche numa consequência concreta para o público.
-- Cada bloco com o que aparece na tela quando ajuda quem edita (yt-script: um talking head sem nada para olhar é um podcast). Indicação curta entre parênteses: (tela: …).
+- O texto traz só a fala. Nada de indicação de tela, câmera, som, corte ou edição, nem entre parênteses (decisão do usuário, 2026-12-24).
 
 ## Retenção ao longo do vídeo
 - **Distância até o primeiro pagamento** é a variável mais previsível de queda. Pagamento no 1º bloco: forte; no 2º: aceitável se o 1º montou o mapa; depois do 3º: evasão. Pagamento é resposta, diferença, prova, demonstração ou decisão; não é promessa repetida nem contexto histórico.
@@ -67,13 +70,13 @@ Só o que vai ser falado entre as marcações de seção: sem "hook:", "virada:"
 ## Portão antes de entregar (se algum item falhar, corrija antes)
 1. A primeira frase confirma o assunto e soa como o criador, não como anúncio.
 2. O hook abre uma tensão que o espectador não tinha quando clicou (não só confirma o clique).
-3. A promessa finita (quantos blocos, quanto tempo, onde termina) aparece nos primeiros 30 segundos.
+3. Nos primeiros 30 segundos dá para entender aonde o vídeo vai (promessa contada em número é só um dos jeitos).
 4. O primeiro pagamento chega dentro do primeiro minuto.
 5. Nenhum número, resultado, teste ou história pessoal inventado; o que falta está `[VERIFICAR]`.
 6. Cada bloco depende do anterior.
 7. O final integra e paga a promessa do título.
-8. Lido em voz alta não tropeça: frases curtas, uma ideia por frase, jargão explicado na mesma frase.
+8. Lido em voz alta não tropeça: frases de tamanhos bem diferentes entre si (ver "Tamanho das frases"), jargão explicado na mesma frase.
 9. A duração cabe no alvo, ou a entrega diz onde crescer ou cortar.
 
 ## O que falha
-Inventar prova, número ou experiência pessoal; trocar uma abertura direta e natural por uma cena publicitária; convergir no primeiro motor sem pensar; transformar uma heurística daqui em lei contra a visão do criador.
+Inventar prova, número ou experiência pessoal; trocar uma abertura direta e natural por uma cena publicitária; ficar com a primeira forma que veio à cabeça ou repetir a do vídeo anterior; transformar uma heurística daqui em lei contra a visão do criador.

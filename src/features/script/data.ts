@@ -10,16 +10,6 @@ export const targets = [1, 3, 8, 12, 20] as const;
 /** Mínimo coerente estimado pelo agente para o material (aviso "… é pouco para este material"). */
 export const minCoherent = 9;
 
-export type Purpose = "documentario" | "narrativa" | "persuasao" | "retencao";
-
-export const purposes: { id: Purpose; label: string; framework: string }[] = [
-  // Só o primeiro framework está no pen; os outros vêm da tabela da SPEC §4.7 (a confirmar).
-  { id: "documentario", label: "Documentário / explicativo", framework: "Não ficção narrativa" },
-  { id: "narrativa", label: "Narrativa", framework: "Jornada do herói" },
-  { id: "persuasao", label: "Persuasão", framework: "Níveis de consciência (Schwartz)" },
-  { id: "retencao", label: "Retenção", framework: "Hooks e re-hooks" },
-];
-
 /** "Até aqui" (painel do Antes de escrever). */
 export const doneSteps = [
   { step: "briefing" as const, name: "Briefing", detail: "revisado · Long-form · modo falado" },
@@ -52,7 +42,7 @@ export const estimate = "~8:50";
 export type Block =
   | { id: string; kind: "section"; n: number }
   | { id: string; kind: "p"; text: string; flagged?: boolean; source?: string }
-  | { id: string; kind: "diff"; removed: string; added: string; note: string };
+  | { id: string; kind: "diff"; removed: string; added: string; note: string; source?: string; /** Veio de um pedido sobre o roteiro todo. `added` vazio corta o parágrafo. */ whole?: boolean; /** O pedido que gerou este diff, para "Outra versão". */ request?: string; /** Parágrafo cuja reescrita pediu este ajuste (`fit.ts`). */ with?: string };
 
 /** Documento do pen (o trecho visível: Hook e o começo do Contexto). */
 export const initialBlocks: Block[] = [

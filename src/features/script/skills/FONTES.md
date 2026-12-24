@@ -23,6 +23,9 @@ Lidas nos repositórios originais em 2026-12-22 (clone raso do branch principal)
 | `construcao.md` | jtydhr88/screenwriting-skills | `sw-premise-theme/SKILL.md` §1–5, `sw-truby-anatomy/SKILL.md` §2 e §9, `sw-scene-craft/SKILL.md` §3, `sw-genre-anatomy/SKILL.md` §1 e §17, `sw-japanese-screenwriting/SKILL.md` §2, `sw-story-structure/SKILL.md` §6 | MIT (c) 2026 Terry Jia |
 | `autores.md` | jtydhr88/screenwriting-skills; nuwa-skills/kurosawa-, miyazaki-, tolstoy-, kafka-, borges-skill | `chekhov-dramaturgy/SKILL.md` §0–4, `ozu-screenplay-style/SKILL.md` §0–2, `sw-american-case-studies/SKILL.md` §3–4 e §15; `SKILL.md` + `references/research.md` (em chinês) | MIT (c) 2026 Terry Jia; MIT (c) 2026 Panmax |
 | `estilos.md` (Hemingway e Orwell, diagnóstico) | nuwa-skills/hemingway-skill, orwell-skill | `SKILL.md` (em chinês) | MIT (c) 2026 Panmax |
+| `fala.md` | jzq2000/MoonCast; artigos | `en_llmprompt_script_gen.py` §3; arXiv:2503.14345 §3.3 e §4.2.2 (Tabela 3); Fraundorf & Watson 2014 (PMC4203439); Imo 2005 (InLiSt 42); guia de texto para voz da ElevenLabs (pontuação). Clark & Fox Tree 2002, Fox Tree 1995 e Bortfeld 2001 lidos por citação e resumo, não o artigo inteiro | MIT (c) 2025 Zeqian Ju; artigos citados, sem cópia |
+| `ordem-falada.md` | artigos | Labov 1997, "Some further steps in narrative analysis" (§3–5, cópia da página do autor); Martínez Caro 2024 (CLAC 97, §2 e §4); Heeman, Byron & Allen 1998 (arXiv cmp-lg/9801002, introdução). Lidos em 2026-12-24 | citados, sem cópia |
+| `voz.md` (Tamanho das frases), `script/rhythm.ts` | TED, transcrições oficiais, só medidas (nenhum texto copiado) | Tim Urban, Brené Brown, Dan Gilbert, Ken Robinson, Barry Schwartz, Matt Cutts; lidas em 2026-12-24 | só números |
 | `script/measure.ts` (algoritmo, sem IA) | paullabs/roteiro-youtube | `scripts/medir_roteiro.py` | MIT |
 
 Avisos de licença: MIT (c) dos respectivos autores; Apache 2.0 (rics/humanizar-ptbr), com as modificações descritas acima.

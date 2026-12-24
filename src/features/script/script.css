@@ -219,6 +219,13 @@
   height: 15px;
 }
 
+/* Largura fixa: "Copiar" vira "Copiado" sem empurrar o Exportar */
+.groove .btn.sc-copy {
+  min-width: 116px;
+  height: 42px;
+  justify-content: center;
+}
+
 /* ---------- Antes de escrever ---------- */
 
 /* "Cabeçalho": padding [6,4,0,4], gap 16 */
@@ -392,55 +399,12 @@
   gap: 8px;
 }
 
-/* "Propósitos": gap 8; escolhido em relevo 2 (r 10, padding [7,12]) */
-.sc-purposes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sc-purpose {
-  padding: 7px 12px;
-  border-radius: 10px;
-  background: var(--sunken);
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.sc-purpose.on {
-  background: var(--bg);
-  box-shadow: var(--relief-2);
-  color: var(--text-1);
-  font-weight: 600;
-}
-
 /* "Framework": gap 8 */
 .sc-framework {
   position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.sc-framework .label {
-  font-size: 12.5px;
-  color: var(--text-3);
-}
-
-.sc-framework .value {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-1);
-}
-
-.sc-framework .value svg {
-  width: 13px;
-  height: 13px;
-  color: var(--text-2);
 }
 
 .sc-menu {
@@ -613,10 +577,18 @@
   align-self: stretch;
 }
 
+/* A folga e o corte seguram a marcação do texto dentro do contorno */
 .sc-p {
   outline: none;
   white-space: pre-wrap;
-  border-radius: 4px;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  overflow: clip;
+}
+
+.sc-p.rewriting {
+  opacity: 0.45;
 }
 
 .sc-p:focus-visible {
@@ -651,15 +623,69 @@
 }
 
 /* "Barra do trecho": $bg, r 12, relevo 4, gap 2, padding 4 */
+/* Fica acima do parágrafo sem ocupar espaço: marcar um texto não empurra o resto (gap do documento: 14) */
+.sc-float {
+  position: relative;
+  z-index: 6;
+  align-self: stretch;
+  height: 0;
+  margin-bottom: -14px;
+}
+
 .sc-bar {
+  position: absolute;
+  bottom: 8px;
+  left: -8px;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 2px;
+  max-width: calc(100% + 16px);
   padding: 4px;
+  border: 1px solid var(--menu-line);
   border-radius: 12px;
-  background: var(--bg);
-  box-shadow: var(--relief-4);
+  background: var(--menu);
+  box-shadow: 8px 12px 32px var(--menu-shadow), 2px 3px 10px #00000026;
+  white-space: nowrap;
+}
+
+.sc-action-menu {
+  position: relative;
+}
+
+.sc-action-menu .choice-menu {
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 170px;
+}
+
+.sc-action:hover,
+.sc-action.on {
+  background: var(--menu-hover);
+}
+
+.sc-working {
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.sc-working .load-bar {
+  width: 56px;
+  margin: 0;
+}
+
+.sc-working .text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-working > svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--caution);
 }
 
 /* "Ação / X": r 9, gap 6, padding [6,10], ícone 13, 12/500 */
@@ -691,6 +717,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.sc-diff.busy {
+  opacity: 0.45;
 }
 
 .sc-removed,
@@ -737,6 +767,26 @@
   color: var(--text-3);
 }
 
+.sc-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.sc-next:hover {
+  background: var(--menu-hover);
+}
+
+.sc-next svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* Loading dentro do editor */
 .sc-loading {
   margin: auto;
@@ -749,23 +799,46 @@
   color: var(--text-2);
 }
 
-.sc-loading .spin {
-  width: 22px;
-  height: 22px;
-  color: var(--text-3);
-  animation: sc-spin 1s linear infinite;
+/* Escrita em andamento: barrinha, título e o que está sendo feito. */
+.sc-writing {
+  margin: auto;
+  align-self: center;
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
 }
 
-@keyframes sc-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.sc-writing-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sc-loading .spin {
-    animation-duration: 3s;
-  }
+.sc-writing-text h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sc-writing-text p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.sc-notice {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sunken);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--caution);
 }
 
 /* "Margem": w 300 (+ 2×10 de folga para o relevo), gap 14 */
@@ -782,6 +855,19 @@
 
 .sc-margin > * {
   flex-shrink: 0;
+}
+
+/* Sem comentário nem pendência: a margem some, e o texto fica centrado numa coluna boa de ler */
+.sc-margin:empty {
+  display: none;
+}
+
+.sc-editor-cols:has(> .sc-margin) > .sc-doc {
+  padding-inline: max(40px, calc((100% - 320px - 860px) / 2));
+}
+
+.sc-editor-cols:has(> .sc-margin:empty) > .sc-doc {
+  padding-inline: max(40px, calc((100% - 860px) / 2));
 }
 
 /* "Comentário" / "Pendência anti-IA": $bg, r 16, relevo 4, gap 10, padding 14 */
@@ -843,19 +929,113 @@
   color: var(--text-1);
 }
 
-.sc-comment-input {
+.sc-comment,
+.sc-quote {
+  overflow-wrap: anywhere;
+}
+
+/* Parte do texto a que o comentário se refere */
+.sc-quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.sc-author:has(> .sc-remove) {
   align-self: stretch;
-  resize: vertical;
-  padding: 8px 10px;
+}
+
+.sc-remove {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -4px -4px auto;
+  border-radius: 8px;
+}
+
+.sc-remove:hover {
+  background: var(--sunken);
+}
+
+/* Caixa do comentário: flutua logo abaixo do parágrafo */
+.sc-composer {
+  position: absolute;
+  top: -6px;
+  left: -8px;
+  width: min(480px, calc(100% + 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--menu-line);
+  border-radius: 16px;
+  background: var(--menu);
+  box-shadow: 8px 12px 32px var(--menu-shadow), 2px 3px 10px #00000026;
+  scroll-margin: 16px;
+}
+
+.sc-composer textarea {
+  field-sizing: content;
+  min-height: 60px;
+  max-height: 200px;
+  resize: none;
+  padding: 8px 12px;
   border: 0;
   border-radius: 10px;
   background: var(--sunken);
   box-shadow: var(--inset-3);
   font: inherit;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--text-1);
   outline: none;
+}
+
+.sc-composer textarea:focus {
+  box-shadow: var(--inset-3), 0 0 0 1.5px var(--evidence);
+}
+
+.sc-composer textarea::placeholder {
+  color: var(--text-3);
+}
+
+.sc-composer .sc-mactions {
+  justify-content: flex-end;
+}
+
+/* Sobre o roteiro todo: preso no alto do documento */
+.sc-float.whole {
+  position: sticky;
+  top: 0;
+}
+
+.sc-float.whole .sc-composer {
+  top: 0;
+}
+
+.sc-composer-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sc-composer-error {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--caution);
+}
+
+.sc-diff p {
+  white-space: pre-wrap;
+}
+
+::highlight(sc-comentando) {
+  background-color: color-mix(in srgb, var(--evidence) 28%, transparent);
 }
 
 /* "Resposta": $sunken, r 10, rebaixo, gap 8, padding [8,10] */
@@ -966,5 +1146,24 @@
 
   .sc-head {
     flex-wrap: wrap;
+  }
+}
+
+/* Mudança no roteiro todo: o carregando ocupa o meio do documento */
+.sc-doc > .t-loading {
+  margin: auto;
+  align-self: center;
+  background: none;
+  box-shadow: none;
+}
+
+/* Janela mais estreita: os botões do topo encolhem para caber numa linha */
+@media (max-width: 1320px) {
+  .sc-top {
+    gap: 8px;
+  }
+
+  .sc-top .btn.create {
+    padding-inline: 12px;
   }
 }
