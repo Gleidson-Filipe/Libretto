@@ -14,7 +14,7 @@ O diferencial não é "gerar texto com IA". É gerar roteiros que **soam como es
 - A etapa de **assunto** é tratada como crítica, porque um assunto ruim faz o vídeo não ser visto.
 - A IA faz uma **pesquisa extensa** no idioma do canal, com o inglês como apoio.
 - O criador pode, **se quiser**, escrever a própria opinião. Sem ela, o roteiro segue como narração neutra, no estilo de documentário.
-- A escrita segue **frameworks de grandes escritores**, escolhidos conforme o propósito do vídeo: Eugene Schwartz num vídeo de vendas, Tolkien ou George R. R. Martin numa narrativa épica, e assim por diante.
+- Cada roteiro tem **forma própria**, criada a partir do material do vídeo e diferente da dos últimos roteiros. As técnicas de grandes escritores são repertório do agente, nunca molde (2026-12-23, §4.7).
 - Uma **equipe de agentes** revisa o roteiro: história, hooks, fatos e traços de IA.
 - O criador ajusta tudo num **editor** com comentários direcionados à IA e com um modo de tradução para conferir o texto.
 
@@ -37,7 +37,7 @@ Tudo o que define **o que** o vídeo vai ser (tema, o que está funcionando, rai
 | **Pesquisa** | Um agente de triagem decide **se** é preciso pesquisar e com que profundidade. Se for, o pesquisador consulta as fontes no idioma do canal e em inglês e sintetiza | Notas de pesquisa com fontes citadas, ou nenhuma, se não houver necessidade |
 | **Briefing** | Pontos principais, ângulos, dados, controvérsias e perguntas | Briefing em que o usuário mantém, descarta ou destaca cada ponto |
 | **Opinião** | **Opcional.** O criador escreve o que pensa sobre o tema | Se houver: o roteiro sai na voz do criador. Se não houver: narração no estilo documentário |
-| **Geração + Revisão** | O roteirista escreve usando o framework do propósito do vídeo, e os agentes revisores conferem e corrigem | Roteiro estruturado e revisado |
+| **Geração + Revisão** | O roteirista cria a forma do vídeo a partir do material, e os agentes revisores conferem e corrigem | Roteiro estruturado e revisado |
 | **Editor** | Edição manual, ações de IA, comentários em trechos e modo de tradução | Roteiro final |
 | **Exportar** | Copiar ou salvar o roteiro em arquivo | Arquivo ou área de transferência |
 
@@ -84,10 +84,12 @@ O **perfil** é a entidade central do app. Todo projeto pertence a um perfil, e 
 - **P0** **Agente de perfil:** é um ajudante, não um entrevistador. Ele não preenche o perfil. Ele lê o perfil e entrega aos outros agentes (estrategista de assunto, pesquisador, roteirista) o contexto certo para cada tarefa.
 - **P1** Perfil de voz: aprender o estilo do criador a partir de roteiros e textos antigos
 - **Perfis e IA são telas independentes, dentro de Ajustes (decisão do usuário, 2026-12-02).** Não existe um onboarding encadeado (a versão "Conectar a IA → Criar perfil → Começar" foi descartada), porque criava uma dependência entre a tela de perfil e a de IA. **Ajustes** tem um painel de seções: **Perfis · Inteligência artificial · Fontes de pesquisa · Aparência · Atalhos**. Cada seção é uma tela própria.
+  - **Primeira abertura (pedido do usuário, 2026-12-24):** antes do primeiro perfil, o app abre **"Conecte a sua IA"**, com os três provedores e um botão de conectar em cada um. Uma basta para continuar; "Agora não" pula, e tudo pode ser feito depois em Ajustes. É só a conexão da IA: perfil e IA seguem sem depender um do outro. **Regra: o app nunca manda ninguém abrir um terminal.** O app instala o que faltar, abre a página de cada empresa no navegador e percebe sozinho quando terminou.
   - **Ajustes / Inteligência artificial:** três cartões, um por provedor, cada um com a sua situação detectada:
-    - **Claude Code:** "Instalado e conectado", em verde, com o modelo padrão e o caminho detectado.
-    - **Gemini CLI:** "Instalado, falta entrar", em âmbar, com o comando para rodar no terminal (copiável) e "Já entrei, verificar".
-    - **OpenRouter:** "Não configurado", com o campo da chave, a nota "guardada no cofre do Windows" e o link para criar a chave.
+    - **Claude Code:** **Conectar com o Claude** (instala o Claude Code oficial, sem alteração, e abre a página da Anthropic) ou **Usar conta de API** (Console). Conectado, mostra o modelo padrão, a versão e "Usar outra conta". A entrada é sempre na página da Anthropic, com a conta da própria pessoa; o app não vê nem guarda a conta.
+    - **Antigravity CLI** (era Gemini CLI): botão **Conectar com o Google** (2026-12-24), que sempre deixa escolher a conta (qualquer conta Google serve; a que já estava no `agy` não é imposta): o app instala, abre a página do Google no navegador e percebe sozinho quando a conta está liberada; "Usar outra conta". Nenhum passo pede terminal.
+    - **OpenRouter:** **Conectar com o OpenRouter** (autorização no navegador, PKCE; a chave volta sozinha para o cofre do Windows) ou "Já tenho uma chave", que abre o campo para colar. Pago por uso, na conta da pessoa.
+    - "IA principal" só aparece nas conectadas. A primeira conectada vira a principal se a atual não estiver pronta.
     
     Um dos provedores fica marcado como **IA principal**. Abaixo vem **IA por tarefa** (opcional): busca de assuntos e pesquisa, escrita do roteiro e do briefing, revisores, design da apresentação, cada tarefa com o seu seletor e um aviso quando o provedor escolhido não está pronto. Botão: "Verificar de novo".
   - **Ajustes / Perfis (lista, desenho de 2026-12-02, em validação):** título e o botão **Novo perfil**. Cada perfil aparece num cartão com:
@@ -263,6 +265,8 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
 - **Coleta:** a busca, as estatísticas e os comentários usam ferramentas de coleta do YouTube (§6.3). A coleta é feita com **cache local**, de forma incremental e respeitando limites de taxa.
 
 ### 4.4 Projeto e biblioteca
+- **Excluir projeto (pedido do usuário, 2026-12-24):** lixeira na linha, visível com o mouse ou o foco, com confirmação na própria linha: título e etapa ficam no lugar, a segunda linha vira "Excluir de vez? Não dá para desfazer." e à direita entram Cancelar e Excluir. As linhas da lista têm 8 px entre si. Apaga de vez o briefing, a pesquisa e o roteiro. Sem nenhum projeto feito, a seção Feito não aparece em Todos.
+
 **Dois níveis (proposta de 2026-11-29, em validação visual no pen.dev):**
 - **Descobrir** (nível do perfil): é o trabalho de assunto da §4.3 (coletar outliers, mapa do nicho, raio-x, gerar e lapidar ideias). É feito **a cada roteiro** (cada vídeo pede pesquisa e título próprios), mas fica no nível do perfil porque não exige projeto e as ideias que sobram ficam guardadas. Resultado: o **banco de ideias** do perfil.
 - **Guias do Descobrir (proposta de 2026-11-29, em validação visual):**
@@ -289,7 +293,7 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
   1. **Descobrir → título vencedor.** O roteiro começa pelo **título**, porque é nele que se definem ângulo e formato. O caminho é um funil: **descobrir** os vídeos que estão dando certo (outliers) → **comparar** os títulos, garimpando os melhores → **selecionar um grupo de vídeos** (a bifurcação) → **criar o título vencedor** a partir desse grupo, com ferramentas como o raio-x dos comentários do grupo e a dobra de nicho para achar títulos novos. A **ficha da ideia** (âncora, aposta, tensão, formato, título, 4 verificações), que antes abria o projeto, passa a ser o fim do Descobrir. Aqui também se escolhe o **tipo de vídeo** (Short, Long-form ou Guia/apresentação), porque ele muda as etapas seguintes. O projeto nasce quando o título está criado e leva junto o **grupo de vídeos de referência** e os comentários.
   2. **Projeto / Briefing** (a antiga etapa "Ideia", renomeada). É uma **prévia do conteúdo**, feita com os dados do grupo de vídeos e dos comentários. Exemplos do que entra, sem ser regra: ideia central, problema ou pergunta abordada, assuntos explorados, argumentos, a mensagem que o espectador deve levar. Os dados dos vídeos **não são copiados**: servem para estruturar um roteiro melhor e para **achar oportunidade** (o que o público mais comenta, pede e reclama, e o que os vídeos do grupo não cobriram). O criador lê, dá a **opinião** e conta **experiências de vida**, e o roteiro sai com a visão dele. O **modo de escrita** também é escolhido aqui (ver §4.7), para que a pesquisa e o roteiro já saiam nesse modo.
   3. **Projeto / Pesquisa**, depois do briefing revisado. Aprofunda o conteúdo com fontes, estudos e casos reais que o enriquecem. Tem a **pesquisa personalizada**: o criador aponta o que o agente deve buscar, e isso passa pela triagem. A pesquisa parte dos pontos do briefing, e a guia final deixa de se chamar "Briefing" (ver §4.5).
-  4. **Projeto / Roteiro.** **Escrita (decisão de 2026-12-01):** depois de "Escrever roteiro", o editor abre com um **loading simples** e o texto aparece quando o roteiro fica pronto. Não há tela de acompanhamento dos agentes, nem registro do que cada um fez. O criador pode navegar por outras partes do programa enquanto espera; a etapa Roteiro mostra que está escrevendo. Tela "Antes de escrever" revisada em 2026-12-01: o modo de escrita **não é escolhido de novo aqui**, porque já foi definido no Briefing (decisão do usuário). Ele só aparece como item em "O que o roteirista vai usar", que lista Briefing, Formato, Sua visão, Achados, Grupo e Modo de escrita. O aviso de duração conta argumentos e evidências. Fluxo: começa em "Antes de escrever" (duração, propósito e framework; o modo de escrita vem do briefing e só aparece como item), segue com os agentes escrevendo e termina no **editor**, que é a mesma etapa. O roteiro depende da pesquisa, do briefing, das skills de escrita e do modo.
+  4. **Projeto / Roteiro.** **Escrita (decisão de 2026-12-01):** depois de "Escrever roteiro", o editor abre com um **loading simples** (2026-12-24: a etapa atual em uma frase, barra de 4 partes, tempo e Cancelar) e o texto aparece quando o roteiro fica pronto, mesmo que o criador tenha saído da tela. Não há tela de acompanhamento dos agentes, nem registro do que cada um fez. O criador pode navegar por outras partes do programa enquanto espera; a etapa Roteiro mostra que está escrevendo. Tela "Antes de escrever" revisada em 2026-12-01: o modo de escrita **não é escolhido de novo aqui**, porque já foi definido no Briefing (decisão do usuário). Ele só aparece como item em "O que o roteirista vai usar", que lista Briefing, Formato, Sua visão, Achados, Grupo e Modo de escrita. O aviso de duração conta argumentos e evidências. Fluxo: começa em "Antes de escrever" (duração; o modo de escrita vem do briefing e só aparece como item), segue com os agentes escrevendo e termina no **editor**, que é a mesma etapa. O roteiro depende da pesquisa, do briefing, das skills de escrita e do modo.
 - **Tela do Briefing (desenho de 2026-12-01, revisado no mesmo dia, em validação):** o botão principal é **Seguir para a Pesquisa →**. A tela no pen é mais alta (1340 px) para mostrar o briefing inteiro, como se estivesse rolada.
   - **O briefing precisa ser completo** (pedido do usuário): frases curtas não deixam entender do que se trata, e sem isso não dá para opinar. Cada seção tem uma frase-síntese e um parágrafo que explica, com dados do grupo e dos comentários.
   - **Coluna "Prévia":** seções com rótulo à esquerda.
@@ -317,7 +321,7 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
 ### 4.5 Pesquisa
 - **P0** **Triagem antes de pesquisar:** antes de chamar qualquer API de pesquisa, um agente de triagem avalia o assunto e decide entre três níveis:
   - **Nenhuma:** o assunto é direto e já está coberto pelo que o criador (opinião), o raio-x e a etapa de Assunto trouxeram
-  - **Leve:** um ou dois fatos a confirmar, com uma ou duas fontes
+  - **Leve:** de 1 a 3 buscas por ponto do briefing que precise de evidência (decisão do usuário, 2026-12-23; a profunda vai até 5)
   - **Profunda:** um tema que depende de dados, estudos ou acontecimentos
 
   **Ter opinião não impede a pesquisa.** Quando o criador escreve uma opinião, a triagem avalia se há algo que **complemente** essa visão: dados que a sustentem, contrapontos que valha enfrentar, um exemplo concreto. Se houver, pesquisa. Se não houver, o roteiro segue só com a opinião.
@@ -338,10 +342,12 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
   - **Comentários:** valem as mesmas regras. Ficam os padrões e as citações escolhidas; não fica o despejo inteiro.
   - **O agente lê os resumos,** não as transcrições inteiras. Isso também economiza a cota da IA.
   - Em Ajustes, há um limite de tamanho do cache e um botão "Limpar cache".
+  - **Como falam no grupo (2026-12-24, feito):** no modo Falado, o roteirista recebe um estudo da **organização da fala** desses vídeos (caminho, desvios com volta, o que ficou fora de ordem, passagens, fim, e se é improviso ou texto lido), com medidas feitas por algoritmo. Serve de ideia, nunca de molde: ele não vê a transcrição, não refaz o caminho de nenhum vídeo e não usa o conteúdo deles. O plano escolhe onde a fala sai da linha reta, com material da pesquisa, do briefing ou um raciocínio, e a promessa do título continua cumprida. A transcrição fica só na memória; nada a limpar em cache. Vídeo sem legenda fica de fora e não trava a escrita. O resumo de cobertura antes do Briefing continua por fazer.
+  - **Quem lê a fala (decisão de 2026-12-24):** cada serviço com a sua tarefa, para distribuir o uso. A **API do Gemini** (aceita link público do YouTube, oficial, em prévia e sem custo, até 8 h de vídeo por dia no plano grátis) fica **só** com a leitura dos vídeos; a escrita segue com a IA escolhida em Ajustes. Reservas: transcrição gratuita do Monid (já em uso) e yt-dlp. *A fazer: a parte do Gemini.*
 - **Telas da etapa Pesquisa (desenho de 2026-12-01, em validação):** uma etapa com três guias no topo, **Triagem · Fontes · Briefing**. Guia concluída ganha um check verde.
   - **Triagem:** seletor de nível (Nenhuma / Leve / Profunda, com a recomendada marcada) e o **porquê**, que cita a opinião e o raio-x. Abaixo vem **"O que a pesquisa vai procurar"**: cada busca tem um tipo (Dado, Contraponto, Caso, Objeções), a pergunta e o motivo. Depois vêm as **fontes previstas**, cada uma com propósito, idioma, cota e caixa para desligar, e o total de chamadas dentro da cota. A coluna lateral mostra o que a triagem leu (ideia, opinião, raio-x, idiomas) e a saída **"Pular e seguir só com a opinião"**. O botão principal é **Pesquisar**. Nenhuma API é chamada antes do clique.
     - **Revisão de 2026-12-01 (fluxo encadeado):** a triagem **lê o briefing**. O "porquê" cita os argumentos que dependem de números e a oportunidade. "O que a pesquisa vai procurar, ponto a ponto" liga cada busca a um ponto do briefing (Argumento 1, Argumento 2, Oportunidade, Contraponto). A lateral "O que a triagem leu" mostra Briefing, Opinião, Experiências e Modo de escrita. A **pesquisa personalizada** fica dentro da lista "O que a pesquisa vai procurar": embaixo dela há o campo livre **"Observações e pedidos de pesquisa"**, onde o criador diz o que mais quer que seja pesquisado, cola links ou textos. Cada pedido vira uma linha da lista, marcada **"Você"** (seu pedido / seu link) e com a opção de remover, e passa pela triagem e pela conta da cota. Nas fontes previstas, o raio-x virou "Comentários do grupo".
-  - **Fontes:** progresso por chamadas. **Revisão de 2026-12-01:** as fontes ficam agrupadas **por ponto do briefing** (Argumento 1, Argumento 2, Oportunidade, **Seus pedidos**, Contraponto), cada grupo com a busca que o responde. O idioma vira só uma etiqueta discreta em cada fonte (PT, EN). Os documentos marcados vão "para os achados". Cada achado em tempo real mostra a que ponto pertence. A versão anterior agrupava por idioma (**Português · principal**, **Inglês · apoio**). Cada fonte tem situação, o que trouxe e a contagem. Os documentos podem ser abertos, com a marca "vai para o briefing" ou "descartado: motivo". A coluna lateral mostra **"O que já apareceu"**, os achados em tempo real com fonte, e o campo **"Faltou algo?"**, cujo pedido passa pela triagem. O botão é **Parar e ver os achados** (antes "Parar e montar briefing", que não fazia sentido depois que o briefing virou etapa própria). Ele interrompe a pesquisa e abre a guia Achados com o que já chegou.
+  - **Fontes:** progresso por chamadas. **Revisão de 2026-12-01:** as fontes ficam agrupadas **por ponto do briefing** (Argumento 1, Argumento 2, Oportunidade, **Seus pedidos**, Contraponto), cada grupo com a busca que o responde. O idioma vira só uma etiqueta discreta em cada fonte (PT, EN). Os documentos marcados vão "para os achados". Cada achado em tempo real mostra a que ponto pertence. A versão anterior agrupava por idioma (**Português · principal**, **Inglês · apoio**). Cada fonte tem situação, o que trouxe e a contagem. Os documentos podem ser abertos, com a marca "vai para o briefing" ou "descartado: motivo". A coluna lateral mostra **"O que já apareceu"**, os achados em tempo real com fonte, e o campo **"Faltou algo?"**, cujo pedido passa pela triagem. O botão é **Parar busca** (2026-12-23; antes "Parar e ver os achados"): termina a busca em andamento, pula as que faltam, organiza os achados com o que chegou e fica em Fontes, onde aparece "Ver os achados". **Achados por ponto (2026-12-23):** a IA lê uma parte igual dos resultados de cada ponto, alternando as fontes. O ponto pesquisado que ficar vazio ganha, sozinho, uma segunda rodada com buscas por outro caminho; se ainda assim não vier nada, a tela diz isso. "Pesquisar mais" fica nos Achados: só aquele ponto mostra o carregando e se atualiza no fim, e vários pontos podem pesquisar ao mesmo tempo. Roda antes as buscas previstas e não feitas; depois, monta outras no idioma do canal. Ponto que a triagem dispensou, ou cuja busca ainda não rodou, é avisado como tal. **Nível leve = de 1 a 3 buscas por ponto** (antes, só as 3 primeiras da lista inteira); profunda = até 5. A Triagem lista só as buscas do nível escolhido.
   - **Achados (revisão de 2026-12-01; antes a guia se chamava "Briefing"):** as evidências ficam **encaixadas nos pontos do briefing**. Cada grupo traz o rótulo do ponto e a frase do argumento, e os filtros são por ponto, com contagem. Um ponto sem evidência fica em âmbar, com o aviso "Nenhum estudo encontrado. O ponto segue apoiado na sua experiência" e o botão **Pesquisar mais**. Cada evidência mantém manter / destacar / descartar, Editar e o número da fonte. Entre as fontes citadas aparecem o link do criador e os comentários do grupo. O botão é **Seguir para o Roteiro**. Versão anterior, por tipo: filtros por tipo (Todos, Pontos principais, Dados, Ângulos, Controvérsias, Perguntas). Cada ponto tem estado, texto, números das fontes e três ações (manter, destacar, descartar), além de Editar. O ponto destacado fica rebaixado e em negrito. As perguntas do raio-x podem ficar **a decidir**. A coluna lateral lista as **fontes citadas**, numeradas, com veículo, ano e idioma, e tem o campo **"Aprofundar um ponto"**, que também passa pela triagem. O botão é **Seguir para o Roteiro**, que leva a "Antes de escrever".
 
 ### 4.6 Briefing e opinião
@@ -352,27 +358,17 @@ Exemplo: "Como ter 1.000 inscritos" → "1.000 inscritos em 9 dias" → "o méto
   - **Vazia:** narração neutra, no estilo documentário (long-form) ou informativo (short)
 - **P1** Perguntas provocativas da IA para ajudar o criador a formar a opinião
 
-### 4.7 Frameworks de escrita
+### 4.7 Escrita com forma própria
 - **Decisão (2026-12-22, terceira rodada):** o critério é tudo o que ajuda a construir o roteiro, e não só o que o usuário citou. Entram sempre (Long-form e Guia): construção (premissa, ideia controladora, cena, ritmo, gênero), personagem (protagonista real ou o espectador, força contrária, elenco, conflito, arco) e loops (quem sabe o quê e quando; abrir, segurar e fechar; livro de loops no plano, conferido pelo espectador). Técnicas de autor de cinema e literatura (Tchekhov, Ozu, Kurosawa, Miyazaki, Wilder/Lubitsch, Tolstói, Kafka, Borges) e estilos: o plano vê todos e escolhe no máximo um estilo e duas técnicas; só os escolhidos chegam à escrita, para não misturar vozes. Tudo adaptado à não ficção. **Real e hipotético (decisão do usuário, 2026-12-22):** cena, fala e persona hipotéticas podem ser criadas de propósito quando servem ao roteiro ("imagine que você é um astronauta…", alguém com um problema comum do dia a dia, experimento mental), desde que se mostrem como hipótese; nunca autoridade, estudo, número, citação, caso ou experiência do criador inventados apresentados como reais para sustentar algo sério.
-- **Decisão (2026-12-22):** as skills são do agente. O roteirista escolhe o framework que leva ao melhor resultado (o propósito escolhido pelo criador é só pista). Toda skill vem de fonte lida (repositórios em `FONTES.md`), nunca escrita do nada. Base: roteiro-youtube (motores, escada, abertura, espectador leigo, checador, medidor), youtube-agent-skill (21 fórmulas de hook, Shorts), humanizer, stop-slop e humanizar-ptbr (anti-IA). A escrita roda em equipe: plano (motor + contrato + mapa de blocos + 5 hooks → 2) → rascunho → espectador, checador (contra a pesquisa) e medidor por script em paralelo → até 2 reparos → revisor anti-IA do idioma em modo detectar. Núcleo independente de idioma + um arquivo anti-IA por idioma (pt-BR, en; outros usam só os padrões comuns). Arquivos em `src/features/script/skills/`.
-- **P0** Biblioteca de **frameworks de escrita** baseados na estrutura e no método de grandes escritores. Cada framework serve a um **propósito**:
-
-| Propósito do vídeo | Referências (exemplos) |
-|---|---|
-| Vendas / persuasão | Eugene Schwartz (níveis de consciência), copywriters clássicos |
-| Narrativa épica / storytelling | Tolkien, George R. R. Martin, a jornada do herói |
-| Documentário / explicativo | Estrutura de não ficção narrativa |
-| Retenção / hooks | Técnicas de retenção do YouTube e do marketing digital |
-
-  A lista final de escritores e frameworks será refinada com o usuário.
-- **P0** O **propósito do vídeo** é definido no projeto e escolhe o framework, que o usuário pode trocar manualmente
-- **P0** Os frameworks ficam em arquivos de skill (Markdown) que os agentes consultam
-- **Pendente:** o usuário pode indicar skills prontas para instalar como base
-- **P1** O usuário pode criar e editar os próprios frameworks
-- **P1** Combinar frameworks (por exemplo, a estrutura de Schwartz com um hook narrativo)
+- **Decisão (2026-12-22):** as skills são do agente. O roteirista decide como contar (revisto em 2026-12-23: sem framework nem propósito, ver "Forma própria" abaixo). Toda skill vem de fonte lida (repositórios em `FONTES.md`), nunca escrita do nada. Base: roteiro-youtube (motores, escada, abertura, espectador leigo, checador, medidor), youtube-agent-skill (21 fórmulas de hook, Shorts), humanizer, stop-slop e humanizar-ptbr (anti-IA). A escrita roda em equipe: plano (forma própria + contrato + mapa de blocos + 5 hooks → 2) → rascunho → espectador, checador (contra a pesquisa) e medidor por script em paralelo → até 2 reparos → revisor anti-IA do idioma em modo detectar. Núcleo independente de idioma + um arquivo anti-IA por idioma (pt-BR, en; outros usam só os padrões comuns). Arquivos em `src/features/script/skills/`.
+- **Forma própria, sem framework (decisão do usuário, 2026-12-23):** "é necessário que cada roteiro tenha suas peculiaridades"; escrever tudo em framework é linha de produção, e o YouTube reconhece canais assim. Saiu da tela "Antes de escrever" o cartão **Propósito e framework**, e o agente deixou de escolher um motor ou uma fórmula de hook numa lista:
+  - **P0** O plano imagina três jeitos bem diferentes de contar, cada um partindo de algo específico do material, e fica com o que mais ajuda a entender e mais se afasta dos **últimos 5 roteiros** (seções, abertura, final e forma gravados em `script.doc.shape`).
+  - **P0** Um algoritmo (`script/variety.ts`, sem IA) compara o rascunho com esses roteiros e manda reescrever frases de 5 palavras ou mais e nomes de seção repetidos.
+  - As estruturas, os hooks e as técnicas das skills continuam como **repertório** para o agente pensar, nunca como molde. Blocos variam de tamanho, ritmo e desenho.
+  - Não muda: a voz do canal, a clareza, os fatos com fonte e a promessa do título.
 - **P0** **Modos de escrita** (decisão de 2026-12-01, enxugada em 2026-12-06), escolhidos no **Briefing**. São independentes do framework: o framework define a estrutura, e o modo define **como o texto soa**. O usuário quer poucos modos ("faça como for mais conciso"). Por isso, são **dois**:
   - **Documental:** texto limpo, em tom de documentário. Absorve o antigo "Formal" e é o que sai quando não há opinião.
-  - **Falado:** escrito como um humano fala, com pausas, hesitações, travadas, repetições, autocorreções e frases incompletas. O criador usa voz de IA para ler o roteiro e quer o resultado o mais humano possível, porque ninguém fala tudo certinho, como um robô.
+  - **Falado:** escrito como um humano fala, com pausas, hesitações, travadas, repetições, autocorreções e frases incompletas. O criador usa voz de IA para ler o roteiro e quer o resultado o mais humano possível, porque ninguém fala tudo certinho, como um robô. Quem fala é o criador, em **primeira pessoa**. Desde 2026-12-24, uma etapa final própria passa o texto para a fala (4 a 6 marcas a cada 100 palavras, medidas por script, e frases de tamanhos variados, na faixa medida em gente falando), depois de todos os revisores; experiência e gosto pessoal só entram se estiverem no briefing.
   - Um modo "falado para a própria voz" foi sugerido e ficou de fora, para manter a lista curta.
   - **Skills de escrita:** o usuário manda quando o resto estiver no jeito, depois de garimpar as que valem a pena.
 
@@ -390,11 +386,11 @@ Os agentes são:
 | **Analista de comentários** | Faz o raio-x de comentários |
 | **Triagem** | Decide se é preciso pesquisar, com que profundidade e em quais fontes. É a única porta de entrada para as APIs de pesquisa |
 | **Pesquisador** | Escolhe as fontes por propósito, busca, lê e sintetiza a pesquisa e monta o briefing |
-| **Roteirista** | Escreve o roteiro usando o framework do propósito, o perfil do canal, o briefing e a opinião |
+| **Roteirista** | Cria a forma do vídeo e escreve o roteiro com o perfil do canal, o briefing e a opinião |
 | **Revisor de roteiro** | Confere a coerência geral, o modo, a duração e se segue o briefing (pontos descartados não aparecem) |
 | **Revisor de história/assunto** | Confere a construção da narrativa ou do argumento: arco, ritmo e progressão |
 | **Revisor de hooks** | Avalia o hook inicial e os re-hooks de retenção, e propõe alternativas |
-| **Revisor anti-IA** | Detecta traços de texto de IA e os **reescreve usando o estilo do framework ativo** |
+| **Revisor anti-IA** | Detecta traços de texto de IA e os **reescreve mantendo a voz do canal** |
 | **Designer de apresentação** | Transforma os tópicos do modo Guia numa apresentação ou mapa mental: estrutura, layout, estilo visual e ordem de revelação. Ajusta partes sob comentário |
 | **Checador de fatos** (P1) | Confere as afirmações do roteiro contra as fontes da pesquisa |
 
@@ -410,7 +406,7 @@ Os agentes são:
   - Travessões em excesso, conclusões moralistas e excesso de "incrível" ou "fascinante"
   - Frases de efeito vazias e simetria artificial
 - **P0** As listas de padrões são **por idioma**, porque cada idioma tem os próprios vícios
-- **P0** O revisor anti-IA usa essa lista e substitui os trechos seguindo o framework ativo
+- **P0** O revisor anti-IA usa essa lista e substitui os trechos mantendo a voz do canal
 - **P1** Destacar no editor os trechos suspeitos antes de reescrever
 
 ### 4.10 Editor de roteiro
@@ -423,7 +419,7 @@ Os agentes são:
 - **P0** Modo de tradução lado a lado (ver §4.2)
 - **P1** Histórico de versões do roteiro
 - **P1** Marcações sem ação, para revisar depois
-- **P0** **Duração em dois modos** (decisão de 2026-11-30), escolhidos **depois da pesquisa**, na tela **"Antes de escrever"**, que abre a etapa Roteiro (junto com propósito e framework, e um resumo do que o roteirista vai usar). Só ali já se sabe quanto material existe:
+- **P0** **Duração em dois modos** (decisão de 2026-11-30), escolhidos **depois da pesquisa**, na tela **"Antes de escrever"**, que abre a etapa Roteiro (junto com um resumo do que o roteirista vai usar). Só ali já se sabe quanto material existe:
   - **Livre:** a IA vai até onde o assunto se sustenta com coerência, sem alvo.
   - **Com tempo:** o criador define um alvo aproximado (atalhos de 1, 3, 8, 12 e 20 min, ou outro valor), e a IA resume ou amplia conforme a necessidade. Não precisa ser exato.
   - **O agente intervém** quando o alvo não combina com o material. Ex.: pesquisa profunda e 6 pontos mantidos no briefing com alvo de 3 min geram o aviso "3 min é pouco para este material", com o mínimo coerente estimado e as opções **usar ~9 min**, **manter 3 min só com os pontos destacados** ou **transformar em Short**. O mesmo vale no sentido contrário (alvo longo demais para pouco material).
@@ -433,10 +429,10 @@ Os agentes são:
 - **P0** **Hook curto:** por padrão, o hook tem **no máximo ~10 segundos**. Hooks mais longos só se justificam quando são uma cena com carga alta de emoção (dopamina, tensão), e o revisor de hooks avisa quando o hook passa disso sem esse motivo.
 - **Layout (proposta de 2026-11-30, em validação visual, frame `Projeto / Editor de roteiro — claro`):**
   - **Painel:** bloco do projeto, **Seções** com o tempo de início de cada uma (clicar leva até ela) e **Pendências dos revisores** (anti-IA, hooks, seus comentários), além de "Rodar um revisor…".
-  - **Topo:** guias **Roteiro · Fontes** (a guia "Alterações dos agentes" saiu em 2026-12-01: o criador não precisa ver o que os agentes fazem; as pendências dos revisores continuam na margem) (a guia **Tradução PT-BR** só aparece quando o idioma do perfil não é português), contagem de palavras e tempo falado estimado, desfazer/refazer e "Seguir para Exportar".
-  - **Documento** rebaixado, com largura de leitura confortável e seções numeradas com o tempo. Ao selecionar um trecho, aparece uma barra em relevo: **Comentar · Reescrever · Encurtar · Expandir · Tom · Revisor**.
-  - **Diff no próprio texto:** o trecho antigo aparece apagado com "−", o novo em verde com "+", e os botões Aceitar / Rejeitar, com a origem ("Reescrito a partir do seu comentário").
-  - **Margem direita:** seus comentários (com a resposta do agente) e as pendências dos revisores. O anti-IA marca o trecho com uma barra âmbar, nomeia o padrão encontrado e propõe a troca (Aplicar / Ignorar).
+  - **Topo:** guias **Roteiro · Fontes** (a guia "Alterações dos agentes" saiu em 2026-12-01: o criador não precisa ver o que os agentes fazem; as pendências dos revisores continuam na margem; sem comentário nem pendência, a margem some e o texto fica centrado, desde 2026-12-24. O texto traz só a fala, sem indicação de tela ou edição, e o botão **Copiar** leva a narração sem títulos nem fontes) (a guia **Tradução PT-BR** só aparece quando o idioma do perfil não é português), contagem de palavras e tempo falado estimado, desfazer/refazer e "Seguir para Exportar".
+  - **Documento** rebaixado, com largura de leitura confortável e seções numeradas com o tempo. Ao selecionar um trecho, aparece uma barra flutuante (sem empurrar o texto): **Comentar · Reescrever · Encurtar · Expandir · Tom · Revisor**. Tom e Revisor abrem um menu; "Reescrevendo…" e as falhas aparecem no próprio parágrafo. **Comentar** (2026-12-24) abre uma caixa flutuante logo abaixo do parágrafo, com o trecho marcado aceso no texto, Cancelar e Enviar (Enter envia, Shift+Enter quebra a linha, Esc cancela; clicar fora não envia).
+  - **Diff no próprio texto:** o trecho antigo aparece apagado com "−", o novo em verde com "+", e os botões Aceitar / Rejeitar, com a origem ("Reescrito a partir do seu comentário"). **O resto acompanha (2026-12-24):** a IA lê o roteiro inteiro, e cada parágrafo que dependia do trecho antigo vira um diff ligado a ele ("3 ajustes no resto do texto"). Aceitar vale para um; "Aceitar tudo", para todos; Rejeitar no principal desfaz os ajustes. **Outra versão** descarta a atual e escreve de outro jeito, sem voltar às recusadas. **Comentar** (no topo) vale para o roteiro todo. O roteiro nunca cita comentários de espectadores nem supõe histórico do canal.
+  - **Margem direita:** seus comentários já enviados (com o trecho, a resposta do agente e × para remover) e as pendências dos revisores. O anti-IA marca o trecho com uma barra âmbar, nomeia o padrão encontrado e propõe a troca (Aplicar / Ignorar).
   - **Fontes** aparecem como etiquetas discretas no fim do parágrafo que as usa.
 
 ### 4.11 Guia em tópicos → Apresentação / mapa mental
@@ -583,7 +579,7 @@ Faz parte **só do modo Guia em tópicos**. Long-form e Short continuam como rot
 ### 4.13 Provedores de IA
 - **P0** Abstração de provedor com três implementações:
   - **Claude Code CLI**, que usa a assinatura do usuário rodando o `claude` local
-  - **Gemini CLI**, que usa o `gemini` local
+  - **Antigravity CLI**, que usa o `agy` local e a conta Google (2026-12-24, no lugar do Gemini CLI, encerrado pelo Google). Roda sem nenhuma ferramenta; se ainda não estiver pronto, a tarefa segue com a IA principal
   - **OpenRouter**, via API com chave do usuário
 - **P0** Tela de configuração: detectar se cada CLI está instalada e autenticada, cadastrar a chave e escolher o modelo padrão
 - **P0** Chaves guardadas no **cofre de credenciais do SO** (Windows Credential Manager)
@@ -690,7 +686,7 @@ Desenhados no `LibrettoDesign.fig`, linha **8 · Estados**, nos dois temas, e j�
 
 ### 6.2 Provedores e agentes (Rust)
 - Um trait `AiProvider` com `stream_completion(request) -> Stream<Chunk>`
-- **CLIs:** o app executa `claude` ou `gemini` como subprocesso em modo não interativo, com saída em streaming
+- **CLIs:** o app executa `claude` ou `agy` como subprocesso em modo não interativo, com saída em streaming
 - **OpenRouter:** HTTP compatível com o formato OpenAI, com SSE
 - **Orquestrador de agentes:** cada agente é um prompt de sistema somado às skills e frameworks relevantes. O orquestrador roda a sequência e reenvia ao roteirista quando um revisor reprova, com limite de iterações.
 
@@ -757,7 +753,7 @@ src/                 → Frontend React (TS)
   components/        → UI compartilhada
   lib/               → Utilitários, cliente IPC do Tauri
 src-tauri/           → Núcleo Rust
-  src/providers/     → claude_cli, gemini_cli, openrouter
+  src/providers/     → claude_cli, antigravity_cli, openrouter
   src/agents/        → Orquestrador e definições dos agentes
   src/research/      → Fontes de pesquisa
   src/db/            → SQLite e migrations
@@ -797,18 +793,18 @@ Lint:   npm run lint && cargo clippy -- -D warnings
 6. Quando há pesquisa num Long-form de 10 min, ela cita **pelo menos 3 fontes diferentes**
 7. Os pontos descartados no briefing **não aparecem** no roteiro
 8. Sem opinião, o Long-form sai como narração de documentário. Com opinião, o roteiro **reflete a posição** do criador (verificação manual com 5 temas)
-9. Num vídeo de vendas, o roteiro segue visivelmente a estrutura do framework de Schwartz
+9. Dois roteiros seguidos do mesmo canal têm estrutura, abertura, final e nomes de seção diferentes
 10. A duração estimada fica a **±15%** do alvo (Short de 30 s e Long de 10 min)
 11. Depois do revisor anti-IA, o roteiro não contém nenhum padrão da lista ativa daquele idioma
 12. Comentar num trecho reescreve **só aquele trecho**, seguindo o comentário, com diff para aceitar ou rejeitar
 13. O usuário vê o que cada agente revisor mudou
 14. No modo Guia, os tópicos podem ser editados e comentados até a versão final. A partir deles: (a) o agente gera uma apresentação com estilo próprio, que o criador ajusta à mão e por comentário; (b) o criador consegue montar outra apresentação do zero, sem o agente. Em tela cheia, ambas avançam etapa a etapa pelo teclado, com a câmera acompanhando.
-15. Funciona com Claude Code CLI, Gemini CLI e OpenRouter
+15. Funciona com Claude Code CLI, Antigravity CLI e OpenRouter
 16. Fechar e reabrir o app preserva perfis, projetos e mapas
 17. Num perfil de TikTok, só o formato Short aparece. Num perfil de YouTube, aparecem Long-form, Short e Guia em tópicos.
 
 ## 10. Questões em aberto
-1. **Frameworks de escrita:** lista final de escritores e propósitos, e quais skills prontas instalar (§4.7)
+1. ~~**Frameworks de escrita**~~: resolvido em 2026-12-23, sem frameworks (§4.7)
 2. **Fontes de pesquisa:** a divisão entre P0 e P1 da §6.3 está boa?
 3. **Editor de texto:** TipTap ou Lexical? E o canvas da apresentação: tldraw ou React Flow? (decisões técnicas, podem ficar comigo)
 4. **Assunto fora do YouTube:** o método de outliers (§4.3) usa dados do YouTube. Num perfil de TikTok ou Reels, a busca de outliers usa YouTube Shorts como referência, ou precisa de coleta própria dessas redes? **Encaminhamento:** existem APIs para TikTok, Instagram e Facebook. Quando chegar a hora, fazer uma pesquisa aprofundada (fóruns, repositórios, X) sobre as alternativas viáveis. **Requisito:** API gratuita ou com cota gratuita **renovável**. Não é prioridade agora; será tratada conforme a necessidade.
