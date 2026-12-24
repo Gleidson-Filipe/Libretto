@@ -257,7 +257,9 @@ pub async fn monid_run(provider: &str, endpoint: &str, input: serde_json::Value)
             }
         }
     }
-    crate::usage::spend("monid");
+    if !endpoint.starts_with("/free/") {
+        crate::usage::spend("monid");
+    }
     Ok(v)
 }
 
@@ -289,9 +291,61 @@ pub async fn monid_youtube_search(query: String) -> Result<Vec<String>, String> 
     Ok(ids)
 }
 
+/// Legendas de vídeos públicos, sem custo: 50 por hora e 200 por dia em cada conta do Monid.
+const FREE_TRANSCRIPT: (&str, &str) = ("sft", "/free/youtube/transcript");
+
+/// O texto da transcrição: inteiro (`text`) ou, se faltar, juntando os trechos com tempo.
+fn transcript_of(v: &serde_json::Value) -> crate::youtube::Transcript {
+    let mut all = Vec::new();
+    objects(v, &mut all);
+    let pieces: Vec<&serde_json::Value> = all.iter().filter(|o| o["text"].is_string() && o["startMs"].is_number()).collect();
+    let whole = all.iter().filter(|o| !o["startMs"].is_number()).filter_map(|o| o["text"].as_str()).max_by_key(|t| t.len());
+    let text = whole.map(String::from).unwrap_or_else(|| pieces.iter().filter_map(|o| o["text"].as_str()).collect::<Vec<_>>().join(" "));
+    let secs = pieces.iter().map(|o| (o["startMs"].as_f64().unwrap_or(0.0) + o["durationMs"].as_f64().unwrap_or(0.0)) as u64 / 1000).max().unwrap_or(0);
+    crate::youtube::Transcript { text: crate::youtube::tidy(&text), secs }
+}
+
+/// Transcrição pelo endpoint gratuito do Monid. O preço é conferido antes: se deixar de ser grátis, não roda.
+pub async fn monid_transcript(id: &str) -> Result<crate::youtube::Transcript, String> {
+    let (provider, endpoint) = FREE_TRANSCRIPT;
+    let key = secrets::get("monid").ok_or("falta a chave do Monid")?;
+    let info: serde_json::Value = client()?
+        .post(format!("{MONID}/v1/inspect"))
+        .bearer_auth(&key)
+        .json(&serde_json::json!({"provider": provider, "endpoint": endpoint}))
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    if info["price"]["amount"]["value"].as_f64() != Some(0.0) {
+        return Err("a transcrição gratuita passou a ser paga".into());
+    }
+    Ok(transcript_of(&monid_run(provider, endpoint, serde_json::json!({"body": {"video": id}})).await?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joins_transcript_pieces() {
+        let v = serde_json::json!({"output": {"title": "t", "transcript": [{"text": "so um", "startMs": 500, "durationMs": 900}, {"text": "I mean it", "startMs": 9000, "durationMs": 400}]}});
+        assert_eq!(transcript_of(&v), crate::youtube::Transcript { text: "so um I mean it".into(), secs: 9 });
+    }
+
+    /// Usa a rede e a chave do cofre: `LIBRETTO_IDS=id,id cargo test --lib live_transcript -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn live_transcript() {
+        let ids = std::env::var("LIBRETTO_IDS").unwrap_or_else(|_| "wUrtcsDTDek".into());
+        let runs = futures_util::future::join_all(ids.split(',').map(|id| async move { (id, monid_transcript(id).await) })).await;
+        for (id, t) in runs {
+            println!("@@{}", serde_json::json!({"id": id, "ok": t.as_ref().ok(), "erro": t.as_ref().err()}));
+        }
+    }
 
     #[test]
     fn parses_iso_durations() {

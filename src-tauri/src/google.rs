@@ -39,7 +39,7 @@ pub fn open_video(id: String) -> Result<(), String> {
     Ok(())
 }
 
-fn open_browser(url: &str) {
+pub(crate) fn open_browser(url: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
     #[cfg(not(windows))]

@@ -49,11 +49,30 @@ export const secrets = {
 
 /* ───── IA ───── */
 
-export type ProviderId = "claude" | "gemini" | "openrouter";
-export type ProviderStatus = { id: ProviderId; installed: boolean; version: string | null; has_key: boolean };
+export type ProviderId = "claude" | "antigravity" | "openrouter";
+/** ready: dá para usar agora. problem: por que ainda não dá (falta entrar, conta sem verificar). */
+export type ProviderStatus = { id: ProviderId; installed: boolean; ready: boolean; version: string | null; problem: string | null };
 
 export const aiStatus = (): Promise<ProviderStatus[]> =>
   inTauri ? invoke("ai_status") : Promise.resolve([]);
+
+/** link: página aberta no navegador, para copiar se ela travar. */
+export type ConnectStep = { text: string; link: string | null };
+
+/**
+ * Conecta uma IA sem terminal: instala o que faltar e abre a entrada no navegador, com cada passo em `onStep`.
+ * Termina quando a IA está pronta. "switch" troca de conta; "console" usa a conta de API da Anthropic.
+ */
+export async function connectAi(provider: ProviderId, how: "" | "switch" | "console", onStep: (step: ConnectStep) => void): Promise<void> {
+  if (!inTauri) throw new Error("só funciona dentro do app");
+  const off = await listen<ConnectStep>("ai-step", (e) => onStep(e.payload));
+  try {
+    await invoke("ai_connect", { provider, how });
+  } finally {
+    off();
+  }
+}
+export const cancelConnectAi = () => void (inTauri && invoke("ai_connect_cancel"));
 
 export type AiHandle = { done: Promise<string>; cancel: () => void };
 
@@ -148,6 +167,8 @@ export const youtube = {
   channelVideos: (channelId: string, limit = 15): Promise<VideoHit[]> => (inTauri ? invoke("youtube_channel_videos", { channelId, limit }) : needsApp()),
   details: (id: string): Promise<VideoDetails> => (inTauri ? invoke("youtube_details", { id }) : needsApp()),
   comments: (id: string, limit = 60): Promise<YtComment[]> => (inTauri ? invoke("youtube_comments", { id, limit }) : needsApp()),
+  /** O que é falado no vídeo, para medir e estudar; não gravar (SPEC §4.5). */
+  transcript: (id: string): Promise<{ text: string; secs: number }> => (inTauri ? invoke("youtube_transcript", { id }) : needsApp()),
   outlierMultiplier: (views: number, channelViews: number[]): Promise<number | null> =>
     inTauri ? invoke("outlier_multiplier", { input: { views, channel_views: channelViews } }) : needsApp(),
 };

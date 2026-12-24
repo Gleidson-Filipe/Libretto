@@ -330,6 +330,103 @@ pub async fn youtube_comments(id: String, limit: Option<u32>) -> Result<Vec<Comm
     Ok(parse_comments(&json))
 }
 
+/// Fala de um vídeo, só para medir e estudar (SPEC §4.5): vive na memória e não é gravada.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Transcript {
+    pub text: String,
+    /// Fim da última legenda, em segundos (0 quando a fonte não informa).
+    pub secs: u64,
+}
+
+/// O YouTube pediu "confirme que não é um robô" nesta sessão: parar de insistir com o yt-dlp.
+static BLOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Uma legenda por vez pelo yt-dlp, para não provocar o bloqueio.
+static CAPTIONS: Semaphore = Semaphore::const_new(1);
+
+/// Legenda no idioma falado: a automática primeiro (a editada por gente costuma vir limpa das hesitações).
+fn caption_url(info: &serde_json::Value) -> Option<String> {
+    let lang = info["language"].as_str().unwrap_or_default();
+    let json3 = |tracks: &serde_json::Value| tracks.as_array()?.iter().find(|t| t["ext"] == "json3")?["url"].as_str().map(String::from);
+    let auto = info["automatic_captions"].as_object();
+    let own = info["subtitles"].as_object();
+    let by = |m: Option<&serde_json::Map<String, serde_json::Value>>, ok: &dyn Fn(&str) -> bool| m?.iter().find(|(k, _)| ok(k)).and_then(|(_, t)| json3(t));
+    by(auto, &|k| k.ends_with("-orig"))
+        .or_else(|| by(auto, &|k| !lang.is_empty() && k == lang))
+        .or_else(|| by(own, &|k| !lang.is_empty() && k.starts_with(lang)))
+        .or_else(|| by(own, &|k| lang.is_empty() && k != "live_chat"))
+}
+
+/// Texto do formato json3 das legendas do YouTube.
+fn parse_json3(v: &serde_json::Value) -> Transcript {
+    let mut text = String::new();
+    let mut end = 0;
+    for e in v["events"].as_array().into_iter().flatten() {
+        let Some(segs) = e["segs"].as_array() else { continue };
+        end = end.max(num(&e["tStartMs"]) + num(&e["dDurationMs"]));
+        segs.iter().filter_map(|s| s["utf8"].as_str()).for_each(|s| text.push_str(s));
+        text.push(' ');
+    }
+    Transcript { text: tidy(&text), secs: end / 1000 }
+}
+
+/// Junta os espaços e tira as marcas de som das legendas ("[Music]", ">>").
+pub fn tidy(text: &str) -> String {
+    let mut out = String::new();
+    let mut depth = 0u32;
+    for c in text.chars() {
+        match c {
+            '[' => depth += 1,
+            ']' => depth = depth.saturating_sub(1),
+            '♪' | '>' => {}
+            _ if depth == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+async fn ytdlp_transcript(id: &str) -> Result<Transcript, String> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let _one = CAPTIONS.acquire().await.map_err(|e| e.to_string())?;
+    if BLOCKED.load(Relaxed) {
+        return Err("o YouTube pediu para confirmar que não é um robô".into());
+    }
+    let mut cmd = ytdlp();
+    cmd.args(["--dump-json", "--no-warnings", "--skip-download", "--"]);
+    cmd.arg(format!("https://www.youtube.com/watch?v={id}"));
+    let lines = run_lines(cmd, 60).await.inspect_err(|e| {
+        if e.contains("not a bot") {
+            BLOCKED.store(true, Relaxed);
+        }
+    })?;
+    let info: serde_json::Value = lines.iter().find_map(|l| serde_json::from_str(l).ok()).ok_or("vídeo não encontrado")?;
+    let url = caption_url(&info).ok_or("o vídeo não tem legenda")?;
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())?;
+    let resp = client.get(url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.without_url().to_string())?;
+    let v: serde_json::Value = resp.json().await.map_err(|e| e.without_url().to_string())?;
+    Ok(parse_json3(&v))
+}
+
+/// O que é falado no vídeo: a transcrição gratuita do Monid e, sem ela, as legendas pelo yt-dlp.
+/// Nessa ordem porque o YouTube bloqueia a página do vídeo para o yt-dlp ("confirme que não é um robô").
+#[tauri::command]
+pub async fn youtube_transcript(id: String) -> Result<Transcript, String> {
+    if !valid_video_id(&id) {
+        return Err("id de vídeo inválido".into());
+    }
+    let enough = |t: &Transcript| t.text.split_whitespace().count() >= 80;
+    let first = match crate::ytapi::monid_transcript(&id).await {
+        Ok(t) if enough(&t) => return Ok(t),
+        Ok(_) => "a transcrição veio vazia".to_string(),
+        Err(e) => e,
+    };
+    match ytdlp_transcript(&id).await {
+        Ok(t) if enough(&t) => Ok(t),
+        Ok(_) => Err(format!("Monid: {first}; yt-dlp: a legenda veio vazia")),
+        Err(e) => Err(format!("Monid: {first}; yt-dlp: {e}")),
+    }
+}
+
 /// Multiplicador de outlier: views ÷ mediana de views do canal (SPEC §4.3).
 pub fn median(mut values: Vec<u64>) -> Option<f64> {
     if values.is_empty() {
@@ -399,6 +496,17 @@ mod tests {
         let hit = parse_hit(r#"{"id":"abc","title":"T","channel":"C","channel_id":"UC1","view_count":10,"duration":60,"thumbnails":[{"url":"u"}]}"#).unwrap();
         assert_eq!(hit.views, 10);
         assert_eq!(hit.thumbnail, "u");
+    }
+
+    #[test]
+    fn reads_captions() {
+        let v = serde_json::json!({"events": [{"tStartMs": 0, "dDurationMs": 2000, "segs": [{"utf8": "so um"}, {"utf8": " [Music]"}]}, {"tStartMs": 2000}, {"tStartMs": 2500, "dDurationMs": 1500, "segs": [{"utf8": "\nI mean"}]}]});
+        assert_eq!(parse_json3(&v), Transcript { text: "so um I mean".into(), secs: 4 });
+        let t = |u: &str| serde_json::json!([{"ext": "vtt", "url": "x"}, {"ext": "json3", "url": u}]);
+        let info = serde_json::json!({"language": "en", "automatic_captions": {"en": t("a"), "en-orig": t("b")}, "subtitles": {"en-US": t("c")}});
+        assert_eq!(caption_url(&info), Some("b".into()));
+        let info = serde_json::json!({"language": "en", "automatic_captions": {}, "subtitles": {"en-US": t("c")}});
+        assert_eq!(caption_url(&info), Some("c".into()));
     }
 
     #[test]

@@ -23,13 +23,16 @@ const claudeIds: Record<string, string> = {
 };
 
 /** Modelo do OpenRouter quando o usuário não escolheu outro (Ajustes ainda não tem esse seletor). */
-const OPENROUTER_DEFAULT = "anthropic/claude-sonnet-5-5";
+const OPENROUTER_DEFAULT = "anthropic/claude-sonnet-5.5";
 
 export function resolveAi(task: TaskId): { provider: ProviderId; model?: string } {
-  const main = stored<ProviderId>("libretto.settings.aiMain", "claude");
-  const tasks = stored<Record<string, string>>("libretto.settings.aiTasks", {});
-  const choice = tasks[task];
-  const provider = (choice && choice !== "principal" ? choice : main) as ProviderId;
+  const choice = stored<Record<string, string>>("libretto.settings.aiTasks", {})[task];
+  return choice && choice !== "principal" ? withModel(choice as ProviderId) : resolveMain();
+}
+
+const resolveMain = () => withModel(stored<ProviderId>("libretto.settings.aiMain", "claude"));
+
+function withModel(provider: ProviderId): { provider: ProviderId; model?: string } {
   if (provider === "claude") {
     const label = stored<string>("libretto.settings.claudeModel", "Claude Opus 5.5");
     return { provider, model: claudeIds[label] };
@@ -37,6 +40,18 @@ export function resolveAi(task: TaskId): { provider: ProviderId; model?: string 
   if (provider === "openrouter") return { provider, model: OPENROUTER_DEFAULT };
   return { provider };
 }
+
+/** A IA não está conectada nesta máquina (sem instalar, sem entrar, sem chave ou com a conta por verificar). */
+export const NOT_CONNECTED = /não achei o (Antigravity|Claude Code)|falta entrar no |Antigravity pediu para verificar|falta a chave do OpenRouter/;
+
+/** O Google encerrou o Gemini CLI (2026): as escolhas antigas passam para o Antigravity CLI. */
+function migrateGemini() {
+  for (const key of ["libretto.settings.aiMain", "libretto.settings.aiTasks"]) {
+    const raw = localStorage.getItem(key);
+    if (raw?.includes('"gemini"')) localStorage.setItem(key, raw.replaceAll('"gemini"', '"antigravity"'));
+  }
+}
+migrateGemini();
 
 /**
  * Pede texto à IA da tarefa, em streaming. `onChunk` recebe o texto acumulado até agora.
@@ -47,8 +62,25 @@ export function runAi(
   opts: { system?: string; prompt: string },
   onChunk?: (fullText: string) => void,
 ): AiHandle {
-  const { provider, model } = resolveAi(task);
-  return aiComplete({ provider, model, system: opts.system, prompt: opts.prompt }, (_t, full) => onChunk?.(full));
+  const start = (ai: ReturnType<typeof resolveAi>) => aiComplete({ ...ai, system: opts.system, prompt: opts.prompt }, (_t, full) => onChunk?.(full));
+  const chosen = resolveAi(task);
+  const main = resolveMain();
+  let cancelled = false;
+  let current = start(chosen);
+  const done = current.done.catch((e) => {
+    const message = e instanceof Error ? e.message : String(e);
+    // IA ainda não conectada numa tarefa: ela segue com a IA principal.
+    if (cancelled || !NOT_CONNECTED.test(message) || main.provider === chosen.provider) throw e;
+    current = start(main);
+    return current.done;
+  });
+  return {
+    done,
+    cancel: () => {
+      cancelled = true;
+      current.cancel();
+    },
+  };
 }
 
 /** Extrai JSON da resposta da IA (aceita cerca de código e texto em volta). */

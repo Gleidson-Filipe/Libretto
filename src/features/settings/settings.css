@@ -823,6 +823,44 @@
   height: 12px;
 }
 
+/* Ações do cartão: conectar, cancelar, trocar de conta */
+.st-provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-provider-actions .st-ghost {
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+/* Primeira abertura: "Conecte a sua IA", centrada na janela */
+.main.st-setup {
+  gap: 24px;
+  padding: 24px;
+}
+
+.st-setup > * {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+}
+
+.st-setup > :first-child {
+  margin-top: auto;
+}
+
+.st-setup > :last-child {
+  margin-top: 0;
+  margin-bottom: auto;
+}
+
+.st-setup .st-provider {
+  min-height: 260px;
+}
+
 /* "Principal": padding [4,2], gap 8, ícone 15 */
 .st-principal {
   display: flex;

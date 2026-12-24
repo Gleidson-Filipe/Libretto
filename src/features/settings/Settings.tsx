@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode, type SVGProps } from "react";
 import { Choice, type Option } from "../../components/Choice";
 import {
   UsersRound, Sparkles, Library, SunMoon, Keyboard, Plus, Pencil, Copy, Trash2, Music2, Info, Languages, ChevronDown,
-  Link, ArrowRight, Terminal, Sparkle, Route as RouteIcon, CircleCheck, TriangleAlert, CircleDashed, CircleDot, Circle,
-  RefreshCw, KeyRound, Lock, ExternalLink, CircleOff, Sun, Moon, Monitor, Search, RotateCcw, ArrowLeft, ArrowUp, ArrowDown,
+  Link, ArrowRight, CircleCheck, TriangleAlert, CircleDot, Circle,
+  RefreshCw, KeyRound, Lock, CircleOff, Sun, Moon, Monitor, Search, RotateCcw, ArrowLeft, ArrowUp, ArrowDown,
   X, type LucideIcon,
 } from "lucide-react";
 import type { ScreenProps, SettingsSection } from "../../app/route";
@@ -21,27 +21,14 @@ import "./settings.css";
 
 /* ---------- Persistência (localStorage por enquanto; o backend vem depois) ---------- */
 
-import { aiStatus, secrets, type Connector } from "../../lib/backend";
+import { secrets, type Connector } from "../../lib/backend";
+import { AiProviders, useAiProviders } from "./AiProviders";
+import { useStored } from "./stored";
 import { checkSource, readerLocal, deleteConnector, connectorDocs, tryConnector, listConnectors, saveConnector, sourceUsage, onUsage, googleConnected, googleConnect, type Usage } from "../../lib/connectors";
-import { runAi, parseJson } from "../../lib/ai";
+import { parseJson, runAi } from "../../lib/ai";
 import { applyReadingPrefs } from "./prefs";
 import { comboOf } from "../../lib/shortcuts";
 import { deleteProfile, lastUseLabel, saveProfiles, setActiveProfile, useProfiles } from "../../lib/profile";
-
-function useStored<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw === null ? initial : (JSON.parse(raw) as T);
-    } catch {
-      return initial;
-    }
-  });
-  useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(value));
-  }, [key, value]);
-  return [value, setValue];
-}
 
 /* ---------- Ícones de marca que saíram do lucide-react (mesmo traço do lucide) ---------- */
 
@@ -527,103 +514,27 @@ function AddInput({ placeholder, onDone }: { placeholder: string; onDone: (v: st
 /* ---------- Inteligência artificial ---------- */
 
 function AiView() {
-  const [main, setMain] = useStored<ProviderId>("libretto.settings.aiMain", "claude");
+  const ai = useAiProviders();
+  const { main, ready } = ai;
   const [model, setModel] = useStored("libretto.settings.claudeModel", claudeModels[0]);
   const [taskAi, setTaskAi] = useStored<Record<TaskId, TaskChoice>>("libretto.settings.aiTasks", tasksSeed);
-  /* Detecção real das CLIs; fora do app (navegador) fica o estado de exemplo do pen. */
-  const [found, setFound] = useState<Awaited<ReturnType<typeof aiStatus>>>([]);
-  const detect = () => void aiStatus().then(setFound);
-  useEffect(detect, []);
-  const provider = (id: ProviderId) => found.find((x) => x.id === id);
-  const claudeOk = provider("claude")?.installed ?? true;
-  const geminiOk = provider("gemini")?.installed ?? false;
-  const [hasKey, setHasKey] = useState(false);
-  useEffect(() => void secrets.has("openrouter").then(setHasKey), []);
-  /* A chave fica só na memória desta tela; no backend vai para o cofre do Windows. Nunca vai para o localStorage. */
-  const [orKey, setOrKey] = useState("");
-
-  const ready: Record<ProviderId, boolean> = { claude: claudeOk, gemini: geminiOk, openrouter: hasKey };
-  const saveKey = () => {
-    if (!orKey.trim()) return;
-    void secrets.set("openrouter", orKey.trim()).then(() => {
-      setHasKey(true);
-      setOrKey("");
-    });
-  };
   const taskOptions = [
     { v: "principal", label: `Principal (${providerName[main]})` },
-    ...(["claude", "gemini", "openrouter"] as ProviderId[]).map((p) => ({ v: p, label: providerName[p] })),
+    ...(["claude", "antigravity", "openrouter"] as ProviderId[]).map((p) => ({ v: p, label: providerName[p] })),
   ];
-
-  function principal(p: ProviderId) {
-    const on = main === p;
-    return (
-      <button type="button" className={on ? "st-principal on" : "st-principal"} aria-pressed={on} onClick={() => setMain(p)}>
-        {on ? <CircleDot /> : <Circle />}
-        {on ? "IA principal" : "Usar como principal"}
-      </button>
-    );
-  }
 
   return (
     <>
       <Header title="Inteligência artificial" sub="O Libretto usa a IA que você já tem. As chaves ficam guardadas no cofre do Windows, nunca em arquivo." />
-      <div className="st-providers">
-        <section className={main === "claude" ? "st-card st-provider active" : "st-card st-provider"}>
-          <ProviderHead icon={Terminal} name="Claude Code" sub="usa a sua assinatura do Claude" />
-          {claudeOk ? <Status tone="ok" text="Instalado" /> : <Status tone="off" text="Não encontrado" />}
-          <span className="st-small-label">Modelo padrão</span>
-          <SelectBox value={model} label="Modelo padrão" options={claudeModels.map((m) => ({ v: m, label: m }))} onChange={setModel} />
-          <span className="st-detected">{provider("claude")?.version ?? "Detectado em C:\\Users\\…\\claude.exe"}</span>
-          <span className="spacer" />
-          {principal("claude")}
-        </section>
-
-        <section className={main === "gemini" ? "st-card st-provider active" : "st-card st-provider"}>
-          <ProviderHead icon={Sparkle} name="Gemini CLI" sub="usa a sua conta Google" />
-          {geminiOk ? (
-            <Status tone="ok" text="Instalado" />
-          ) : (
-            <>
-              <Status tone="warn" text="Não encontrado" />
-              <span className="st-run">Abra o terminal e rode:</span>
-              <div className="st-command">
-                <code>gemini auth login</code>
-                <button type="button" aria-label="Copiar comando" title="Copiar" onClick={() => navigator.clipboard?.writeText("gemini auth login")}>
-                  <Copy />
-                </button>
-              </div>
-              <div>
-                <Button size="head" icon={<RefreshCw />} onClick={detect}>
-                  Já entrei, verificar
-                </Button>
-              </div>
-            </>
-          )}
-          <span className="spacer" />
-          {principal("gemini")}
-        </section>
-
-        <section className={main === "openrouter" ? "st-card st-provider active" : "st-card st-provider"}>
-          <ProviderHead icon={RouteIcon} name="OpenRouter" sub="vários modelos, com a sua chave" />
-          {ready.openrouter ? <Status tone="ok" text="Chave no cofre" /> : <Status tone="off" text="Não configurado" />}
-          <span className="st-small-label">Chave da API</span>
-          <label className="st-select key">
-            <KeyRound />
-            <input type="password" autoComplete="off" spellCheck={false} value={orKey} placeholder="sk-or-…" aria-label="Chave da API do OpenRouter" onChange={(e) => setOrKey(e.target.value)} onBlur={saveKey} onKeyDown={(e) => e.key === "Enter" && saveKey()} />
-          </label>
-          <span className="st-vault">
-            <Lock />
-            guardada no cofre do Windows
-          </span>
-          <a className="st-ext" href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
-            Criar uma chave no OpenRouter
-            <ExternalLink />
-          </a>
-          <span className="spacer" />
-          {principal("openrouter")}
-        </section>
-      </div>
+      <AiProviders
+        ai={ai}
+        claudeModel={
+          <>
+            <span className="st-small-label">Modelo padrão</span>
+            <SelectBox value={model} label="Modelo padrão" options={claudeModels.map((m) => ({ v: m, label: m }))} onChange={setModel} />
+          </>
+        }
+      />
 
       <Note>A IA principal faz tudo por padrão. Abaixo dá para escolher uma IA diferente por tarefa (pesquisa, escrita, revisão, design da apresentação).</Note>
 
@@ -638,10 +549,10 @@ function AiView() {
           return (
             <div key={t.id} className="st-task">
               <span className="st-task-label">{t.label}</span>
-              {!ready[provider] && (
+              {ai.checked && !ready[provider] && (
                 <span className="st-task-warn">
                   <TriangleAlert />
-                  {provider === "gemini" ? "falta entrar no Gemini" : "falta a chave do OpenRouter"}
+                  {provider === main ? `falta conectar: ${providerName[provider]}` : `${providerName[provider]} ainda não conectado: usa a principal`}
                 </span>
               )}
               <SelectBox small value={choice} label={t.label} options={taskOptions} onChange={(v) => setTaskAi((p) => ({ ...p, [t.id]: v as TaskChoice }))} />
@@ -652,36 +563,12 @@ function AiView() {
 
       <span className="spacer" />
       <footer className="st-foot">
-        <button type="button" className="st-ghost" onClick={detect}>
+        <button type="button" className="st-ghost" onClick={ai.detect}>
           <RefreshCw />
           Verificar de novo
         </button>
       </footer>
     </>
-  );
-}
-
-function ProviderHead({ icon: Icon, name, sub }: { icon: LucideIcon; name: string; sub: string }) {
-  return (
-    <div className="st-provider-head">
-      <span className="st-logo">
-        <Icon />
-      </span>
-      <div>
-        <h2 className="st-h2">{name}</h2>
-        <span className="st-provider-sub">{sub}</span>
-      </div>
-    </div>
-  );
-}
-
-function Status({ tone, text }: { tone: "ok" | "warn" | "off"; text: string }) {
-  const Icon = tone === "ok" ? CircleCheck : tone === "warn" ? TriangleAlert : CircleDashed;
-  return (
-    <div className={`st-status ${tone}`}>
-      <Icon />
-      {text}
-    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-//! Provedores de IA (SPEC §4.13, §6.2): Claude Code CLI, Gemini CLI e OpenRouter.
+//! Provedores de IA (SPEC §4.13, §6.2): Claude Code CLI, Antigravity CLI (`agy`) e OpenRouter.
 //! Cada pedido tem um id; o texto chega por eventos `ai-chunk` e termina em `ai-done`
 //! (ou `ai-error`). Qualquer pedido pode ser cancelado com `ai_cancel`, que encerra a árvore
 //! de processos inteira. Todo pedido tem timeout de inatividade.
@@ -17,7 +17,7 @@ use std::{
 };
 use tauri::{async_runtime::JoinHandle, AppHandle, Emitter, Manager, State};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     process::{Child, Command},
 };
 
@@ -41,7 +41,7 @@ pub struct Running(Mutex<HashMap<String, Entry>>);
 #[serde(rename_all = "camelCase")]
 pub struct AiRequest {
     pub id: String,
-    /// "claude" | "gemini" | "openrouter"
+    /// "claude" | "antigravity" | "openrouter"
     pub provider: String,
     pub model: Option<String>,
     pub system: Option<String>,
@@ -65,14 +65,33 @@ struct Failure {
     message: String,
 }
 
-fn cli_name(provider: &str) -> &'static str {
-    // No Windows as CLIs instaladas pelo npm são .cmd.
-    match (provider, cfg!(windows)) {
-        ("claude", true) => "claude.cmd",
-        ("claude", false) => "claude",
-        ("gemini", true) => "gemini.cmd",
-        _ => "gemini",
+/// O Claude Code pode ser .exe (instalador oficial) ou .cmd (npm). A pasta do instalador oficial entra
+/// na conta mesmo fora do PATH.
+pub(crate) fn claude_cli() -> PathBuf {
+    if !cfg!(windows) {
+        return "claude".into();
     }
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    dirs.extend(std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join(".local").join("bin")));
+    find_claude(&dirs).unwrap_or_else(|| "claude.cmd".into())
+}
+
+fn find_claude(dirs: &[PathBuf]) -> Option<PathBuf> {
+    dirs.iter().flat_map(|d| ["claude.exe", "claude.cmd"].map(|f| d.join(f))).find(|p| p.is_file())
+}
+
+/// Resposta de `claude auth status` (JSON): por que ainda não dá para usar, se for o caso.
+pub(crate) fn claude_problem(status: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(status).ok()?;
+    (v["loggedIn"] == false).then(|| "falta entrar no Claude Code".into())
+}
+
+/// O instalador do Antigravity põe o `agy` nesta pasta; o PATH pode ainda não ter sido recarregado.
+pub(crate) fn agy_cli() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join("agy").join("bin").join("agy.exe"))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| "agy".into())
 }
 
 /// Modelo vindo da interface: só caracteres de nome de modelo e nunca começando com '-'.
@@ -91,8 +110,8 @@ fn model_of(req: &AiRequest) -> Result<Option<&str>, String> {
     }
 }
 
-/// Pasta neutra: as CLIs não carregam CLAUDE.md/GEMINI.md de nenhum projeto.
-fn neutral_dir() -> PathBuf {
+/// Pasta neutra: as CLIs não carregam CLAUDE.md/AGENTS.md de nenhum projeto.
+pub(crate) fn neutral_dir() -> PathBuf {
     let dir = std::env::temp_dir().join("libretto-ai");
     let _ = std::fs::create_dir_all(&dir);
     dir
@@ -103,30 +122,44 @@ pub struct ProviderStatus {
     id: &'static str,
     installed: bool,
     version: Option<String>,
-    /// Só OpenRouter: existe chave no cofre?
-    has_key: bool,
+    /// Por que não dá para usar ainda (falta entrar, conta sem verificar...).
+    problem: Option<String>,
+    /// Dá para usar agora.
+    ready: bool,
+}
+
+/// Roda a CLI por pouco tempo e devolve (deu certo, stdout, stderr); `None` se não estiver instalada.
+pub(crate) async fn probe(program: impl AsRef<std::ffi::OsStr>, args: &[&str]) -> Option<(bool, String, String)> {
+    let mut cmd = Command::new(program);
+    cmd.args(args).current_dir(neutral_dir()).stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null()).kill_on_drop(true);
+    quiet(&mut cmd);
+    let o = tokio::time::timeout(Duration::from_secs(20), cmd.output()).await.ok()?.ok()?;
+    let text = |b: &[u8]| String::from_utf8_lossy(b).trim().to_string();
+    Some((o.status.success(), text(&o.stdout), text(&o.stderr)))
 }
 
 #[tauri::command]
 pub async fn ai_status() -> Vec<ProviderStatus> {
-    let mut out = Vec::new();
-    for id in ["claude", "gemini"] {
-        let mut cmd = Command::new(cli_name(id));
-        cmd.arg("--version")
-            .current_dir(neutral_dir())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .stdin(Stdio::null())
-            .kill_on_drop(true);
-        quiet(&mut cmd);
-        let version = match tokio::time::timeout(Duration::from_secs(15), cmd.output()).await {
-            Ok(Ok(o)) if o.status.success() => Some(String::from_utf8_lossy(&o.stdout).trim().to_string()),
-            _ => None,
-        };
-        out.push(ProviderStatus { id: if id == "claude" { "claude" } else { "gemini" }, installed: version.is_some(), version, has_key: false });
-    }
-    out.push(ProviderStatus { id: "openrouter", installed: true, version: None, has_key: secrets::get("openrouter").is_some() });
-    out
+    // `agy models` não gasta cota e só responde com a conta liberada.
+    let (claude, login, agy, account) = tokio::join!(
+        probe(claude_cli(), &["--version"]),
+        probe(claude_cli(), &["auth", "status"]),
+        probe(agy_cli(), &["--version"]),
+        probe(agy_cli(), &["models"])
+    );
+    let version = |p: Option<(bool, String, String)>| p.filter(|(ok, ..)| *ok).map(|(_, out, _)| out);
+    let (claude, agy) = (version(claude), version(agy));
+    let problem = agy.is_some().then_some(()).and_then(|_| match account {
+        Some((true, ..)) => None,
+        Some((_, out, err)) => Some(agy_error(&format!("{err}\n{out}"))),
+        None => Some("o Antigravity não respondeu".into()),
+    });
+    let login = login.and_then(|(_, out, _)| claude_problem(&out));
+    vec![
+        ProviderStatus { id: "claude", installed: claude.is_some(), ready: claude.is_some() && login.is_none(), version: claude, problem: login },
+        ProviderStatus { id: "antigravity", installed: agy.is_some(), ready: agy.is_some() && problem.is_none(), version: agy, problem },
+        ProviderStatus { id: "openrouter", installed: true, ready: secrets::get("openrouter").is_some(), version: None, problem: None },
+    ]
 }
 
 #[tauri::command]
@@ -142,7 +175,7 @@ pub fn ai_start(app: AppHandle, running: State<'_, Running>, req: AiRequest) -> 
         let _ = wait.await;
         let result = match req.provider.as_str() {
             "claude" => run_claude(&app2, &req, &pid_task).await,
-            "gemini" => run_gemini(&app2, &req, &pid_task).await,
+            "antigravity" => run_antigravity(&app2, &req, &pid_task).await,
             "openrouter" => run_openrouter(&app2, &req).await,
             other => Err(format!("provedor desconhecido: {other}")),
         };
@@ -193,7 +226,9 @@ fn claude_delta(line: &str) -> Option<String> {
 fn claude_error(line: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(line).ok()?;
     if v["type"] == "result" && v["is_error"] == true {
-        return Some(v["result"].as_str().unwrap_or("o Claude Code devolveu um erro").to_string());
+        let text = v["result"].as_str().unwrap_or("o Claude Code devolveu um erro");
+        // "Not logged in · Please run /login": quem usa o Libretto conecta por um botão.
+        return Some(if text.contains("/login") { "falta entrar no Claude Code".into() } else { text.to_string() });
     }
     None
 }
@@ -216,7 +251,7 @@ async fn finish(mut child: Child, stderr_task: tokio::task::JoinHandle<String>, 
 
 async fn run_claude(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result<(), String> {
     let model = model_of(req)?;
-    let mut cmd = Command::new(cli_name("claude"));
+    let mut cmd = Command::new(claude_cli());
     // Chamada enxuta: sem ferramentas, sem MCPs, sem configuração do usuário, sem sessão salva.
     cmd.args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .args(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"]);
@@ -240,7 +275,7 @@ async fn run_claude(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result
     quiet(&mut cmd);
 
     let result = async {
-        let mut child = cmd.spawn().map_err(|e| format!("não achei o Claude Code CLI ({e}). Instale e entre com `claude`."))?;
+        let mut child = cmd.spawn().map_err(|e| format!("não achei o Claude Code nesta máquina ({e})"))?;
         pid.store(child.id().unwrap_or(0), Ordering::SeqCst);
         let mut stdin = child.stdin.take().ok_or("sem stdin")?;
         stdin.write_all(req.prompt.as_bytes()).await.map_err(|e| e.to_string())?;
@@ -280,84 +315,138 @@ async fn run_claude(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result
     result
 }
 
-async fn run_gemini(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result<(), String> {
+/// Pasta de um pedido ao Antigravity, com o agente do Libretto; some no fim ou se o pedido for cancelado.
+struct AgyDir(PathBuf);
+
+impl Drop for AgyDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// O `agy` é um agente de código. Este arquivo troca as instruções dele pelas nossas e tira todas as
+/// ferramentas: o pedido leva texto da web, que não pode virar comando.
+fn agy_dir(id: &str, system: &str) -> Result<AgyDir, String> {
+    let safe: String = id.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let dir = AgyDir(neutral_dir().join(format!("agy-{safe}")));
+    let agents = dir.0.join(".agents").join("agents");
+    let body = format!(
+        "---\nname: libretto\ndescription: Escreve e revisa para o Libretto\ntools: []\nexcludeDefaultComponents: true\nmainAgent: true\nsubagent: false\ncommandExecutionPolicy: \"off\"\n---\n\n{system}\n"
+    );
+    std::fs::create_dir_all(&agents)
+        .and_then(|_| std::fs::write(agents.join("libretto.md"), body))
+        .map_err(|e| format!("não consegui preparar o pedido: {e}"))?;
+    Ok(dir)
+}
+
+/// Troca as mensagens do `agy` por frases curtas (o frontend reconhece as de conta para usar a IA principal).
+pub(crate) fn agy_error(raw: &str) -> String {
+    let m = raw.to_lowercase();
+    if m.contains("eligib") {
+        "o Antigravity pediu para verificar a sua conta do Google".into()
+    } else if m.contains("authentication required") || m.contains("not logged in") || m.contains("sign in") {
+        "falta entrar no Antigravity".into()
+    } else if m.contains("flags provided but not defined") {
+        "o Antigravity está desatualizado; ele se atualiza sozinho, tente de novo em alguns minutos".into()
+    } else if m.contains("resource_exhausted") || m.contains("quota") {
+        "a cota do Antigravity acabou por enquanto".into()
+    } else {
+        let line = raw.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("encerrou com erro");
+        format!("o Antigravity respondeu: {}", line.chars().take(200).collect::<String>())
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum AgyEvent {
+    Text(String),
+    /// Fim do pedido: texto inteiro ou erro.
+    End(Result<String, String>),
+    /// O agente do Libretto não foi carregado: há ferramentas ligadas.
+    Unsafe,
+}
+
+/// Uma linha do `stream-json` do `agy`.
+fn agy_event(line: &str) -> Option<AgyEvent> {
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    match v["event"].as_str()? {
+        "init" => {
+            let acts = |t: &str| ["command", "write", "edit", "url", "browser", "file"].iter().any(|k| t.contains(k));
+            v["init"]["tools"].as_array()?.iter().filter_map(|t| t.as_str()).any(acts).then_some(AgyEvent::Unsafe)
+        }
+        "step_update" if v["step_update"]["step_type"] == "agent_response" => {
+            v["step_update"]["text_delta"].as_str().filter(|t| !t.is_empty()).map(|t| AgyEvent::Text(t.into()))
+        }
+        "result" => {
+            let r = &v["result"];
+            Some(AgyEvent::End(if r["status"] == "SUCCESS" {
+                Ok(r["response"].as_str().unwrap_or_default().into())
+            } else {
+                Err(agy_error(r["error"].as_str().unwrap_or_default()))
+            }))
+        }
+        _ => None,
+    }
+}
+
+async fn run_antigravity(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result<(), String> {
     let model = model_of(req)?;
-    let mut cmd = Command::new(cli_name("gemini"));
-    cmd.args(["-p", "Siga as instruções recebidas na entrada.", "-o", "text"]);
+    let system = req.system.as_deref().filter(|s| !s.is_empty()).unwrap_or("Responda ao pedido, sem comentários.");
+    let dir = agy_dir(&req.id, system)?;
+    let mut cmd = Command::new(agy_cli());
+    // Servidor embutido: cancelar encerra tudo, sem deixar o pedido rodando num servidor compartilhado.
+    cmd.args(["--agent", "libretto", "--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands", "--no-server"]);
     if let Some(m) = model {
         cmd.arg(format!("--model={m}"));
     }
-    cmd.current_dir(neutral_dir()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    cmd.current_dir(&dir.0).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     quiet(&mut cmd);
-    let mut child = cmd.spawn().map_err(|e| format!("não achei o Gemini CLI ({e}). Instale e entre com `gemini`."))?;
+    let mut child = cmd.spawn().map_err(|_| "não achei o Antigravity CLI nesta máquina".to_string())?;
     pid.store(child.id().unwrap_or(0), Ordering::SeqCst);
-    let mut stdin = child.stdin.take().ok_or("sem stdin")?;
-    let full = match req.system.as_deref().filter(|s| !s.is_empty()) {
-        Some(s) => format!("{s}\n\n{}", req.prompt),
-        None => req.prompt.clone(),
-    };
-    stdin.write_all(full.as_bytes()).await.map_err(|e| e.to_string())?;
-    drop(stdin);
     let stderr_task = tokio::spawn(drain_tail(child.stderr.take().ok_or("sem stderr")?, 4000));
+    let mut out = BufReader::new(child.stdout.take().ok_or("sem stdout")?);
+    // Se ele sair antes de ler (conta sem verificar), a escrita falha: o motivo vem no `result` ou no stderr.
+    let mut stdin = child.stdin.take().ok_or("sem stdin")?;
+    let message = format!("{}\n", serde_json::json!({"event": "user", "message": {"content": req.prompt}}));
+    let writer = tokio::spawn(async move {
+        let _ = stdin.write_all(message.as_bytes()).await;
+    });
 
-    let mut out = child.stdout.take().ok_or("sem stdout")?;
-    let mut buf = vec![0u8; 4096];
-    let mut pending: Vec<u8> = Vec::new();
+    let mut buf = Vec::new();
+    let mut sent = false;
+    let mut end = None;
     loop {
-        let n = match tokio::time::timeout(IDLE, out.read(&mut buf)).await {
-            Ok(r) => r.map_err(|e| e.to_string())?,
-            Err(_) => {
-                kill_tree(pid.load(Ordering::SeqCst));
-                return Err("o Gemini ficou parado por tempo demais (3 min sem resposta)".into());
-            }
-        };
-        if n == 0 {
-            break;
-        }
-        pending.extend_from_slice(&buf[..n]);
-        emit_valid_utf8(app, &req.id, &mut pending, false);
-    }
-    emit_valid_utf8(app, &req.id, &mut pending, true);
-    let (ok, stderr) = finish(child, stderr_task, pid).await?;
-    if ok {
-        Ok(())
-    } else {
-        Err(if stderr.is_empty() { "o Gemini CLI encerrou com erro".into() } else { stderr })
-    }
-}
-
-/// Emite o que já é UTF-8 completo. Byte inválido no meio vira U+FFFD; byte cortado no fim espera o próximo bloco.
-fn emit_valid_utf8(app: &AppHandle, id: &str, pending: &mut Vec<u8>, flush: bool) {
-    let (text, rest) = split_utf8(pending, flush);
-    *pending = rest;
-    emit_chunk(app, id, &text);
-}
-
-fn split_utf8(bytes: &[u8], flush: bool) -> (String, Vec<u8>) {
-    let mut out = String::new();
-    let mut rest = bytes;
-    loop {
-        match std::str::from_utf8(rest) {
-            Ok(s) => {
-                out.push_str(s);
-                return (out, Vec::new());
-            }
-            Err(e) => {
-                let valid = e.valid_up_to();
-                out.push_str(std::str::from_utf8(&rest[..valid]).unwrap_or_default());
-                match e.error_len() {
-                    Some(len) => {
-                        out.push('\u{fffd}');
-                        rest = &rest[valid + len..];
-                    }
-                    None if flush => {
-                        out.push('\u{fffd}');
-                        return (out, Vec::new());
-                    }
-                    None => return (out, rest[valid..].to_vec()),
+        match read_line(&mut out, &mut buf).await {
+            Ok(Some(line)) => match agy_event(&line) {
+                Some(AgyEvent::Text(t)) => {
+                    sent = true;
+                    emit_chunk(app, &req.id, &t);
                 }
+                Some(AgyEvent::End(r)) => end = Some(r),
+                Some(AgyEvent::Unsafe) => {
+                    kill_tree(pid.load(Ordering::SeqCst));
+                    return Err("o Antigravity abriu com ferramentas ligadas; parei por segurança".into());
+                }
+                None => {}
+            },
+            Ok(None) => break,
+            Err(e) => {
+                kill_tree(pid.load(Ordering::SeqCst));
+                return Err(e);
             }
         }
+    }
+    let _ = writer.await;
+    let (_, stderr) = finish(child, stderr_task, pid).await?;
+    match end {
+        Some(Ok(text)) if !sent && text.trim().is_empty() => Err("o Antigravity devolveu uma resposta vazia".into()),
+        Some(Ok(text)) => {
+            if !sent {
+                emit_chunk(app, &req.id, &text);
+            }
+            Ok(())
+        }
+        Some(Err(e)) => Err(e),
+        None => Err(agy_error(&stderr)),
     }
 }
 
@@ -453,18 +542,24 @@ mod tests {
     }
 
     #[test]
-    fn splits_utf8_across_chunks() {
-        let bytes = "ação".as_bytes();
-        // corta no meio do "ç" (2 bytes)
-        let (text, rest) = split_utf8(&bytes[..2], false);
-        assert_eq!(text, "a");
-        assert_eq!(rest, vec![bytes[1]]);
-        let mut joined = rest;
-        joined.extend_from_slice(&bytes[2..]);
-        assert_eq!(split_utf8(&joined, false).0, "ção");
-        // byte inválido no meio vira U+FFFD sem travar o resto
-        assert_eq!(split_utf8(b"a\xffb", false).0, "a\u{fffd}b");
-        // byte cortado no fim, na hora do flush
-        assert_eq!(split_utf8(&bytes[..2], true).0, "a\u{fffd}");
+    fn parses_agy_events() {
+        let delta = r#"{"event":"step_update","step_update":{"step_type":"agent_response","state":"ACTIVE","text_delta":"ação"}}"#;
+        assert_eq!(agy_event(delta), Some(AgyEvent::Text("ação".into())));
+        assert_eq!(agy_event(r#"{"event":"step_update","step_update":{"step_type":"user_input","state":"DONE"}}"#), None);
+        assert_eq!(agy_event(r#"{"event":"result","result":{"status":"SUCCESS","response":"oi"}}"#), Some(AgyEvent::End(Ok("oi".into()))));
+        let blocked = r#"{"event":"result","result":{"status":"ERROR","response":"","error":"Eligibility check failed: Verify your account"}}"#;
+        assert_eq!(agy_event(blocked), Some(AgyEvent::End(Err("o Antigravity pediu para verificar a sua conta do Google".into()))));
+        assert_eq!(agy_event(r#"{"event":"init","init":{"tools":["run_command"]}}"#), Some(AgyEvent::Unsafe));
+        assert_eq!(agy_event(r#"{"event":"init","init":{"tools":[]}}"#), None);
+    }
+
+    #[test]
+    fn agy_dir_is_removed() {
+        let path = {
+            let d = agy_dir("teste-1", "# Regra").unwrap();
+            assert!(std::fs::read_to_string(d.0.join(".agents/agents/libretto.md")).unwrap().contains("tools: []"));
+            d.0.clone()
+        };
+        assert!(!path.exists());
     }
 }

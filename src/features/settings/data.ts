@@ -93,11 +93,11 @@ export const languages = ([
 
 /* ---------- Inteligência artificial ---------- */
 
-export type ProviderId = "claude" | "gemini" | "openrouter";
+export type ProviderId = "claude" | "antigravity" | "openrouter";
 
 export const providerName: Record<ProviderId, string> = {
   claude: "Claude Code",
-  gemini: "Gemini CLI",
+  antigravity: "Antigravity CLI",
   openrouter: "OpenRouter",
 };
 
@@ -118,7 +118,7 @@ export type TaskChoice = "principal" | ProviderId;
 export const tasksSeed: Record<TaskId, TaskChoice> = {
   busca: "principal",
   escrita: "principal",
-  revisores: "gemini",
+  revisores: "principal",
   design: "principal",
 };
 

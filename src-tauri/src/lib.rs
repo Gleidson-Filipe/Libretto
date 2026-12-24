@@ -1,4 +1,5 @@
 mod ai;
+mod connect;
 mod db;
 mod google;
 mod proc;
@@ -85,6 +86,8 @@ pub fn run() {
       ai::ai_status,
       ai::ai_start,
       ai::ai_cancel,
+      connect::ai_connect,
+      connect::ai_connect_cancel,
       youtube::youtube_search,
       ytapi::yt_api_ready,
       ytapi::yt_videos,
@@ -95,6 +98,7 @@ pub fn run() {
       youtube::youtube_channel_videos,
       youtube::youtube_details,
       youtube::youtube_comments,
+      youtube::youtube_transcript,
       youtube::outlier_multiplier,
       research::research_search,
       research::connector_test,

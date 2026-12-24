@@ -19,6 +19,7 @@ const Research = lazy(() => import("./features/research/Research"));
 const Script = lazy(() => import("./features/script/Script"));
 const Topics = lazy(() => import("./features/guide/Topics"));
 const Settings = lazy(() => import("./features/settings/Settings"));
+const AiSetup = lazy(() => import("./features/settings/AiSetup"));
 
 const stepScreens: Record<ProjectStep, ComponentType<ScreenProps>> = {
   briefing: Briefing,
@@ -76,6 +77,10 @@ export function App() {
     else setLocked(null);
   }, [noProfile]);
 
+  /** Primeira abertura: antes do primeiro perfil, conectar uma IA (`?ver=…conectar` abre para revisar). */
+  const [aiSetupDone, setAiSetupDone] = useState(() => localStorage.getItem("libretto.aiSetupDone") === "1");
+  const aiSetup = !aiSetupDone && (noProfile || ver.includes("conectar"));
+
   /** Aviso flutuante ao lado da tecla bloqueada: some sozinho em 5 s. */
   const [locked, setLocked] = useState<{ top: number } | null>(null);
   const lockTimer = useRef(0);
@@ -132,6 +137,7 @@ export function App() {
   /* Atalhos gerais (Ajustes › Atalhos). A ref guarda o estado atual para o ouvinte único. */
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keysRef.current = (e: KeyboardEvent) => {
+    if (aiSetup) return;
     if (route.area === "ajustes" && route.section === "atalhos") return; // capturando combinações
     const typing = isTyping(e);
     if (!typing && hit(e, "painel")) {
@@ -211,8 +217,8 @@ export function App() {
         <span className="brand" data-tauri-drag-region>
           libretto
         </span>
-        <ChevronRight className="sep" />
-        {route.area === "projetos" || route.area === "ajustes" ? (
+        {!aiSetup && <ChevronRight className="sep" />}
+        {aiSetup ? null : route.area === "projetos" || route.area === "ajustes" ? (
           <span className="here" data-tauri-drag-region>
             {channel.name}
           </span>
@@ -236,7 +242,20 @@ export function App() {
         </button>
       </header>
 
-      <div className="body">
+      {aiSetup && (
+        <div className="body">
+          <Suspense fallback={<main className="main" />}>
+            <AiSetup
+              onDone={() => {
+                if (!ver) localStorage.setItem("libretto.aiSetupDone", "1");
+                setAiSetupDone(true);
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
+
+      <div className="body" style={aiSetup ? { display: "none" } : undefined}>
         <nav className="nav" aria-label="Etapas">
           <div className="rail-block home">
             <button type="button" className="rail-key" aria-disabled={noProfile || undefined} aria-current={route.area === "projetos" ? "page" : undefined} onClick={(e) => (noProfile ? warnLocked(e.currentTarget) : go({ area: "projetos" }))}>
@@ -356,6 +375,14 @@ export function App() {
                   const kind = formatToKind[p.format];
                   const step = (p.stage && stageToStep[p.stage]) || (kind === "guia" ? "topicos" : "roteiro");
                   openProject({ id: p.id, title: p.title, kind }, step);
+                }}
+                onDeleted={(id) => {
+                  // Roteiro ainda sendo escrito para ele: cancela.
+                  void import("./features/script/jobs").then((m) => m.clearJob(id));
+                  if (id !== project.id) return;
+                  setProjectOpen(false);
+                  setVisited(new Set());
+                  setProject(exampleProject);
                 }}
               />
             </main>
