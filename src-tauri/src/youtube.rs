@@ -407,24 +407,33 @@ async fn ytdlp_transcript(id: &str) -> Result<Transcript, String> {
     Ok(parse_json3(&v))
 }
 
-/// O que é falado no vídeo: a transcrição gratuita do Monid e, sem ela, as legendas pelo yt-dlp.
-/// Nessa ordem porque o YouTube bloqueia a página do vídeo para o yt-dlp ("confirme que não é um robô").
+/// O que é falado no vídeo. Uma leitura de cada vez, e a seguinte só roda se a anterior falhar:
+/// navegador interno (sem chave nem cota) → Gemini (ouve o vídeo; chave grátis) → Monid (grátis) → yt-dlp.
+/// `off`: fontes desligadas em Ajustes, que nunca são usadas.
 #[tauri::command]
-pub async fn youtube_transcript(id: String) -> Result<Transcript, String> {
+pub async fn youtube_transcript(app: tauri::AppHandle, id: String, off: Option<Vec<String>>) -> Result<Transcript, String> {
     if !valid_video_id(&id) {
         return Err("id de vídeo inválido".into());
     }
-    let enough = |t: &Transcript| t.text.split_whitespace().count() >= 80;
-    let first = match crate::ytapi::monid_transcript(&id).await {
-        Ok(t) if enough(&t) => return Ok(t),
-        Ok(_) => "a transcrição veio vazia".to_string(),
-        Err(e) => e,
-    };
-    match ytdlp_transcript(&id).await {
-        Ok(t) if enough(&t) => Ok(t),
-        Ok(_) => Err(format!("Monid: {first}; yt-dlp: a legenda veio vazia")),
-        Err(e) => Err(format!("Monid: {first}; yt-dlp: {e}")),
+    let mut failed = Vec::new();
+    let off = off.unwrap_or_default();
+    for name in ["navegador", "Gemini", "Monid", "yt-dlp"] {
+        if off.iter().any(|o| o.eq_ignore_ascii_case(name)) {
+            continue;
+        }
+        let r = match name {
+            "navegador" => crate::browser::transcript(&app, &id).await,
+            "Gemini" => crate::gemini::transcript(&id).await,
+            "Monid" => crate::ytapi::monid_transcript(&id).await,
+            _ => ytdlp_transcript(&id).await,
+        };
+        match r {
+            Ok(t) if t.text.split_whitespace().count() >= 80 => return Ok(t),
+            Ok(_) => failed.push(format!("{name}: a transcrição veio vazia")),
+            Err(e) => failed.push(format!("{name}: {e}")),
+        }
     }
+    Err(failed.join("; "))
 }
 
 /// Multiplicador de outlier: views ÷ mediana de views do canal (SPEC §4.3).

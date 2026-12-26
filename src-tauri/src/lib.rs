@@ -1,6 +1,8 @@
 mod ai;
+mod browser;
 mod connect;
 mod db;
+mod gemini;
 mod google;
 mod proc;
 mod reader;
@@ -43,6 +45,12 @@ pub fn run() {
     .on_page_load(|webview, payload| {
       if webview.label() == "splashscreen" && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
         let _ = webview.window().show();
+      }
+    })
+    // O navegador interno (fora da tela) não pode manter o app aberto depois que a janela principal fecha.
+    .on_window_event(|window, event| {
+      if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+        browser::close_all(window.app_handle());
       }
     })
     .setup(|app| {

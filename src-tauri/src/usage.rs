@@ -49,10 +49,12 @@ fn plan(id: &str) -> Option<Plan> {
         // Monid: carteira paga por chamada (US$ 0,00015 por busca no litescrape); o limite é o
         // gasto do mês + o saldo que a carteira informa.
         "monid" => Plan { limit: 5.0, unit: "US$", period: Period::Month, cost: 0.00015 },
+        // Plano grátis: até 8 h de vídeo do YouTube por dia. Conta os minutos que a API diz ter ouvido.
+        "gemini" => Plan { limit: 480.0, unit: "min de vídeo", period: Period::Day, cost: 0.0 },
         _ => return None,
     })
 }
-const PAID: [&str; 7] = ["youtube-api", "tavily", "exa", "firecrawl", "serper", "openalex", "monid"];
+const PAID: [&str; 8] = ["youtube-api", "tavily", "exa", "firecrawl", "serper", "openalex", "monid", "gemini"];
 
 /// Data de hoje em UTC (ano, mês, dia), sem dependências.
 fn today(offset_hours: i64) -> (i64, u32, u32) {
@@ -70,8 +72,8 @@ fn today(offset_hours: i64) -> (i64, u32, u32) {
 }
 
 fn period_key(id: &str, p: Period) -> String {
-    // A cota do YouTube renova à meia-noite do Pacífico (UTC−8); as outras, em UTC.
-    let (y, m, d) = today(if id == "youtube-api" { -8 } else { 0 });
+    // As cotas do Google renovam à meia-noite do Pacífico (UTC−8); as outras, em UTC.
+    let (y, m, d) = today(if matches!(id, "youtube-api" | "gemini") { -8 } else { 0 });
     match p {
         Period::Day => format!("{y}-{m:02}-{d:02}"),
         Period::Month => format!("{y}-{m:02}"),
@@ -91,6 +93,11 @@ fn load() -> HashMap<String, Entry> {
 
 fn counted(id: &str, p: &Plan) -> f64 {
     load().get(id).filter(|e| e.period == period_key(id, p.period)).map_or(0.0, |e| e.used)
+}
+
+/// A cota do período já foi toda usada, pela contagem do app.
+pub fn spent_out(id: &str) -> bool {
+    plan(id).is_some_and(|p| counted(id, &p) >= p.limit)
 }
 
 /// Uma chamada que gasta cota foi feita, com o custo padrão da fonte.

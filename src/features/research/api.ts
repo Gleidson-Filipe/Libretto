@@ -22,7 +22,7 @@ export async function customSources(): Promise<Connector[]> {
 export function enabledSources(): string[] {
   const on = JSON.parse(localStorage.getItem("libretto.settings.sources") ?? "{}") as Record<string, boolean>;
   // IBGE só traz dados do Brasil: fica de fora quando o canal não é em português.
-  const skip = ["yt-dlp", "youtube-api", ...(channelLanguage().code === "pt" ? [] : ["ibge"])];
+  const skip = ["yt-dlp", "youtube-api", "gemini", ...(channelLanguage().code === "pt" ? [] : ["ibge"])];
   const fixed = sourceGroups.flatMap((g) => g.sources).filter((s) => !skip.includes(s.id) && (on[s.id] ?? s.on)).map((s) => s.id);
   return ["wikipedia", ...fixed];
 }

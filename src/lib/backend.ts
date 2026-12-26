@@ -167,8 +167,8 @@ export const youtube = {
   channelVideos: (channelId: string, limit = 15): Promise<VideoHit[]> => (inTauri ? invoke("youtube_channel_videos", { channelId, limit }) : needsApp()),
   details: (id: string): Promise<VideoDetails> => (inTauri ? invoke("youtube_details", { id }) : needsApp()),
   comments: (id: string, limit = 60): Promise<YtComment[]> => (inTauri ? invoke("youtube_comments", { id, limit }) : needsApp()),
-  /** O que é falado no vídeo, para medir e estudar; não gravar (SPEC §4.5). */
-  transcript: (id: string): Promise<{ text: string; secs: number }> => (inTauri ? invoke("youtube_transcript", { id }) : needsApp()),
+  /** O que é falado no vídeo, para medir e estudar; não gravar (SPEC §4.5). `off`: fontes desligadas em Ajustes. */
+  transcript: (id: string, off: string[] = []): Promise<{ text: string; secs: number }> => (inTauri ? invoke("youtube_transcript", { id, off }) : needsApp()),
   outlierMultiplier: (views: number, channelViews: number[]): Promise<number | null> =>
     inTauri ? invoke("outlier_multiplier", { input: { views, channel_views: channelViews } }) : needsApp(),
 };

@@ -778,6 +778,10 @@ pub async fn source_check(id: String, custom: Option<Connector>) -> Result<usize
         read_json(client()?.get("https://api.firecrawl.dev/v2/team/credit-usage").bearer_auth(key).send().await.map_err(|e| e.to_string())?).await?;
         return Ok(1);
     }
+    if id == "gemini" && custom.is_none() {
+        // Só ouve vídeos: confere a chave sem gastar cota.
+        return crate::gemini::check().await.map(|_| 1);
+    }
     if id == "monid" && custom.is_none() {
         // Pago por chamada: confere a chave pelo saldo da carteira, sem gastar.
         let key = need_key("monid")?;
