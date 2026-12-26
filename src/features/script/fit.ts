@@ -38,6 +38,14 @@ export function applyWhole(blocks: Block[], seen: Block[], changes: { id: string
   return { blocks: next, main };
 }
 
+/** Até aqui, mudança no roteiro todo se decide trecho a trecho; acima disso, é uma versão inteira (uma decisão só). */
+const FEW = 5;
+/** Parágrafos da versão nova que espera decisão; vazio quando não há ou são poucos. */
+export function newVersion(blocks: Block[]): string[] {
+  const ids = blocks.filter((b) => b.kind === "diff" && b.whole).map((b) => b.id);
+  return ids.length > FEW ? ids : [];
+}
+
 /** Os ajustes que dependem deste trecho, direta ou indiretamente, na ordem do texto. */
 export function linkedTo(blocks: Block[], id: string): string[] {
   const all = new Set([id]);

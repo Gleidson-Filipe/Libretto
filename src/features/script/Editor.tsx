@@ -17,7 +17,7 @@ type Tab = "roteiro" | "fontes";
 
 import type { Took, WriteStage } from "./api";
 import type { Shape } from "./variety";
-import { applyRevision, applyWhole, linkedTo, settle } from "./fit";
+import { applyRevision, applyWhole, linkedTo, newVersion, settle } from "./fit";
 import { narration, spokenOnly } from "./spoken";
 import { Writing } from "./Writing";
 
@@ -148,6 +148,12 @@ export function useEditor() {
     setBarAt(null);
   }
 
+  /** Versão nova do roteiro todo: fica com ela inteira ou volta à anterior. */
+  function decideVersion(accept: boolean) {
+    commit((d) => ({ ...d, blocks: newVersion(d.blocks).reduce((all, id) => settle(all, id, accept), d.blocks) }));
+    setBarAt(null);
+  }
+
   function resolveAntiAi(apply: boolean) {
     const target = flagged[0];
     if (!target) return;
@@ -229,7 +235,7 @@ export function useEditor() {
     setPast((p) => [...p, before]);
     setFuture([]);
     setDoc({ ...before, blocks });
-    window.setTimeout(() => document.querySelector(`[data-block="${main}"]`)?.scrollIntoView({ block: "center" }), 60);
+    window.setTimeout(() => document.querySelector(`[data-block="${main}"], [data-version="${main}"]`)?.scrollIntoView({ block: "center" }), 60);
     return main;
   }
 
@@ -245,7 +251,7 @@ export function useEditor() {
       const { reply, changes } = await reviseWhole(seen, doc.sections, project.current, text);
       if (here !== opened.current) return;
       const blockId = proposeAll(seen, changes, "Mudado pelo seu comentário");
-      setComments((c) => [...c, { id, text, quote: "Roteiro todo", whole: true, blockId, reply: reply || (blockId ? "Veja o antes e depois no texto." : "Nada mudou no roteiro.") }]);
+      setComments((c) => [...c, { id, text, quote: "Roteiro todo", whole: true, blockId, reply: reply || (blockId ? "A mudança já está no texto, esperando você decidir." : "Nada mudou no roteiro.") }]);
     } catch (e) {
       // Não perde o que foi escrito: a caixa volta com o texto.
       if (here !== opened.current) return;
@@ -256,7 +262,7 @@ export function useEditor() {
     }
   }
 
-  /** "Fala mais humana (roteiro todo)": cada parágrafo mudado vira diff, ligado ao primeiro ("Aceitar tudo"). */
+  /** "Fala mais humana (roteiro todo)": cada parágrafo mudado vira diff; quando são muitos, o editor mostra a versão inteira. */
   async function speak() {
     if (overall) return;
     const here = opened.current;
@@ -388,7 +394,7 @@ export function useEditor() {
   return {
     doc, comments, openComments, suggestion, setSuggestion, activeSection, tab, setTab, barAt, setBarAt,
     flagged, busy, overall, working, dismiss: (id: string) => mark(id, null), load, revise, another, suggest, timing: timed(doc.sections, doc.blocks), antiAiCount: flagged.length, canUndo: past.length > 0, canRedo: future.length > 0,
-    undo, redo, setText, decide, resolveAntiAi, scrollTo, runReviewer, goToSection, addComment, sendComment, composing,
+    undo, redo, setText, decide, decideVersion, resolveAntiAi, scrollTo, runReviewer, goToSection, addComment, sendComment, composing,
     commentAll: () => {
       setTab("roteiro");
       setBarAt(null);
@@ -451,7 +457,8 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
       const diff = st.doc.blocks.find((b) => b.kind === "diff");
       if (diff && (hit(e, "aceitar") || hit(e, "rejeitar"))) {
         e.preventDefault();
-        st.decide(diff.id, !!hit(e, "aceitar"));
+        if (newVersion(st.doc.blocks).includes(diff.id)) st.decideVersion(!!hit(e, "aceitar"));
+        else st.decide(diff.id, !!hit(e, "aceitar"));
         return;
       }
       if (isTyping(e)) return; // no texto, o desfazer nativo do campo vale
@@ -467,6 +474,12 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
   }, []);
 
   const blocks = s.doc.blocks;
+  // Muitos parágrafos mudados: o texto aparece limpo, na versão nova ou na anterior, com uma decisão só.
+  const version = newVersion(blocks);
+  const [old, setOld] = useState(false);
+  useEffect(() => {
+    if (!version.length) setOld(false);
+  }, [version.length]);
 
   return (
     <main className="main sc-main">
@@ -525,7 +538,18 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
           ) : (
             <>
             {s.composing?.blockId === null && <Composer whole error={s.busy} text={s.composing.text} onText={s.writeComment} onSend={s.sendComment} onCancel={s.cancelComment} />}
-            {blocks.map((b) => (
+            {version.length > 0 && (
+              <VersionBar
+                old={old}
+                note={blocks.find((b) => b.id === version[0] && b.kind === "diff") as Extract<Block, { kind: "diff" }>}
+                count={version.length}
+                onSwitch={() => setOld(!old)}
+                onKeep={() => s.decideVersion(!old)}
+              />
+            )}
+            {blocks.map((b) => b.kind === "diff" && version.includes(b.id) ? (
+              <VersionBlock key={b.id} text={old ? b.removed : b.added} source={b.source} id={b.id} />
+            ) : (
               <Fragment key={b.id}>
                 {b.kind !== "section" &&
                   (b.id in s.working ? (
@@ -579,6 +603,37 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
         )}
       </div>
     </main>
+  );
+}
+
+/** Decisão sobre a versão inteira; acompanha a leitura no alto do texto. */
+function VersionBar({ old, note, count, onSwitch, onKeep }: { old: boolean; note: Extract<Block, { kind: "diff" }>; count: number; onSwitch: () => void; onKeep: () => void }) {
+  return (
+    <div className="sc-version" role="group" aria-label="Versão do roteiro">
+      <p role="status">
+        <strong>{old ? "Versão anterior" : "Versão nova"}</strong>
+        <span>{old ? "como estava antes" : `${note.note} · ${count} parágrafos mudaram`}</span>
+      </p>
+      <Button size="sm" className="sc-b11" icon={<RefreshCw />} onClick={onSwitch}>
+        {old ? "Ver a nova" : "Ver a anterior"}
+      </Button>
+      <Button variant="primary" size="sm" className="sc-b11" icon={<Check />} onClick={onKeep}>
+        {old ? "Ficar com a anterior" : "Usar a nova"}
+      </Button>
+    </div>
+  );
+}
+
+/** Parágrafo da versão em decisão, só para ler. O cortado some. */
+function VersionBlock({ id, text, source }: { id: string; text: string; source?: string }) {
+  if (!text.trim()) return null;
+  return (
+    <>
+      <div className="sc-block" data-version={id}>
+        <p className="sc-p sc-version-p">{text}</p>
+      </div>
+      {source && <span className="sc-source">{source}</span>}
+    </>
   );
 }
 

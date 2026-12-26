@@ -1018,6 +1018,42 @@
   top: 0;
 }
 
+/* Versão nova do roteiro todo: uma decisão só, sempre à vista */
+.sc-version {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--menu-line);
+  border-radius: 16px;
+  background: var(--menu);
+  box-shadow: 8px 12px 32px var(--menu-shadow), 2px 3px 10px #00000026;
+}
+
+.sc-version > p {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.sc-version strong {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sc-version-p {
+  white-space: pre-line;
+}
+
 .sc-composer-title {
   font-size: 12.5px;
   font-weight: 600;

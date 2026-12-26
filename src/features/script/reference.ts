@@ -6,8 +6,9 @@
 import { parseJson, runAi } from "../../lib/ai";
 import { db, youtube } from "../../lib/backend";
 import type { ProjectDoc } from "../../lib/projectDoc";
+import { fluency, tooClean } from "./fluency";
 import { rhythm } from "./rhythm";
-import { selfRate, speechRate } from "./speech";
+import { EVEN, selfRate, speechRate, speechSpacing } from "./speech";
 import skill from "./skills/ordem-falada.md?raw";
 
 type Delivery = "improviso" | "misto" | "lido";
@@ -19,6 +20,8 @@ export type Study = {
   /** Por 100 palavras; nulo em idioma sem lista. */
   marks: number | null;
   self: number | null;
+  /** Irregularidade do espaço entre as marcas (perto de 1 = ao acaso; perto de 0 = certinho). Falta nos estudos antigos. */
+  spacing?: number | null;
   /** Só quando a legenda tem pontuação. */
   pace: { mean: number; long: number; inRow: number } | null;
   delivery: Delivery;
@@ -32,7 +35,6 @@ export type Study = {
 export type GroupStudy = { studies: Study[]; total: number; finished: boolean };
 
 const COLLECTION = "speech";
-const MAX = 6;
 const split = (t: string) => t.split(/\s+/).filter(Boolean);
 
 /** Vídeo longo: começo, miolo e fim bastam para ver a organização. */
@@ -65,21 +67,33 @@ function leaks(transcript: string) {
   };
 }
 
+/** Reservas desligadas à mão em Ajustes › Fontes de pesquisa. */
+function turnedOff() {
+  const on = JSON.parse(localStorage.getItem("libretto.settings.sources") ?? "{}") as Record<string, boolean>;
+  return ["gemini", "monid"].filter((id) => on[id] === false);
+}
+
+const evenness = (s: number) => (s < EVEN ? "em intervalos parecidos, certinhas demais" : "espalhadas ao acaso, como em quem improvisa");
+
 async function study(video: { id: string; title: string }): Promise<Study> {
   const kept = await db.get<Study>(COLLECTION, video.id).catch(() => null);
   if (kept) return kept;
-  const { text, secs } = await youtube.transcript(video.id);
+  const { text, secs } = await youtube.transcript(video.id, turnedOff());
   const all = split(text);
   const language = guess(all);
   const marks = speechRate(text, language);
   const self = selfRate(text, language);
+  const spacing = speechSpacing(text, language);
   const beat = rhythm(text);
+  const kinds = fluency(text, language);
   const pace = beat.count >= all.length / 45 ? { mean: beat.mean, long: beat.long, inRow: beat.inRow } : null;
   const numbers = [
     `${all.length} palavras`,
     secs ? `${Math.round(all.length / (secs / 60))} palavras por minuto` : "",
     marks === null ? "" : `${marks.toFixed(1)} marcas de fala a cada 100 palavras`,
+    spacing === null ? "" : `marcas ${evenness(spacing)} (${spacing.toFixed(2)})`,
     self === null ? "" : `${self.toFixed(1)} usos da primeira pessoa a cada 100`,
+    kinds ? `a cada 100 palavras: ${kinds.hesitation.toFixed(2)} hesitações, ${kinds.repeat.toFixed(2)} palavras repetidas no arranque, ${kinds.stance.toFixed(2)} etiquetas de opinião${tooClean(kinds) ? " (limpa demais: lida ou editada)" : ""}` : "",
     pace ? `frases de ${pace.mean.toFixed(1)} palavras em média, ${Math.round(pace.inRow)}% em fila do mesmo tamanho` : "legenda sem pontuação",
   ].filter(Boolean);
   const raw = await runAi("revisores", {
@@ -98,6 +112,7 @@ async function study(video: { id: string; title: string }): Promise<Study> {
     secs,
     marks,
     self,
+    spacing,
     pace,
     delivery: r.delivery === "improviso" || r.delivery === "lido" ? r.delivery : "misto",
     path: list(r.path),
@@ -114,7 +129,7 @@ async function study(video: { id: string; title: string }): Promise<Study> {
 
 const groupOf = (project: ProjectDoc) => {
   const group = (project.ficha as { group?: { id?: string; title?: string }[] } | undefined)?.group ?? [];
-  return group.filter((v): v is { id: string; title: string } => !!v.id).slice(0, MAX).map((v) => ({ id: v.id, title: v.title ?? "" }));
+  return group.filter((v): v is { id: string; title: string } => !!v.id).map((v) => ({ id: v.id, title: v.title ?? "" }));
 };
 
 type Run = { state: GroupStudy; done: Promise<void>; listeners: Set<() => void> };
@@ -146,11 +161,11 @@ export function studyGroup(project: ProjectDoc): Run {
   return run;
 }
 
-/** Tempo máximo que a escrita espera pelo estudo; depois segue com o que houver. */
-const WAIT = 90_000;
+/** Tempo máximo que a escrita espera pelo estudo (cresce com o grupo, até 4 min); depois segue com o que houver. */
+const wait = (videos: number) => Math.min(240_000, Math.max(90_000, videos * 15_000));
 export async function readyStudies(project: ProjectDoc): Promise<Study[]> {
   const run = studyGroup(project);
-  await Promise.race([run.done, new Promise((r) => setTimeout(r, WAIT))]);
+  await Promise.race([run.done, new Promise((r) => setTimeout(r, wait(run.state.total)))]);
   return run.state.studies;
 }
 
@@ -160,7 +175,7 @@ export function referenceBlock(studies: Study[]): string {
   const live = studies.filter((s) => s.delivery !== "lido");
   const read = studies.length - live.length;
   const line = (s: Study, i: number) =>
-    `Vídeo ${i + 1} (${s.delivery}${s.marks === null ? "" : `, ${s.marks.toFixed(1)} marcas de fala a cada 100 palavras`}): caminho: ${s.path.join(" → ")}.` +
+    `Vídeo ${i + 1} (${s.delivery}${s.marks === null ? "" : `, ${s.marks.toFixed(1)} marcas de fala a cada 100 palavras`}${s.spacing == null ? "" : `, ${evenness(s.spacing)}`}): caminho: ${s.path.join(" → ")}.` +
     (s.detours.length ? ` Desvios: ${s.detours.join("; ")}.` : "") +
     (s.loose.length ? ` Fora de ordem ou imperfeito: ${s.loose.join("; ")}.` : "") +
     ` Passagens: ${s.joints || "—"}. Fim: ${s.ending || "—"}. Lição: ${s.lesson || "—"}`;

@@ -13,7 +13,7 @@ Texto pronto anda em linha reta: cada bloco começa, prova, conclui e entrega ao
 
 ## Estudar um vídeo
 Você recebe a transcrição e as medidas. Descreva **como** a pessoa organiza a fala, nunca **o que** ela diz.
-- `delivery`: "improviso" (pensa enquanto fala), "misto" ou "lido" (texto pronto). As medidas ajudam: roteiro lido tem perto de zero hesitação e parágrafos que fecham redondos. Legenda automática apaga parte dos "um" e "uh", então olhe também a ordem, as retomadas e as frases largadas. Conversa entre pessoas conta como improviso, mas diga que é conversa.
+- `delivery`: "improviso" (pensa enquanto fala), "misto" ou "lido" (texto pronto). As medidas ajudam: roteiro lido tem perto de zero hesitação e parágrafos que fecham redondos. Legenda automática apaga parte dos "um" e "uh", então olhe também a ordem, as retomadas e as frases largadas. O espaço entre as marcas conta: quem improvisa junta várias num trecho e passa longe delas em outro; marcas de tanto em tanto apontam para texto pronto. Conversa entre pessoas conta como improviso, mas diga que é conversa.
 - `path`: o caminho do começo ao fim em 5 a 9 passos, pela função e pela proporção do tempo ("abre com uma pergunta e já desconfia dela", "volta ao que deixou aberto").
 - `detours`: onde sai do assunto, por que motivo, quanto dura e como volta. Vazio se não sai.
 - `loose`: o que ficou fora de ordem ou imperfeito e funcionou: detalhe lembrado tarde, ideia adiantada, correção, repetição, algo sem conclusão.
@@ -26,6 +26,7 @@ Nada de citar frase, exemplo, caso, imagem, metáfora, piada, nome ou número do
 - Os vídeos estudados dão uma **ideia** do quanto a fala é solta. Não refaça o caminho de nenhum deles, nem misture os passos de dois: o caminho nasce deste material.
 - Vídeo "lido" serve de aviso: é a arrumação que se quer evitar na fala.
 - Um roteiro longo comporta de 2 a 4 momentos fora da linha reta, de tipos e tamanhos diferentes, em lugares desiguais; um curto, um ou nenhum. Cada um tem motivo: um caso que a pessoa lembrou, uma objeção que veio antes da hora, um detalhe que faltou.
+- **Sair da ordem não se anuncia.** Em seis vídeos medidos (19 mil palavras) houve um único aviso de desvio. A pessoa simplesmente fala da outra coisa; ao retomar um assunto de antes, cita o assunto pelo nome, sem dizer que o tinha deixado em aberto nem que ia voltar a ele.
 - O conteúdo do desvio sai da pesquisa, do briefing ou de um raciocínio; nada inventado.
 - Quem ouve nunca se perde: a promessa do título continua de pé e o que foi aberto fecha. Passo a passo, dado e fonte ficam em ordem.
 - Bloco não precisa terminar com conclusão nem com ponte. Alguns acabam no meio de um pensamento que o seguinte pega.

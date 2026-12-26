@@ -198,7 +198,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
         `Decida se a skill de narrativa serve a este vídeo e qual parte dela; que estilos de escrita servem (até dois, em blocos diferentes, pelo nome da seção); e se alguma técnica de autor (cinema e literatura) serve (no máximo duas, ou nenhuma), pelo nome da seção. ` +
         `Cada bloco soa de um jeito: em "voice", diga como ele é falado (o estilo ou a técnica que usa, se corre em frases longas emendadas, se é seco, se conversa, se conta uma cena, se faz conta em voz alta), sem repetir o do vizinho. A pessoa que fala é sempre a mesma; o que muda é o andamento. ` +
         (spoken
-          ? `Este roteiro é falado, então a ordem não é toda certinha: em "wander", marque os momentos fora da linha reta (desvio com volta, ideia que veio antes da hora, detalhe lembrado tarde, pensamento que fica no meio), com o bloco, o que acontece e como volta. Só com material da pesquisa, do briefing ou um raciocínio; vazio se o vídeo não comportar. `
+          ? `Este roteiro é falado, então a ordem não é toda certinha: em "wander", marque os momentos fora da linha reta (desvio com volta, ideia que veio antes da hora, detalhe lembrado tarde, pensamento que fica no meio), com o bloco, o que acontece e como volta. Quem fala não anuncia nada disso: sem avisar que se adiantou, que esqueceu, que vai voltar ou que deixou algo em aberto. Só com material da pesquisa, do briefing ou um raciocínio; vazio se o vídeo não comportar. `
           : "") +
         `Monte o livro de loops: cada pergunta que o vídeo abre, o bloco em que abre, o bloco em que fecha e o material da pesquisa que a responde. ` +
         `Escreva 5 aberturas que só poderiam ser deste vídeo, cada uma por um caminho diferente (em "how", diga qual), e indique os 2 melhores (índices), o primeiro sendo o recomendado.\n` +
@@ -219,7 +219,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
       writer,
       `${context}\nPlano: forma deste vídeo: ${plan.structure}. O que só ele tem: ${plan.signature || "—"}. Final: ${plan.ending || "—"}. Premissa: ${plan.premise || "—"}. Protagonista e força contrária: ${plan.protagonist || "—"}. Narrativa: ${plan.narrative || "nenhuma"}. Estilo: ${plan.style || "nenhum"}. Técnicas de autor: ${plan.techniques?.join(", ") || "nenhuma"}. Contrato: ${plan.contract}. Hook recomendado: “${hook}”.\nMapa de blocos:\n${(plan.blocks ?? []).map((b, i) => `${i + 1}. ${b.title}: ${b.goal}${b.voice ? ` [como soa: ${b.voice}]` : ""} → ${b.hookToNext}`).join("\n")}\n` +
         (ledger ? `Livro de loops (todos fecham onde está marcado):\n${ledger}\n` : "") +
-        (wander ? `Fora da linha reta, de propósito (é fala; quem ouve tem de conseguir acompanhar):\n${wander}\n` : "") +
+        (wander ? `Fora da linha reta, de propósito (é fala; quem ouve tem de conseguir acompanhar, e nada disso é anunciado no texto):\n${wander}\n` : "") +
         `\n${RHYTHM_TARGET}\nEscreva o roteiro completo. Escreva os blocos primeiro e a abertura por último, mas devolva na ordem do vídeo; a primeira seção é a abertura. Passe pelo portão da skill antes de devolver. ${DRAFT_JSON}`,
     );
     if (!draft.sections?.length) throw new Error("A IA devolveu um roteiro vazio. Tente de novo.");
@@ -259,7 +259,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
         `${context}\nRoteiro atual:\n${numbered(draft)}\n\nOs revisores apontaram:\n${notes.join("\n")}\n\n` +
           `Repare só o que muda a decisão; os alertas do medidor são alerta, não veredito. O resto fica como está${wander ? ", inclusive os desvios de propósito" : ""}: devolva só os parágrafos que mudam, pelo id, com o texto novo inteiro. ` +
           `Texto vazio apaga o parágrafo; para acrescentar, devolva o parágrafo vizinho com uma linha em branco entre os dois. "source" só quando a fonte mudar; "titles" só quando o nome da seção mudar. ` +
-          `Cada troca tem de encaixar no que vem antes e depois. JSON: {"changes":[{"id":"1.1","text":""}],"titles":[{"n":1,"title":""}]}`,
+          `Cada troca tem de encaixar no que vem antes e depois. ${spoken ? "É fala: o parágrafo novo sai tão falado quanto era, com as mesmas repetições, contrações e frases tortas; reparar não é polir. " : ""}JSON: {"changes":[{"id":"1.1","text":""}],"titles":[{"n":1,"title":""}]}`,
       ), {});
       const repaired = applyRepair(draft, fixed);
       if (!repaired.sections.length || (!fixed.changes?.length && !fixed.titles?.length)) break;
