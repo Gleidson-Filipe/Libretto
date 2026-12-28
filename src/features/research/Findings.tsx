@@ -1,7 +1,8 @@
 import { Fragment, useState, type FormEvent } from "react";
-import { ArrowUp, Check, CircleCheck, CircleDot, CircleX, Pencil, Star, TriangleAlert, X } from "lucide-react";
+import { ArrowUp, Check, CircleCheck, CircleDot, CircleMinus, CircleX, Pencil, Star, TriangleAlert, X } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
+import type { PointPlan } from "./api";
 import { citedSources, points, type Finding, type FindingState, type Point } from "./data";
 
 const stateIcon: Record<FindingState, typeof Star> = { destacar: Star, manter: CircleCheck, decidir: CircleDot, descartar: CircleX };
@@ -12,6 +13,8 @@ const actions: { state: FindingState; icon: typeof Check; label: string }[] = [
   { state: "descartar", icon: X, label: "Descartar" },
 ];
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 type Props = {
   findings: Finding[];
   onState: (id: string, state: FindingState) => void;
@@ -21,7 +24,7 @@ type Props = {
   onMore?: (point: Point) => void;
   /** Pontos pesquisando agora (busy) ou cuja pesquisa falhou. */
   runs?: Record<string, { text: string; busy: boolean }>;
-  real?: { points: Point[]; cited: { n: string; title: string; meta: string }[]; searched: Set<string>; planned: Set<string> };
+  real?: { points: Point[]; cited: { n: string; title: string; meta: string }[]; /** Buscas feitas para o ponto. */ count: (id: string) => number; plan?: PointPlan[] };
 };
 
 /** Pen: "Colunas" dos Achados (SSu1y). */
@@ -31,6 +34,15 @@ export function Findings({ findings, onState, onEdit, onAddRequest, onMore, runs
   const [filter, setFilter] = useState<string>("todos");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+
+  /** Por que o ponto está sem achados. */
+  function whyEmpty(id: string) {
+    if (real?.count(id)) return "As fontes não trouxeram nada que valesse para este ponto.";
+    const p = real?.plan?.find((x) => x.id === id);
+    if (p?.need === "nenhuma") return `Não foi pesquisado. ${p.why || "A triagem achou que este ponto se sustenta sem fonte."}`;
+    if (p?.need === "apoio") return `Pesquisa opcional, não foi feita. ${p.why}`;
+    return "A busca deste ponto não foi feita.";
+  }
 
   const shown = filter === "todos" ? all : all.filter((p) => p.id === filter);
 
@@ -53,7 +65,7 @@ export function Findings({ findings, onState, onEdit, onAddRequest, onMore, runs
             const n = findings.filter((f) => f.point === p.id).length;
             return (
               <button key={p.id} type="button" className="rs-filter" aria-pressed={filter === p.id} onClick={() => setFilter(p.id)}>
-                {p.filter} <span className={n === 0 ? "mono caution" : "mono"}>{n}</span>
+                {p.filter} <span className={n === 0 && (!real || real.count(p.id) > 0) ? "mono caution" : "mono"}>{n}</span>
               </button>
             );
           })}
@@ -66,7 +78,14 @@ export function Findings({ findings, onState, onEdit, onAddRequest, onMore, runs
               return (
                 <Fragment key={p.id}>
                   <div className="rs-point">
-                    <span className="rs-point-label">{p.label}</span>
+                    <span className="rs-point-top">
+                      <span className="rs-point-label">{p.label}</span>
+                      {real && real.count(p.id) > 0 && (
+                        <span className="rs-point-count">
+                          {plural(real.count(p.id), "busca", "buscas")} · {plural(items.length, "achado", "achados")}
+                        </span>
+                      )}
+                    </span>
                     <span className="rs-point-sentence">{p.sentence}</span>
                   </div>
                   {runs?.[p.id]?.busy && (
@@ -75,11 +94,11 @@ export function Findings({ findings, onState, onEdit, onAddRequest, onMore, runs
                     </div>
                   )}
                   {items.length === 0 && !runs?.[p.id]?.busy && (p.empty || real) && (
-                    <div className="rs-empty">
-                      <TriangleAlert />
-                      <span className="rs-empty-text">{runs?.[p.id]?.text ?? p.empty ?? (real?.searched.has(p.id) ? "As fontes não trouxeram nada útil para este ponto." : real?.planned.has(p.id) ? "A busca deste ponto ainda não foi feita." : "A triagem achou que este ponto não precisa de busca.")}</span>
+                    <div className={real && !real.count(p.id) ? "rs-empty calm" : "rs-empty"}>
+                      {real && !real.count(p.id) ? <CircleMinus /> : <TriangleAlert />}
+                      <span className="rs-empty-text">{runs?.[p.id]?.text ?? p.empty ?? whyEmpty(p.id)}</span>
                       <span className="rs-more">
-                        <Button className="rs-more-btn" onClick={() => (onMore ? onMore(p) : onAddRequest(p.sentence))}>{runs?.[p.id] ? "Tentar de novo" : "Pesquisar mais"}</Button>
+                        <Button className="rs-more-btn" onClick={() => (onMore ? onMore(p) : onAddRequest(p.sentence))}>{runs?.[p.id] ? "Tentar de novo" : real && !real.count(p.id) ? "Pesquisar" : "Pesquisar mais"}</Button>
                       </span>
                     </div>
                   )}

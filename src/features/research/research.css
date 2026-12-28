@@ -100,6 +100,8 @@
 
 .main.rs-main {
   gap: 16px;
+  /* Endereço ou palavra comprida quebra em vez de sair do cartão. */
+  overflow-wrap: break-word;
 }
 
 /* "Cabeçalho": gap 16, padding [6,4,0,4] */
@@ -173,9 +175,19 @@
   gap: 20px;
 }
 
+.rs-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .rs-scroll {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -377,6 +389,71 @@
   color: var(--text-3);
 }
 
+/* Ponto julgado pela triagem: caixa, tipo, frase + motivo + buscas, importância. */
+.rs-judged {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.rs-judged .rs-check {
+  height: 18px;
+  align-items: center;
+}
+
+.rs-judged .rs-search-type {
+  line-height: 18px;
+}
+
+.rs-judged-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rs-judged-title {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.rs-judged-why {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.rs-judged-q {
+  display: flex;
+  gap: 8px;
+  color: var(--text-2);
+}
+
+.rs-judged-q svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--text-3);
+}
+
+.rs-judged-need {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-3);
+}
+
+.rs-judged.off .rs-check,
+.rs-judged.off .rs-search-type,
+.rs-judged.off .rs-judged-title {
+  color: var(--text-3);
+}
+
 .rs-remove {
   display: inline-flex;
   color: var(--text-3);
@@ -531,7 +608,14 @@
 
 /* ---------- Fontes ---------- */
 
+.rs-col > .rs-scroll {
+  scrollbar-gutter: stable;
+}
+
+/* margem: a largura da barra de rolagem, para alinhar com os cartões de baixo */
 .rs-progress {
+  flex-shrink: 0;
+  margin-right: 10px;
   gap: 10px;
 }
 
@@ -691,6 +775,7 @@
 }
 
 .rs-doc-title {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
   font-size: 12.5px;
@@ -735,6 +820,7 @@
 }
 
 .rs-live-text {
+  overflow-wrap: anywhere;
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-1);
@@ -865,6 +951,17 @@
   flex-direction: column;
   gap: 2px;
   padding: 12px 0 4px;
+}
+
+.rs-point-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.rs-point-count {
+  font-size: 11.5px;
+  color: var(--text-3);
 }
 
 .rs-point-label {
@@ -1003,6 +1100,15 @@
   color: var(--caution);
 }
 
+/* Ponto que não foi pesquisado por escolha: informação, sem alerta. */
+.rs-empty.calm > svg {
+  color: var(--text-3);
+}
+
+.rs-empty.calm .rs-empty-text {
+  color: var(--text-2);
+}
+
 .rs-empty-text {
   flex: 1;
   min-width: 0;
@@ -1091,7 +1197,20 @@
     flex-shrink: 0;
   }
 
+  /* Uma rolagem só: o andamento gruda no alto dela. */
+  .rs-col {
+    display: contents;
+  }
+
+  .rs-progress {
+    margin-right: 0;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
   .rs-columns .rs-scroll {
+    scrollbar-gutter: auto;
     flex: none;
     overflow: visible;
     margin: 0;

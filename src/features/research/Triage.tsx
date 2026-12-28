@@ -1,9 +1,13 @@
 import { useState, type KeyboardEvent } from "react";
-import { Crosshair, SkipForward, Square, SquareCheck, UserRound, X } from "lucide-react";
+import { Crosshair, Search, SkipForward, Square, SquareCheck, UserRound, X } from "lucide-react";
 import { Pill } from "../../components/Pill";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
-import { plannedSources, searches, triageRead, type Level, type Request } from "./data";
+import type { PointPlan } from "./api";
+import { plannedSources, searches, triageRead, type Level, type Point, type Request } from "./data";
+
+const needLabel = { principal: "Essencial", apoio: "Opcional", nenhuma: "Não precisa" };
+const levelName: Record<Level, string> = { nenhuma: "nenhuma", leve: "leve", profunda: "profunda" };
 
 type Props = {
   level: Level;
@@ -15,13 +19,19 @@ type Props = {
   onToggleSource: (id: string) => void;
   onSkip: () => void;
   /** Projeto real: o que a triagem decidiu. Sem isso, os textos de exemplo do pen. */
-  real?: { searches: typeof searches; sources: typeof plannedSources; why: string; read: typeof triageRead };
+  real?: { searches: typeof searches; sources: typeof plannedSources; calls: number; why: string; read: typeof triageRead;
+    recommended?: Level;
+    /** Cada ponto com o julgamento da triagem, por importância, e se vai ser pesquisado. */
+    plan: (PointPlan & { point: Point; on: boolean })[];
+    onPoint: (id: string, on: boolean) => void;
+  };
 };
 
 /** Pen: "Colunas" da Triagem (H6LZxr). */
 export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest, sourcesOff, onToggleSource, onSkip, real }: Props) {
   const list = real?.searches ?? searches;
   const planned = real?.sources ?? plannedSources;
+  const chosen = real?.plan.filter((p) => p.on).length ?? 0;
   const [draft, setDraft] = useState("");
 
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -51,7 +61,13 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
           <div className="rs-reco-head">
             <div className="rs-reco-text">
               <h2 className="rs-h15">Recomendação da triagem</h2>
-              <p className="rs-reco-detail">Você pode aceitar, trocar o nível ou pular a pesquisa.</p>
+              <p className="rs-reco-detail">
+                {!real || !real.plan.length
+                  ? "Você pode aceitar, trocar o nível ou pular a pesquisa."
+                  : chosen === 0
+                    ? "Nenhum ponto será pesquisado: o roteiro sai com o briefing e a sua opinião."
+                    : `${chosen === 1 ? "Será pesquisado" : "Serão pesquisados"} ${chosen} de ${real.plan.length} pontos do briefing. Você pode mudar na lista abaixo.`}
+              </p>
             </div>
             <Pill
               label="Nível da pesquisa"
@@ -62,14 +78,14 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
               fontSize={13}
               stacked
               options={[
-                { id: "nenhuma", label: "Nenhuma", sub: "só a opinião" },
-                { id: "leve", label: "Leve", sub: "1–3 buscas por ponto" },
-                { id: "profunda", label: "Profunda", sub: "recomendada" },
+                { id: "nenhuma", label: "Nenhuma", sub: "não pesquisar" },
+                { id: "leve", label: "Leve", sub: "só o essencial" },
+                { id: "profunda", label: "Profunda", sub: real ? "mais completa" : "recomendada" },
               ]}
             />
           </div>
           <div className="rs-why">
-            <span className="rs-why-title">{real ? "Por que" : "Por que profunda"}</span>
+            <span className="rs-why-title">{real ? `Por que ${real.recommended ? levelName[real.recommended] : ""}`.trim() : "Por que profunda"}</span>
             <p className="rs-why-text">
               {real?.why ??
                 "O briefing tem 3 argumentos que dependem de números (jornada, mensagens noturnas) e uma oportunidade que pede dados do Brasil. Sua opinião e suas experiências estão claras, mas ainda sem dado que as sustente. Vale também um contraponto honesto de quem rende mais em casa."}
@@ -79,7 +95,36 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
 
         <section className="rs-card rs-plan">
           <h2 className="rs-h15">O que a pesquisa vai procurar, ponto a ponto</h2>
-          {list.map((s, i) => (
+          {real?.plan.map((p, i) => (
+            <div key={p.id} className="rs-plan-item">
+              <div className={p.on ? "rs-judged" : "rs-judged off"}>
+                <button type="button" className="rs-check" aria-pressed={p.on} aria-label={`Pesquisar ${p.point.filter}`} title={p.on ? "Não pesquisar este ponto" : "Pesquisar este ponto"} onClick={() => real.onPoint(p.id, !p.on)}>
+                  {p.on ? <SquareCheck /> : <Square />}
+                </button>
+                <span className="rs-search-type">{p.point.filter}</span>
+                <span className="rs-judged-text">
+                  <span className="rs-judged-title">{p.point.sentence}</span>
+                  {p.why && <span className="rs-judged-why">{p.why}</span>}
+                  {p.on &&
+                    list.filter((s) => s.id === p.id).map((s, n) => (
+                      <span key={n} className="rs-judged-q" title={s.reason}>
+                        <Search />
+                        {s.question}
+                      </span>
+                    ))}
+                  {p.on && !list.some((s) => s.id === p.id) && (
+                    <span className="rs-judged-q">
+                      <Search />
+                      As buscas deste ponto são montadas ao pesquisar.
+                    </span>
+                  )}
+                </span>
+                <span className="rs-judged-need">{needLabel[p.need]}</span>
+              </div>
+              {(i < real.plan.length - 1 || requests.length > 0) && <span className="rs-divider" />}
+            </div>
+          ))}
+          {!real && list.map((s, i) => (
             <div key={i} className="rs-plan-item">
               <div className="rs-search">
                 <span className="rs-search-type">{s.type || "Pesquisa"}</span>
@@ -121,10 +166,10 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
           </label>
         </section>
 
-        <section className="rs-card rs-planned">
+        {planned.length > 0 && <section className="rs-card rs-planned">
           <div className="rs-planned-head">
             <h2 className="rs-h15">Fontes previstas</h2>
-            <span className="rs-quota">{real ? `${(list.length + requests.length) * (planned.length - sourcesOff.size)} chamadas` : "16 chamadas · dentro da cota gratuita"}</span>
+            <span className="rs-quota">{real ? `${real.calls} ${real.calls === 1 ? "chamada" : "chamadas"}` : "16 chamadas · dentro da cota gratuita"}</span>
           </div>
           {planned.map((s) => {
             const on = !sourcesOff.has(s.id);
@@ -140,7 +185,7 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
               </div>
             );
           })}
-        </section>
+        </section>}
       </div>
 
       <aside className="rs-side">

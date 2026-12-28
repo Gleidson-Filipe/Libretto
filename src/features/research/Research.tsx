@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { loadProject, patchProject, reachStage, type ProjectDoc } from "../../lib/projectDoc";
 import { useReached } from "../../lib/useReached";
-import type { BriefingDoc } from "../briefing/api";
-import { callResult, channelLanguage, connectors, customSources, distill, enabledSources, mixSources, moreSearches, REQUEST, runSearches, searchesFor, triage, type Raw, type ResearchDoc, type Search as Query } from "./api";
+import { briefingForAi, type BriefingDoc } from "../briefing/api";
+import { availableSources, callResult, channelLanguage, customSources, distill, mixSources, moreSearches, REQUEST, runSearches, searchesFor, sourcesFor, triage, wanted, type Raw, type ResearchDoc, type Search as Query, type SourceInfo } from "./api";
 import { research } from "../../lib/backend";
 import type { Call } from "./data";
 import { ArrowRight, CircleCheck, Library, ListChecks, ListFilter, RotateCw, Search, Square } from "lucide-react";
@@ -37,6 +37,8 @@ export default function Research(props: ScreenProps) {
   const guide = project.kind === "guia";
   const [saved, setSaved] = useState<ProjectDoc | null>(null);
   const [data, setData] = useState<ResearchDoc | null>(null);
+  /** Fontes ligadas em Ajustes. */
+  const [available, setAvailable] = useState<SourceInfo[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const stop = useRef(false);
@@ -60,9 +62,14 @@ export default function Research(props: ScreenProps) {
     void loadProject(project.id).then(async (p) => {
       if (!p) return;
       setSaved(p);
+      const on = await availableSources();
+      if (gone.current) return;
+      setAvailable(on);
       const stored = p.research as ResearchDoc | undefined;
       const empty: ResearchDoc = { level: "leve", why: "", searches: [], requests: [], sourcesOff: [], points: [], groups: [], findings: [], cited: [], ran: false };
-      const show = (d: ResearchDoc) => {
+      const show = (doc: ResearchDoc) => {
+        // Pesquisa feita antes do julgamento por ponto: o que ela previu buscar conta como principal.
+        const d: ResearchDoc = { ...doc, plan: doc.plan ?? doc.points.map((x) => ({ id: x.id, need: doc.searches.some((s) => s.id === x.id) ? "principal" : "nenhuma", why: "" })) };
         setData(d);
         citedCount.current = d.cited.length;
         setLevel(d.level);
@@ -73,12 +80,13 @@ export default function Research(props: ScreenProps) {
         setTab(d.ran ? "achados" : "triagem");
       };
       // Triagem montada em outro idioma (ou antes de a pesquisa seguir o canal) e ainda não pesquisada: refaz.
-      if (stored && (stored.ran || stored.lang === channelLanguage().code)) return show(stored);
+      // O mesmo vale para a triagem antiga, que não julgava ponto a ponto. Os pedidos do criador ficam.
+      if (stored && (stored.ran || (stored.plan && stored.lang === channelLanguage().code))) return show(stored);
       show({ ...empty, why: "Lendo o briefing…" });
-      const task = triage(p);
+      const task = triage(p, on);
       job = task;
       try {
-        show(await task.done);
+        show({ ...(await task.done), requests: stored?.requests ?? [] });
       } catch (e) {
         show({ ...empty, why: e instanceof Error ? e.message : String(e) });
       }
@@ -107,7 +115,7 @@ export default function Research(props: ScreenProps) {
   }
 
   /** Busca nas fontes marcadas e junta os achados. Pontos que ficarem vazios ganham uma segunda tentativa. */
-  async function search(queries: Query[]) {
+  async function search(queries: Query[], extra: Point[] = []) {
     if (!data) return;
     stop.current = false;
     pending.current = [];
@@ -115,8 +123,23 @@ export default function Research(props: ScreenProps) {
     setPhase("pesquisando");
     setTab("fontes");
     try {
+      // Pontos que o criador incluiu e a triagem não tinha previsto: as buscas são montadas agora.
+      if (extra.length) {
+        setRun("buscando");
+        setStatus("Montando as buscas dos pontos que você incluiu");
+        setProgress({ done: 0, total: queries.length });
+        const added = await moreSearches(project.title, extra, queries.map((q) => q.query), available).catch((e) => {
+          // Se há outras buscas a fazer, elas seguem; o ponto continua com "Pesquisar" nos Achados.
+          if (!queries.length) throw e;
+          return [];
+        });
+        queries = [...queries, ...added];
+        setData((d) => d && { ...d, searches: [...d.searches, ...added] });
+      }
       await collect(queries, "Pesquisando");
-      await organize([...data.groups.map((g) => g.query ?? ""), ...queries.map((q) => q.query)], new Set(queries.map((q) => q.id)));
+      // Segunda tentativa só onde a falta pesa: pontos principais e os que o criador incluiu.
+      const matters = (id: string) => !data.plan || data.choice?.[id] || data.plan.some((p) => p.id === id && p.need === "principal");
+      await organize([...data.groups.map((g) => g.query ?? ""), ...queries.map((q) => q.query)], new Set(queries.map((q) => q.id).filter(matters)));
     } catch (e) {
       setRun(null);
       setStatus(e instanceof Error ? e.message : String(e));
@@ -126,7 +149,7 @@ export default function Research(props: ScreenProps) {
   /** Roda as buscas e guarda os resultados brutos em `pending`. */
   async function collect(queries: Query[], label: string) {
     const custom = await customSources();
-    const sources = [...enabledSources(), ...custom.map((c) => c.id)].filter((id) => !sourcesOff.has(id));
+    const sources = available.map((s) => s.id).filter((id) => !sourcesOff.has(id));
     let done = 0;
     setRun("buscando");
     setStatus(label);
@@ -167,7 +190,7 @@ export default function Research(props: ScreenProps) {
       try {
         setRun("buscando");
         setStatus("Tentando outro caminho nos pontos sem achados");
-        const again = await moreSearches(project.title, empty, tried);
+        const again = await moreSearches(project.title, empty, tried, available);
         if (again.length && !stop.current) {
           await collect(again, "Tentando outro caminho nos pontos sem achados");
           await distillPending();
@@ -200,9 +223,9 @@ export default function Research(props: ScreenProps) {
       // Primeiro as buscas que a triagem previu e não rodaram (nível leve ou busca parada); só depois a IA monta outras.
       const left = data.searches.filter((s) => s.id === p.id && !tried.includes(s.query));
       mark("Montando as buscas");
-      const queries = left.length ? left : await moreSearches(project.title, [p], tried);
+      const queries = left.length ? left : await moreSearches(project.title, [p], tried, available);
       const custom = await customSources();
-      const sources = [...enabledSources(), ...custom.map((c) => c.id)].filter((id) => !sourcesOff.has(id));
+      const sources = available.map((s) => s.id).filter((id) => !sourcesOff.has(id));
       let done = 0;
       const label = () => `Busca ${Math.min(done + 1, queries.length)} de ${queries.length}: ${queries[Math.min(done, queries.length - 1)]?.question ?? ""}`;
       if (queries.length) mark(label());
@@ -269,11 +292,24 @@ export default function Research(props: ScreenProps) {
     return { id: `r${Date.now()}`, text, link: isLink(text) };
   }
 
+  /** O que falta buscar: o que já rodou não se repete quando o criador volta à triagem e inclui um ponto. */
+  const tried = new Set(data?.groups.map((g) => g.query));
+  const queue = data ? [...searchesFor(data, level), ...requests.map(asQuery)].filter((q) => !tried.has(q.query)) : [];
+  const extra = data ? data.points.filter((p) => wanted(data, level, p.id) && !data.searches.some((s) => s.id === p.id)) : [];
+  const nothing = !!data?.points.length && !queue.length && !extra.length;
+
+  /** Fontes que as buscas na fila vão usar; a desligada na triagem continua na lista, para religar. */
+  const allIds = available.map((s) => s.id);
+  const uses = (id: string) => queue.filter((q) => sourcesFor(q, allIds).includes(id)).length;
+  const planned = available
+    .filter((s) => uses(s.id) > 0)
+    .map((s) => ({ ...s, lang: "", quota: s.id === "firecrawl" ? "lê as páginas" : uses(s.id) === 1 ? "1 busca" : `${uses(s.id)} buscas` }));
+  const calls = queue.reduce((n, q) => n + sourcesFor(q, allIds.filter((id) => !sourcesOff.has(id))).filter((id) => id !== "firecrawl").length, 0);
+
   function startSearch() {
     if (data) {
-      if (level === "nenhuma") return next();
-      const queries = searchesFor(level, data.searches);
-      return void search([...queries, ...requests.map(asQuery)]);
+      if (nothing) return next();
+      return void search(queue, extra);
     }
     setPhase("pesquisando");
     setTab("fontes");
@@ -340,8 +376,8 @@ export default function Research(props: ScreenProps) {
             />
           </div>
           {tab === "triagem" && (
-            <Button variant="primary" size="lg" className="rs-cta" icon={<Search />} onClick={startSearch}>
-              Pesquisar
+            <Button variant="primary" size="lg" className="rs-cta" icon={nothing ? <ArrowRight /> : <Search />} disabled={!!data && !data.points.length} onClick={startSearch}>
+              {nothing ? (phase === "pronta" ? "Seguir" : "Seguir sem pesquisar") : "Pesquisar"}
             </Button>
           )}
           {tab === "fontes" && phase === "pesquisando" && (!data || run === "buscando" || run === "parando") && (
@@ -369,7 +405,11 @@ export default function Research(props: ScreenProps) {
         {tab === "triagem" && (
           <Triage
             level={level}
-            onLevel={setLevel}
+            onLevel={(l) => {
+              setLevel(l);
+              // Trocar o nível refaz a seleção; os ajustes à mão eram sobre o nível anterior.
+              setData((d) => d && { ...d, choice: {} });
+            }}
             requests={requests}
             onAddRequest={(t) => setRequests((rs) => [...rs, newRequest(t)])}
             onRemoveRequest={(id) => setRequests((rs) => rs.filter((r) => r.id !== id))}
@@ -386,13 +426,17 @@ export default function Research(props: ScreenProps) {
             real={
               data
                 ? {
-                    searches: level === "nenhuma" ? data.searches : searchesFor(level, data.searches),
-                    sources: connectors,
+                    searches: data.searches,
+                    recommended: data.recommended,
+                    plan: (data.plan ?? []).map((p) => ({ ...p, point: data.points.find((x) => x.id === p.id)!, on: wanted(data, level, p.id) })),
+                    onPoint: (id, on) => setData((d) => d && { ...d, choice: { ...d.choice, [id]: on } }),
+                    sources: planned,
+                    calls,
                     why: data.why,
                     read: [
                       { label: "Briefing", value: `${(saved?.briefing as BriefingDoc | undefined)?.argumentos.length ?? 0} argumentos` },
                       { label: "Opinião", value: (saved?.briefing as BriefingDoc | undefined)?.opinion || "sem opinião" },
-                      { label: "Experiências", value: `${(saved?.briefing as BriefingDoc | undefined)?.experiences.length ?? 0} relatos seus` },
+                      { label: "Experiências", value: `${briefingForAi(saved?.briefing).experiences?.length ?? 0} relatos seus` },
                     ],
                   }
                 : undefined
@@ -416,7 +460,7 @@ export default function Research(props: ScreenProps) {
             onAddRequest={ask}
             runs={pointRuns}
             onMore={data ? (p) => void searchPoint(p) : undefined}
-            real={data ? { points: data.points, cited: data.cited, searched: new Set(data.groups.map((g) => g.pointId ?? "")), planned: new Set(data.searches.map((s) => s.id)) } : undefined}
+            real={data ? { points: data.points, cited: data.cited, count: (id) => data.groups.filter((g) => g.pointId === id).length, plan: data.plan } : undefined}
           />
         )}
       </main>

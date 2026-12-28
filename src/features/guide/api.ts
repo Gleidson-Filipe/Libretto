@@ -1,5 +1,6 @@
 /** Tópicos do modo Guia gerados pela IA (SPEC §4.11). */
 import { parseJson, runAi } from "../../lib/ai";
+import { briefingForAi } from "../briefing/api";
 import { activeProfile } from "../../lib/profile";
 import type { ProjectDoc } from "../../lib/projectDoc";
 import type { ItemKind, Topic } from "./data";
@@ -28,7 +29,7 @@ export function generateTopics(p: ProjectDoc) {
   const handle = runAi("escrita", {
     system: SYSTEM,
     prompt:
-      `Idioma: ${activeProfile().language}. Título: “${p.title}”.\nBriefing (dados):\n${JSON.stringify(p.briefing ?? {})}\n` +
+      `Idioma: ${activeProfile().language}. Título: “${p.title}”.\nBriefing (dados):\n${JSON.stringify(briefingForAi(p.briefing))}\n` +
       `Pesquisa (dados):\n${JSON.stringify(p.research ?? {})}\n\nMonte de 4 a 6 tópicos. ${SHAPE}\nJSON: [{"title":"","items":[{"kind":"livre","text":"","source":""}]}]`,
   });
   return { cancel: handle.cancel, done: handle.done.then((t) => parseJson<Raw[]>(t).map((x) => toTopic(x))) };

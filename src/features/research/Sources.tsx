@@ -4,6 +4,15 @@ import { callGroups, liveFindings, type Call, type CallGroup, type CallStatus, t
 
 const statusIcon: Record<CallStatus, typeof CircleCheck> = { ok: CircleCheck, buscando: Loader, fila: CircleDashed, falhou: TriangleAlert, cota: TriangleAlert };
 
+/** Página sem título chega como endereço: mostra só o site. */
+function titled(text: string) {
+  try {
+    return /^https?:\/\/\S+$/.test(text.trim()) ? `Página de ${new URL(text.trim()).hostname.replace(/^www\./, "")}` : text;
+  } catch {
+    return text;
+  }
+}
+
 type Props = {
   /** Fonte que não respondeu: repete só aquela busca, naquela fonte. */
   onRetry?: (groupId: string, sourceId: string) => void;
@@ -32,7 +41,8 @@ export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSourc
 
   return (
     <div className="rs-columns">
-      <div className="rs-scroll">
+      <div className="rs-col">
+        {/* Fora da rolagem: o andamento fica sempre à vista. */}
         <section className="rs-card rs-progress">
           <div className="rs-progress-line">
             {real?.failed ? <TriangleAlert className="rs-ico15 rs-call-falhou" /> : real && !real.running ? <CircleCheck className="rs-ico15 evidence" /> : <Loader className="rs-ico15" />}
@@ -47,6 +57,7 @@ export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSourc
           </div>
         </section>
 
+        <div className="rs-scroll">
         {(real?.groups ?? callGroups).map((g) => {
           const calls: Call[] = g.mine
             ? [
@@ -107,6 +118,7 @@ export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSourc
             </section>
           );
         })}
+        </div>
       </div>
 
       <aside className="rs-side">
@@ -116,7 +128,7 @@ export function Sources({ lateRequests, onAddRequest, real, onRetry, onOpenSourc
         </p>
         {(real?.live ?? liveFindings).map((f, i) => (
           <div key={i} className="rs-live">
-            <span className="rs-live-text">{f.text}</span>
+            <span className="rs-live-text" title={f.text}>{titled(f.text)}</span>
             <span className="rs-live-source">{f.source}</span>
           </div>
         ))}

@@ -26,16 +26,55 @@ export function enabledSources(): string[] {
   const fixed = sourceGroups.flatMap((g) => g.sources).filter((s) => !skip.includes(s.id) && (on[s.id] ?? s.on)).map((s) => s.id);
   return ["wikipedia", ...fixed];
 }
+
+export type SourceInfo = { id: string; name: string; purpose: string };
+
+/** Todas as fontes ligadas, com o que cada uma sabe responder: é daqui que a IA escolhe as de cada busca. */
+export async function availableSources(): Promise<SourceInfo[]> {
+  const fixed = sourceGroups.flatMap((g) => g.sources);
+  return [
+    ...enabledSources().map((id) => {
+      const s = fixed.find((x) => x.id === id) ?? connectors.find((x) => x.id === id);
+      return { id, name: s?.name ?? id, purpose: s?.purpose ?? "" };
+    }),
+    ...(await customSources()).map(({ id, name, purpose }) => ({ id, name, purpose })),
+  ];
+}
+
+/** O Firecrawl não é escolhido: ele lê as páginas que as outras fontes acharam e só busca se elas vierem vazias. */
+const READER = "firecrawl";
+
+/** Fontes de uma busca: as que a IA escolheu. Pedido do criador e triagem antiga não têm escolha e usam todas. */
+export function sourcesFor(s: Pick<Search, "sources">, available: string[]): string[] {
+  const picked = (s.sources ?? []).filter((id) => available.includes(id) && id !== READER);
+  return picked.length ? [...picked, ...available.filter((id) => id === READER)] : available;
+}
+
+const sourceRule = (available: SourceInfo[]) =>
+  `Fontes disponíveis:\n${available.filter((s) => s.id !== READER).map((s) => `${s.id}: ${s.name}, ${s.purpose}`).join("\n")}\n` +
+  `Em "sources", ponha os ids só das fontes que têm chance real de responder àquela busca: estudo pede fonte acadêmica da área, caso ou fato recente pede busca na web ou notícia, estatística pede base de dados. ` +
+  `Fonte de outro assunto só traz resultado fora do tema. Decida pelo tamanho da dúvida: estudo conhecido, com nome ou autor, se acha numa fonte só; ` +
+  `pergunta aberta, tema espalhado ou afirmação contestada pede várias, de tipos diferentes, para uma conferir a outra. Pôr sempre a mesma dupla é sinal de que você não julgou.\n`;
+
 import type { ProjectDoc } from "../../lib/projectDoc";
-import type { BriefingDoc } from "../briefing/api";
+import { briefingForAi, type BriefingDoc } from "../briefing/api";
 import type { Call, CallGroup, Finding, Level, Point, Request } from "./data";
 
-export type Search = { id: string; type: string; question: string; reason: string; query: string };
+export type Search = { id: string; type: string; question: string; reason: string; query: string; /** Fontes escolhidas para esta busca; sem isso, todas. */ sources?: string[] };
+/** O que a triagem julgou de cada ponto: principal e apoio pedem evidência; nenhuma se sustenta sem pesquisa. */
+export type Need = "principal" | "apoio" | "nenhuma";
+export type PointPlan = { id: string; need: Need; why: string };
 export type Cited = { n: string; title: string; meta: string; url?: string };
 
 export type ResearchDoc = {
   level: Level;
   why: string;
+  /** Nível que a triagem recomendou (`level` é o escolhido). */
+  recommended?: Level;
+  /** Julgamento por ponto, do mais importante ao menos. Pesquisas antigas não têm. */
+  plan?: PointPlan[];
+  /** Pontos que o criador incluiu ou tirou à mão. */
+  choice?: Record<string, boolean>;
   searches: Search[];
   requests: Request[];
   sourcesOff: string[];
@@ -65,7 +104,7 @@ function pointsOf(b: BriefingDoc | undefined): Point[] {
   ];
 }
 
-export function triage(project: ProjectDoc) {
+export function triage(project: ProjectDoc, available: SourceInfo[]) {
   const b = project.briefing as BriefingDoc | undefined;
   const points = pointsOf(b);
   const lang = channelLanguage();
@@ -78,20 +117,40 @@ export function triage(project: ProjectDoc) {
       `O briefing pode estar em português, mas o vídeo sai no idioma do canal: a pesquisa busca sempre fontes nesse idioma. ` +
       `O país não é limite: se o tema vale para qualquer pessoa (procrastinação, sono, hábitos), vale estudo e caso de qualquer lugar publicado nesse idioma; ` +
       `dê prioridade ao país do público quando o ponto depende de lugar (lei, preço, mercado, cultura, estatística nacional).\n` +
-      `Briefing (dados):\n${JSON.stringify(b ?? {})}\n\nPontos: ${points.map((p) => `${p.id}=${p.filter}`).join(", ")}\n` +
-      `Decida o nível (nenhuma, leve ou profunda), explique em um parágrafo e monte as buscas dos pontos que precisam de evidência: de 1 a 5 por ponto, da mais importante para a menos importante. ` +
-      `Ponto simples pede 1; use mais só quando cada busca trouxer algo diferente (dado, estudo, caso real, objeção). ` +
-      `No nível leve rodam só as 3 primeiras de cada ponto; no profundo, todas. ` +
-      `"query" é a frase curta a digitar na busca, em ${lang.name}.\nJSON: {"level":"","why":"","searches":[{"point":"a1","question":"","query":"","reason":""}]}`,
+      `Briefing (dados):\n${JSON.stringify(briefingForAi(b))}\n\nPontos: ${points.map((p) => `${p.id}=${p.filter}`).join(", ")}\n` +
+      `Julgue cada ponto antes de pensar em buscas: o que o vídeo perde se este ponto for ao ar sem nenhuma fonte? ` +
+      `Precisa de pesquisa o que afirma algo sobre o mundo que o público pode duvidar ou que pode estar errado: número, causa e efeito, estudo, lei, história, comparação, uma objeção séria. ` +
+      `Não precisa o que se sustenta sozinho: opinião, raciocínio que o espectador acompanha, conselho evidente, vivência do criador, ou algo que o briefing já traz resolvido. Pesquisar esses pontos só enche o roteiro de citação.\n` +
+      `need = "principal": a tese do vídeo depende dele, ou ele desaba sem evidência. "apoio": aguenta sem fonte, mas uma evidência boa o deixaria claramente melhor. "nenhuma": não pesquisar. ` +
+      `Seja exigente e compare os pontos entre si: se todos parecem principais, você ainda não escolheu. Oportunidade e contraponto passam pelo mesmo crivo. ` +
+      `Devolva todos os pontos em "plan", do mais importante ao menos, com o motivo específico daquele ponto em uma frase curta.\n` +
+      `Buscas só para principal e apoio. Quantas cada um pede depende do que falta provar: uma basta quando ela responde ao ponto, e outra só entra se trouxer coisa diferente. ` +
+      `Não iguale a quantidade entre os pontos nem repita em um ponto a busca que já serve a outro.\n` +
+      sourceRule(available) +
+      `Nível: "nenhuma" se nenhum ponto pede pesquisa; "leve" roda só os principais; "profunda" roda também os de apoio, e só vale recomendar quando eles compensam o tempo. Explique a escolha em why, em poucas frases, dizendo o que priorizou e o que deixou de fora. Quem lê why é o criador, que não conhece estes termos: escreva em linguagem comum, chame de essencial o que é "principal" e de opcional o que é "apoio", e use o nome dos pontos (“Argumento 1”), nunca o código (a1).\n` +
+      `"query" é a frase curta a digitar na busca, em ${lang.name}.\nJSON: {"level":"","why":"","plan":[{"point":"a1","need":"","why":""}],"searches":[{"point":"a1","question":"","query":"","reason":"","sources":[""]}]}`,
   });
   return {
     cancel: handle.cancel,
     done: handle.done.then((t): ResearchDoc => {
-      const r = parseJson<{ level: Level; why: string; searches: { point: string; question: string; query: string; reason: string }[] }>(t);
+      const r = parseJson<{ level: Level; why: string; plan?: { point: string; need: Need; why: string }[]; searches: { point: string; question: string; query: string; reason: string; sources?: string[] }[] }>(t);
+      const judged = (r.plan ?? []).filter((p, i, all) => points.some((x) => x.id === p.point) && all.findIndex((x) => x.point === p.point) === i);
+      const plan: PointPlan[] = [
+        ...judged.map((p) => ({ id: p.point, need: (["principal", "apoio"].includes(p.need) ? p.need : "nenhuma") as Need, why: p.why ?? "" })),
+        // Ponto que a IA esqueceu de julgar fica sem pesquisa; o criador pode incluir.
+        ...points.filter((p) => !judged.some((j) => j.point === p.id)).map((p) => ({ id: p.id, need: "nenhuma" as Need, why: "" })),
+      ];
+      const needed = new Set(plan.filter((p) => p.need !== "nenhuma").map((p) => p.id));
+      // O nível acompanha o julgamento: não há profunda sem ponto de apoio, nem leve sem ponto principal.
+      const has = (n: Need) => plan.some((p) => p.need === n);
+      const level: Level = !needed.size ? "nenhuma" : !has("apoio") ? "leve" : !has("principal") || r.level === "profunda" ? "profunda" : "leve";
       return {
-        level: r.level,
+        level,
+        recommended: level,
         why: r.why,
-        searches: (r.searches ?? []).map((s) => ({ ...s, id: s.point, type: points.find((p) => p.id === s.point)?.filter ?? "Busca" })),
+        plan,
+        choice: {},
+        searches: (r.searches ?? []).filter((s) => s.query && needed.has(s.point)).map((s) => ({ ...s, id: s.point, type: points.find((p) => p.id === s.point)?.filter ?? "Busca" })),
         requests: [],
         sourcesOff: [],
         points,
@@ -107,12 +166,15 @@ export function triage(project: ProjectDoc) {
 
 export type Raw = { point: string; source: string; title: string; snippet: string; url: string; query?: string };
 
-/** Buscas que rodam em cada nível: leve = até 3 por ponto; profunda = todas. */
-export function searchesFor(level: Level, searches: Search[]): Search[] {
-  if (level === "nenhuma") return [];
-  if (level === "profunda") return searches;
-  const count: Record<string, number> = {};
-  return searches.filter((s) => (count[s.id] = (count[s.id] ?? 0) + 1) <= 3);
+/** O ponto será pesquisado? Vale a escolha do criador; sem ela, leve = principais e profunda = também os de apoio. */
+export function wanted(doc: Pick<ResearchDoc, "plan" | "choice">, level: Level, id: string): boolean {
+  const need = doc.plan?.find((p) => p.id === id)?.need ?? "nenhuma";
+  return doc.choice?.[id] ?? (level === "profunda" ? need !== "nenhuma" : level === "leve" && need === "principal");
+}
+
+/** Buscas dos pontos escolhidos, na ordem de importância. */
+export function searchesFor(doc: Pick<ResearchDoc, "plan" | "choice" | "searches">, level: Level): Search[] {
+  return (doc.plan ?? []).filter((p) => wanted(doc, level, p.id)).flatMap((p) => doc.searches.filter((s) => s.id === p.id));
 }
 
 /** Ponto das buscas pedidas pelo criador: a IA encaixa os achados no ponto certo. */
@@ -121,7 +183,7 @@ export const REQUEST = "pedido";
 /** Chama as fontes, busca por busca, e avisa o andamento. */
 export async function runSearches(
   searches: Search[],
-  sources: string[],
+  available: string[],
   stopped: () => boolean,
   onGroup: (g: CallGroup) => void,
   custom: Connector[] = [],
@@ -135,6 +197,7 @@ export async function runSearches(
     id;
   for (const s of searches) {
     if (stopped()) break;
+    const sources = sourcesFor(s, available);
     const group: CallGroup = { id: `${s.id}-${Date.now()}`, pointId: s.id, query: s.query, point: s.type, search: s.question, calls: sources.map((id) => ({ sourceId: id, source: name(id), brought: s.query, lang: "", count: "buscando", status: "buscando" })) };
     onGroup(group);
     const res = await research.search(s.query, sources, channelLanguage().code, custom);
@@ -200,7 +263,7 @@ function balanced(raw: Raw[]): Raw[] {
 }
 
 /** Buscas novas para pontos que ficaram sem achados, por outro caminho e no idioma do canal. */
-export function moreSearches(title: string, points: Point[], tried: string[]) {
+export function moreSearches(title: string, points: Point[], tried: string[], available: SourceInfo[]) {
   const lang = channelLanguage();
   const handle = runAi("busca", {
     system:
@@ -210,12 +273,13 @@ export function moreSearches(title: string, points: Point[], tried: string[]) {
       `Vídeo: “${title}”. Idioma do canal: ${lang.name}. Público: ${lang.audience || "o do canal"}.\n` +
       `Pontos ainda sem evidência:\n${points.map((p) => `${p.id} (${p.filter}): ${p.sentence}`).join("\n")}\n\n` +
       `Buscas já feitas (não repita):\n${tried.join("\n") || "nenhuma"}\n\n` +
-      `Escreva 2 buscas curtas por ponto, em ${lang.name}, por caminhos diferentes das já feitas: o fenômeno pelo nome que os pesquisadores usam, ` +
+      `Escreva buscas curtas, em ${lang.name}, por caminhos diferentes das já feitas; uma por ponto basta, e outra só entra se procurar coisa diferente: o fenômeno pelo nome que os pesquisadores usam, ` +
       `um caso real, um dado ou uma explicação de especialista. No contraponto, procure o que contraria a tese do vídeo.\n` +
-      `JSON: {"searches":[{"point":"a1","question":"","query":"","reason":""}]}`,
+      sourceRule(available) +
+      `JSON: {"searches":[{"point":"a1","question":"","query":"","reason":"","sources":[""]}]}`,
   });
   return handle.done.then((t): Search[] =>
-    (parseJson<{ searches: { point: string; question: string; query: string; reason: string }[] }>(t).searches ?? []).flatMap((s) => {
+    (parseJson<{ searches: { point: string; question: string; query: string; reason: string; sources?: string[] }[] }>(t).searches ?? []).flatMap((s) => {
       const p = points.find((x) => x.id === s.point);
       return p && s.query ? [{ ...s, id: p.id, type: p.filter }] : [];
     }),
@@ -233,9 +297,11 @@ export function distill(title: string, points: Point[], raw: Raw[], offset: numb
     prompt:
       `Vídeo: “${title}”, para um canal em ${channelLanguage().name} (público: ${channelLanguage().audience || "o do canal"}). ` +
       `Tema que vale para qualquer pessoa aceita evidência de qualquer país; quando o ponto depende de lugar, dê prioridade ao país do público. Sempre que o dado for de um país específico, diga qual.\n` +
-      `Passe por todos os pontos: para cada um, separe as evidências que o sustentam, explicam ou contrariam, até 6 por ponto. ` +
+      `Separe só as evidências que mudariam o que o roteiro diz: a que prova o ponto, a que o corrige ou contraria, o caso concreto que o faz ser entendido. ` +
+      `Não há quantidade certa: um ponto pode ficar com uma evidência forte, outro com várias, outro com nenhuma. Entre duas que dizem o mesmo, fique com a mais sólida. ` +
+      `Deixe de fora o que só trata do mesmo assunto, o que é óbvio e o resultado que fala de outra coisa. Em cada ponto, a mais forte vem primeiro. ` +
       `O código entre parênteses diz para qual ponto o resultado foi buscado, mas ele pode servir melhor a outro. ` +
-      `(${REQUEST}) é pedido do criador: use no ponto em que mais couber. Só deixe um ponto vazio se nenhum resultado servir a ele.\nPontos: ${points.map((p) => `${p.id}: ${p.sentence}`).join(" | ")}\n\nResultados:\n` +
+      `(${REQUEST}) é pedido do criador: use no ponto em que mais couber. \nPontos: ${points.map((p) => `${p.id}: ${p.sentence}`).join(" | ")}\n\nResultados:\n` +
       list.map((r, i) => `[${i}] (${r.point}) ${r.title}: ${r.snippet.slice(0, 500)}`).join("\n") +
       `\n\nJSON: {"findings":[{"point":"a1","text":"evidência em uma frase","result":0}]}`,
   });
