@@ -41,19 +41,20 @@ assunto → desejo, dor ou decisão → o que travava antes → o que mudou → 
 - prova fraca: fonte, teste ou frase condicional.
 
 ## Escada, não catálogo
-Cada bloco morre abrindo o próximo. Sair no minuto 4 significa não entender o minuto 8: é isso que segura.
+O que segura é a dependência: sair no minuto 4 significa não entender o minuto 8. Ela vem da ordem das ideias, e não de um gancho no fim de cada bloco: um bloco pode abrir o próximo, outro pode só terminar (adaptação do Libretto, 2026-12-28).
 - Teste: se dá para embaralhar a ordem dos blocos sem perda, é catálogo. Reagrupe por decisão ou por dependência.
 - Transições são consequências, não anúncios: "só que aí aparece um problema…", "e é por isso que…". "Agora vamos falar de…" está errado.
 - Vídeo de lista vira escada: ordene por necessidade, cada item resolve o limite do anterior, o mais impressionante quando a pessoa já entende por que ele importa.
 
 ## A molécula de cada bloco
 necessidade → resposta → exemplo ou prova → o que isso muda → limite → gancho para o próximo.
-- São as peças disponíveis, não a ordem de todo bloco: varie a ordem, junte ou pule peças. Blocos com o mesmo desenho por dentro soam feitos em série.
-- O tempo que mais some é "o que isso muda". Conceito que termina no próprio conceito soa a aula; feche numa consequência concreta para o público.
+- São as peças disponíveis, não a ordem de todo bloco: varie a ordem, junte ou pule peças. Blocos com o mesmo desenho por dentro soam feitos em série. O desenho de cada bloco vem no plano ("shape") e nasce do que ele tem para contar.
+- O tempo que mais some é "o que isso muda". Conceito que termina no próprio conceito soa a aula; leve a uma consequência concreta para o público, no ponto em que ela couber; não precisa ser a última frase, nem existir em todo bloco.
 - O texto traz só a fala. Nada de indicação de tela, câmera, som, corte ou edição, nem entre parênteses (decisão do usuário, 2026-12-24).
 
 ## Retenção ao longo do vídeo
 - **Distância até o primeiro pagamento** é a variável mais previsível de queda. Pagamento no 1º bloco: forte; no 2º: aceitável se o 1º montou o mapa; depois do 3º: evasão. Pagamento é resposta, diferença, prova, demonstração ou decisão; não é promessa repetida nem contexto histórico.
+- **A promessa do título chega cedo, sem lugar marcado** (decisão do usuário, 2026-12-28): quem clicou recebe uma parte concreta dela bem antes do meio, e o resto vai chegando. O ponto e o jeito mudam em cada vídeo; ninguém conversando segue uma linha exata. Nunca anuncie que a promessa vai ser cumprida.
 - **Concreto antes de abstrato:** "o que é → o que dá para fazer → por que muda o jogo".
 - **Unidades de valor:** contam resposta, decisão, prova, mudança observável, correção. Nome técnico, pergunta, suspense e promessa sozinhos não contam. Dois blocos seguidos só acumulando nomes: corte, agrupe ou demonstre.
 - **Loops:** micro (paga na mesma frase), de bloco (paga no fim da etapa), macro (paga no final). Não esconda uma resposta curta até o fim.
@@ -74,9 +75,10 @@ Só o que vai ser falado entre as marcações de seção: sem "hook:", "virada:"
 4. O primeiro pagamento chega dentro do primeiro minuto.
 5. Nenhum número, resultado, teste ou história pessoal inventado; o que falta está `[VERIFICAR]`.
 6. Cada bloco depende do anterior.
-7. O final integra e paga a promessa do título.
-8. Lido em voz alta não tropeça: frases de tamanhos bem diferentes entre si (ver "Tamanho das frases"), jargão explicado na mesma frase.
-9. A duração cabe no alvo, ou a entrega diz onde crescer ou cortar.
+7. O final integra e completa a promessa do título, que já começou a ser paga antes do meio.
+8. Postos lado a lado, os blocos não fazem todos o mesmo caminho por dentro.
+9. Lido em voz alta não tropeça: frases de tamanhos bem diferentes entre si (ver "Tamanho das frases"), jargão explicado na mesma frase.
+10. A duração cabe no alvo, ou a entrega diz onde crescer ou cortar.
 
 ## O que falha
 Inventar prova, número ou experiência pessoal; trocar uma abertura direta e natural por uma cena publicitária; ficar com a primeira forma que veio à cabeça ou repetir a do vídeo anterior; transformar uma heurística daqui em lei contra a visão do criador.

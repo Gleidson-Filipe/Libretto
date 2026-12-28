@@ -76,12 +76,12 @@ export type SpeechCall = (prompt: string) => Promise<Repair>;
 
 const clean = (text: unknown) => stripCues(typeof text === "string" ? text : "").replace(/\n\s*\n/g, " ");
 /** Fala não mexe em número, nem corta ou incha o parágrafo: se mexeu, vale o original. */
-const sameContent = (before: string, text: string) => !!text && sameFigures(before, text) && words(text) > words(before) * 0.5 && words(text) < words(before) * 1.8 + 12;
+export const sameContent = (before: string, text: string) => !!text && sameFigures(before, text) && words(text) > words(before) * 0.5 && words(text) < words(before) * 1.8 + 12;
 const asText = (d: Draft) => d.sections.map((s, i) => `## ${s.title}\n` + s.paragraphs.map((p, j) => `[${i + 1}.${j + 1}] ${p.text}`).join("\n")).join("\n\n");
 
 /** Acima disto, retocar não basta: o texto é um artigo com marcas de fala por cima e precisa ser recontado. */
 const ESSAY = 2;
-/** A passada de fala vem depois do checador: ninguém confere o que ela acrescentar. */
+/** A passada de fala vem depois do checador; depois dela, `facts.ts` só confere parágrafo com fato. */
 const SAME_CLAIMS =
   'Nenhuma afirmação nova sobre o mundo (o que costuma acontecer, com quantos, por quê), nem como reforço de fala; e a ressalva que limita um estudo (quem foi estudado, "at most", "seems", "tends to") fica onde está. ';
 /** Uma segunda volta só quando a primeira deixou muita coisa fora. */

@@ -7,7 +7,7 @@ import { Editor, reviewers, useEditor, type EditorState } from "./Editor";
 import { Choice, type Option } from "../../components/Choice";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
 import { clearJob, startWriting, useJob } from "./jobs";
-import type { Comment, Doc } from "./Editor";
+import type { Saved } from "./Editor";
 import { doneSteps, type DurationMode } from "./data";
 import "./script.css";
 
@@ -39,9 +39,9 @@ export default function Script(props: ScreenProps) {
     void loadProject(project.id).then((p) => {
       if (!p) return;
       setSaved(p);
-      const script = p.script as { doc: Doc; comments: Comment[]; setup: Setup } | undefined;
+      const script = p.script as Saved | undefined;
       if (!script) return;
-      editor.load(script.doc, script.comments, p);
+      editor.load(script.doc, script.comments, p, script.other);
       setSetup(script.setup);
       setView("editor");
     });
@@ -57,10 +57,11 @@ export default function Script(props: ScreenProps) {
     if (job?.state === "falhou") setView("antes");
     if (job?.state === "pronto")
       void loadProject(project.id).then((p) => {
-        const script = p?.script as { doc: Doc; comments: Comment[] } | undefined;
+        const script = p?.script as Saved | undefined;
         if (!p || !script) return;
         setSaved(p);
-        editor.load(script.doc, script.comments, p);
+        editor.load(script.doc, script.comments, p, script.other);
+        setSetup(script.setup);
         setView("editor");
         clearJob(project.id);
       });
@@ -68,8 +69,8 @@ export default function Script(props: ScreenProps) {
 
   // Grava o roteiro a cada mudança (só projetos reais).
   useEffect(() => {
-    if (saved && editor.doc.real) void patchProject(saved.id, { script: { doc: editor.doc, comments: editor.comments, setup } });
-  }, [editor.doc, editor.comments]);
+    if (saved && editor.doc.real) void patchProject(saved.id, { script: { doc: editor.doc, comments: editor.comments, setup, other: editor.other } });
+  }, [editor.doc, editor.comments, editor.other]);
 
   async function write() {
     setView("editor");
@@ -85,11 +86,21 @@ export default function Script(props: ScreenProps) {
     startWriting(current, setup);
   }
 
+  /** O roteiro que o projeto já tem: cancelar ou desistir de "Escrever de novo" volta a ele. */
+  const written = editor.doc.real ? (saved?.script as Saved | undefined) : undefined;
+
   function cancel() {
     window.clearTimeout(example.current);
     setDemo(null);
     clearJob(project.id);
-    setView("antes");
+    if (written) setSetup(written.setup);
+    setView(written ? "editor" : "antes");
+  }
+
+  /** Mostra a outra versão, com a duração dela. */
+  function swap() {
+    const other = editor.swap(setup);
+    if (other) setSetup(other);
   }
 
   const kind = kindLabel[project.kind];
@@ -142,6 +153,7 @@ export default function Script(props: ScreenProps) {
           setup={setup}
           setSetup={setSetup}
           onWrite={() => void write()}
+          onBack={written && cancel}
           project={saved}
           error={error && <AiError message={error} what="A escrita" onRetry={() => void write()} onSettings={() => go({ area: "ajustes", section: "ia" })} />}
         />
@@ -152,6 +164,8 @@ export default function Script(props: ScreenProps) {
           error={error}
           title={project.title}
           onCancel={cancel}
+          onRewrite={() => setView("antes")}
+          onSwap={swap}
           onExport={() => saved && void patchProject(saved.id, { done: true })}
           target={setup.mode === "tempo" ? `alvo ${setup.target} min` : "livre"}
         />

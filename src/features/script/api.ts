@@ -11,7 +11,9 @@ import { readyStudies, referenceBlock } from "./reference";
 import { RHYTHM_TARGET } from "./rhythm";
 import { speakLikeAPerson } from "./speech";
 import { spokenOnly, stripCues } from "./spoken";
-import { avoidList, recentScripts, repeats, type Shape } from "./variety";
+import { avoidList, previousVersion, recentScripts, repeats, type Shape } from "./variety";
+import { changedFacts, keepFacts, restore, type FactsCall } from "./facts";
+import { briefingForAi } from "../briefing/api";
 // Skills lidas dos repositórios de origem (ver skills/FONTES.md).
 import roteiro from "./skills/roteiro.md?raw";
 import abertura from "./skills/abertura.md?raw";
@@ -113,6 +115,22 @@ function pick(md: string, names: string[]) {
   return chosen.length ? `${head}\n\n${chosen.join("\n")}` : "";
 }
 
+/** Se nada do que o título promete chegou até aqui (parte do texto), o medidor avisa. Alarme largo de propósito: o lugar certo é do vídeo. */
+const LATE = 0.35;
+/** `id`: o primeiro parágrafo em que o espectador recebeu algo da promessa; indefinido quando ele não respondeu. */
+function promiseAlert(d: Draft, id: string | undefined): string[] {
+  if (typeof id !== "string") return [];
+  const all = d.sections.flatMap((s, i) => s.paragraphs.map((p, j) => ({ id: `${i + 1}.${j + 1}`, n: words(p.text) })));
+  const at = all.findIndex((p) => p.id === id.replace(/[[\]]/g, ""));
+  const count = (list: typeof all) => list.reduce((sum, p) => sum + p.n, 0);
+  const share = at < 0 ? 1 : count(all.slice(0, at)) / Math.max(count(all), 1);
+  if (share <= LATE) return [];
+  return [
+    `${at < 0 ? "o espectador não recebeu nada do que o título promete" : `o que o título promete só começa a chegar em [${all[at].id}], a ${Math.round(share * 100)}% do texto`}: ` +
+      "deixe uma parte concreta chegar bem antes, encaixada no que já se conta ali, sem anunciar e sem adiantar o desfecho",
+  ];
+}
+
 const DRAFT_JSON = `JSON: {"sections":[{"title":"Hook","paragraphs":[{"text":"","source":""}]}]}`;
 
 /** Parágrafos numerados ("2.1"), para os revisores apontarem onde. */
@@ -154,7 +172,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
     `Idioma do roteiro: ${p.language}. Canal: ${p.niche}. Público: ${p.audience}. Evitar: ${p.avoid}.\n` +
     `Título: “${project.title}”. Tipo de vídeo: ${project.kind}.\n` +
     (setup.mode === "tempo" ? `Duração alvo: ${setup.target} min (cerca de ${setup.target * WPM} palavras).\n` : "Duração livre: escreva o que a escada exige e corte o resto.\n") +
-    `\nBriefing e visão do criador (dados):\n${JSON.stringify(project.briefing ?? {})}\n\nPesquisa (dados; “destacar” é prioridade):\n${JSON.stringify(evidence(project.research))}\n`;
+    `\nBriefing e visão do criador (dados):\n${JSON.stringify(briefingForAi(project.briefing))}\n\nPesquisa (dados; “destacar” é prioridade):\n${JSON.stringify(evidence(project.research))}\n`;
   const sourcedOf = (d: Draft) => new Set(d.sections.flatMap((s) => s.paragraphs.filter((x) => x.source).map((x) => x.text.trim())));
   const textsOf = (d: Draft) => d.sections.map((s) => s.paragraphs.map((x) => x.text).join("\n"));
 
@@ -184,11 +202,11 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
     const reference = spoken ? referenceBlock(await readyStudies(project)) : "";
     if (cancelled) throw new Error("Cancelado.");
     enter("forma");
-    const context = about + avoidList(past);
+    const context = about + avoidList(past, previousVersion(project));
     const alertsOf = (d: Draft) => [...measure(textsOf(d), sourcedOf(d), languageCode(p.language) === "pt").alerts, ...repeats(d.sections, past)];
     // 1. Plano: a forma deste vídeo, contrato e mapa de blocos; 5 aberturas diferentes, as 2 melhores.
     type Loop = { question: string; opens: number; closes: number; material: string };
-    const plan = await step<{ structure: string; ending: string; signature: string; premise: string; protagonist: string; narrative: string; style: string; techniques: string[]; why: string; contract: string; hooks: { how: string; text: string }[]; best: number[]; blocks: { title: string; goal: string; voice?: string; hookToNext: string }[]; loops: Loop[]; wander?: { block: number; what: string; back: string }[] }>(
+    const plan = await step<{ structure: string; ending: string; signature: string; premise: string; protagonist: string; narrative: string; style: string; techniques: string[]; why: string; contract: string; hooks: { how: string; text: string }[]; best: number[]; promise?: { wants: string; early: string; full: string }; blocks: { title: string; goal: string; shape?: string; voice?: string; hookToNext: string }[]; loops: Loop[]; wander?: { block: number; what: string; back: string }[] }>(
       "escrita",
       planner,
       `${context}${reference}\nPlaneje antes de escrever, seguindo o fluxo da skill: preservar, contrato, forma e mapa de blocos em escada. ` +
@@ -196,13 +214,15 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
         `Em "signature", diga o que só este roteiro tem; se a resposta servir a outro vídeo, a forma ainda está genérica: refaça. ` +
         `Defina a premissa numa frase e o protagonista (pessoa real da pesquisa ou do briefing, ou o espectador) com a força contrária. ` +
         `Decida se a skill de narrativa serve a este vídeo e qual parte dela; que estilos de escrita servem (até dois, em blocos diferentes, pelo nome da seção); e se alguma técnica de autor (cinema e literatura) serve (no máximo duas, ou nenhuma), pelo nome da seção. ` +
+        `Em "promise", diga o que quer quem clicou neste título ("wants"), que parte disso ele já recebe cedo e de que jeito ("early") e onde se completa ("full"). Cedo não é um lugar marcado nem uma frase de anúncio: pode vir numa cena, numa conta, na resposta dita logo com o porquê depois, num detalhe que só faz sentido adiante. Escolha o que nasce deste material e difere dos últimos roteiros; o assunto do título some e volta ao longo do vídeo, sem hora marcada, como quando alguém conversa. ` +
+        `Em "shape", diga o que acontece dentro de cada bloco, na ordem, e tire essa ordem do que ele tem para contar. Blocos que fazem todos o mesmo caminho (ideia, estudo, exemplo, conselho) soam feitos em série: um pode ser só uma história, outro uma dúvida que fica, outro um estudo discutido do começo ao fim. Nem todo bloco precisa de estudo, exemplo, conselho ou gancho; "hookToNext" fica vazio quando ele simplesmente termina. ` +
         `Cada bloco soa de um jeito: em "voice", diga como ele é falado (o estilo ou a técnica que usa, se corre em frases longas emendadas, se é seco, se conversa, se conta uma cena, se faz conta em voz alta), sem repetir o do vizinho. A pessoa que fala é sempre a mesma; o que muda é o andamento. ` +
         (spoken
           ? `Este roteiro é falado, então a ordem não é toda certinha: em "wander", marque os momentos fora da linha reta (desvio com volta, ideia que veio antes da hora, detalhe lembrado tarde, pensamento que fica no meio), com o bloco, o que acontece e como volta. Quem fala não anuncia nada disso: sem avisar que se adiantou, que esqueceu, que vai voltar ou que deixou algo em aberto. Só com material da pesquisa, do briefing ou um raciocínio; vazio se o vídeo não comportar. `
           : "") +
         `Monte o livro de loops: cada pergunta que o vídeo abre, o bloco em que abre, o bloco em que fecha e o material da pesquisa que a responde. ` +
         `Escreva 5 aberturas que só poderiam ser deste vídeo, cada uma por um caminho diferente (em "how", diga qual), e indique os 2 melhores (índices), o primeiro sendo o recomendado.\n` +
-        `JSON: {"options":["","",""],"structure":"","signature":"","ending":"como termina","premise":"","protagonist":"","narrative":"nenhuma | o que usar","style":"nome, nome","techniques":["nome da seção"],"why":"","contract":"A pessoa entra com ___ e termina ___","hooks":[{"how":"","text":""}],"best":[0,1],"blocks":[{"title":"","goal":"","voice":"","hookToNext":""}],"loops":[{"question":"","opens":1,"closes":3,"material":""}]${spoken ? `,"wander":[{"block":2,"what":"","back":""}]` : ""}}`,
+        `JSON: {"options":["","",""],"structure":"","signature":"","ending":"como termina","premise":"","protagonist":"","narrative":"nenhuma | o que usar","style":"nome, nome","techniques":["nome da seção"],"why":"","contract":"A pessoa entra com ___ e termina ___","hooks":[{"how":"","text":""}],"best":[0,1],"promise":{"wants":"","early":"","full":""},"blocks":[{"title":"","goal":"","shape":"","voice":"","hookToNext":""}],"loops":[{"question":"","opens":1,"closes":3,"material":""}]${spoken ? `,"wander":[{"block":2,"what":"","back":""}]` : ""}}`,
     );
     const best = (plan.best ?? [0, 1]).map((i) => plan.hooks?.[i]?.text).filter((h): h is string => !!h);
     const hook = best[0] ?? plan.hooks?.[0]?.text ?? "";
@@ -217,7 +237,8 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
     let draft = await step<Draft>(
       "escrita",
       writer,
-      `${context}\nPlano: forma deste vídeo: ${plan.structure}. O que só ele tem: ${plan.signature || "—"}. Final: ${plan.ending || "—"}. Premissa: ${plan.premise || "—"}. Protagonista e força contrária: ${plan.protagonist || "—"}. Narrativa: ${plan.narrative || "nenhuma"}. Estilo: ${plan.style || "nenhum"}. Técnicas de autor: ${plan.techniques?.join(", ") || "nenhuma"}. Contrato: ${plan.contract}. Hook recomendado: “${hook}”.\nMapa de blocos:\n${(plan.blocks ?? []).map((b, i) => `${i + 1}. ${b.title}: ${b.goal}${b.voice ? ` [como soa: ${b.voice}]` : ""} → ${b.hookToNext}`).join("\n")}\n` +
+      `${context}\nPlano: forma deste vídeo: ${plan.structure}. O que só ele tem: ${plan.signature || "—"}. Final: ${plan.ending || "—"}. Premissa: ${plan.premise || "—"}. Protagonista e força contrária: ${plan.protagonist || "—"}. Narrativa: ${plan.narrative || "nenhuma"}. Estilo: ${plan.style || "nenhum"}. Técnicas de autor: ${plan.techniques?.join(", ") || "nenhuma"}. Contrato: ${plan.contract}. Hook recomendado: “${hook}”.\nMapa de blocos:\n${(plan.blocks ?? []).map((b, i) => `${i + 1}. ${b.title}: ${b.goal}${b.shape ? ` [por dentro: ${b.shape}]` : ""}${b.voice ? ` [como soa: ${b.voice}]` : ""}${b.hookToNext ? ` → ${b.hookToNext}` : ""}`).join("\n")}\n` +
+        (plan.promise ? `O que o título promete: ${plan.promise.wants}. Cedo: ${plan.promise.early}. Completa: ${plan.promise.full}. Nada disso é anunciado no texto.\n` : "") +
         (ledger ? `Livro de loops (todos fecham onde está marcado):\n${ledger}\n` : "") +
         (wander ? `Fora da linha reta, de propósito (é fala; quem ouve tem de conseguir acompanhar, e nada disso é anunciado no texto):\n${wander}\n` : "") +
         `\n${RHYTHM_TARGET}\nEscreva o roteiro completo. Escreva os blocos primeiro e a abertura por último, mas devolva na ordem do vídeo; a primeira seção é a abertura. Passe pelo portão da skill antes de devolver. ${DRAFT_JSON}`,
@@ -230,15 +251,15 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
       const alerts = alertsOf(draft);
       const [viewer, facts] = await Promise.all([
         pass === 0
-          ? optional("a leitura de espectador", step<{ issues: { id: string; problem: string; fix: string }[] }>(
+          ? optional("a leitura de espectador", step<{ issues: { id: string; problem: string; fix: string }[]; promise?: string }>(
               "revisores",
               `${SYSTEM}\n\n${espectador}`,
               `Título: “${project.title}”. Público: ${p.audience}.\n` +
                 (ledger ? `Perguntas que o roteiro promete abrir e fechar (aponte a que ficou aberta ou fechou sem resposta):\n${ledger}\n` : "") +
                 (wander ? `Desvios de propósito (aponte só se você se perdeu, e não por saírem da ordem):\n${wander}\n` : "") +
-                `\nRoteiro:\n${numbered(draft)}\n\nJSON: {"quarters":[0,0,0,0],"issues":[{"id":"1.1","problem":"","fix":""}],"stay":["","",""]}`,
+                `\nRoteiro:\n${numbered(draft)}\n\nJSON: {"quarters":[0,0,0,0],"promise":"id do primeiro parágrafo que já entrega algo do que o título promete, ou vazio","issues":[{"id":"1.1","problem":"","fix":""}],"stay":["","",""]}`,
             ), { issues: [] })
-          : Promise.resolve({ issues: [] }),
+          : Promise.resolve({ issues: [], promise: undefined }),
         pass === 0
           ? optional("a checagem dos fatos", step<{ claims: { id: string; quote: string; status: string; fix: string }[] }>(
               "revisores",
@@ -250,7 +271,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
       const notes = [
         ...(viewer.issues ?? []).map((i) => `Espectador [${i.id}]: ${i.problem} → ${i.fix}`),
         ...(facts.claims ?? []).filter((c) => c.status && c.status !== "OK").map((c) => `Checador [${c.id}] ${c.status}: “${c.quote}” → ${c.fix}`),
-        ...alerts.map((a) => `Medidor: ${a}`),
+        ...[...promiseAlert(draft, viewer.promise), ...alerts].map((a) => `Medidor: ${a}`),
       ];
       if (!notes.length) break;
       const fixed = await optional("os reparos pedidos pelos revisores", step<Repair>(
@@ -285,6 +306,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
       enter("fala");
       const text = draft;
       draft = await optional("a passada de fala natural", speakLikeAPerson(text, languageCode(p.language), opinionOf(project.briefing), (prompt) => step<Repair>("escrita", speechSystem(modeLine), prompt)), text);
+      draft = await optional("a conferência dos fatos depois da fala", keepFacts(text, draft, languageCode(p.language), (system, prompt) => step("revisores", system, prompt)), draft);
     }
 
     enter(null);
@@ -295,7 +317,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
     });
     const sections = draft.sections.map((s, i) => ({ n: i + 1, title: s.title, time: "0:00" }));
     const final = spokenOnly(blocks);
-    return { sections: timed(sections, final).sections, blocks: final, shape: { structure: plan.structure ?? "", opening: plan.hooks?.[plan.best?.[0] ?? 0]?.how ?? "", ending: plan.ending ?? "", signature: plan.signature ?? "", voice: [plan.style, ...(plan.techniques ?? [])].filter(Boolean).join(", ") }, hooks: best.slice(1), took, notice: missed.size ? `Ficou sem: ${[...missed].join(", ")}. A IA não respondeu nessa parte; confira antes de usar.` : undefined };
+    return { sections: timed(sections, final).sections, blocks: final, shape: { structure: plan.structure ?? "", opening: plan.hooks?.[plan.best?.[0] ?? 0]?.how ?? "", ending: plan.ending ?? "", signature: plan.signature ?? "", voice: [plan.style, ...(plan.techniques ?? [])].filter(Boolean).join(", "), promise: plan.promise?.early }, hooks: best.slice(1), took, notice: missed.size ? `Ficou sem: ${[...missed].join(", ")}. A IA não respondeu nessa parte; confira antes de usar.` : undefined };
   })();
 
   return {
@@ -311,8 +333,8 @@ const speechSystem = (modeLine = "") =>
   `Você é o criador do canal contando este roteiro de improviso, no idioma do roteiro. Responda somente com JSON válido.\n${AUDIENCE}\n\n${fala}\n\n${modeLine}`;
 
 const opinionOf = (briefing: unknown) => {
-  const b = briefing as { opinion?: string; experiences?: unknown[] } | undefined;
-  return [b?.opinion, b?.experiences?.length ? `Experiências: ${JSON.stringify(b.experiences)}` : ""].filter(Boolean).join("\n");
+  const b = briefingForAi(briefing);
+  return [b.opinion, b.experiences?.length ? `Experiências: ${JSON.stringify(b.experiences)}` : ""].filter(Boolean).join("\n");
 };
 
 /** "Fala mais humana" num roteiro já escrito: devolve só os parágrafos que mudaram, pelo id do bloco. */
@@ -328,11 +350,15 @@ export async function humanize(blocks: Block[], sections: Section[], briefing: u
     }
     const s = draft.sections.length;
     if (!s) continue;
-    draft.sections[s - 1].paragraphs.push({ text: b.kind === "p" ? b.text : b.added });
+    draft.sections[s - 1].paragraphs.push({ text: b.kind === "p" ? b.text : b.added, source: b.source });
     ids[s - 1].push(b.id);
     if (b.kind === "diff") fixed.add(`${s}.${ids[s - 1].length}`); // já tem uma mudança esperando decisão
   }
-  const next = await speakLikeAPerson(draft, languageCode(activeProfile().language), opinionOf(briefing), (prompt) => runAi("escrita", { system: speechSystem(), prompt }).done.then((t) => parseJson<Repair>(t)), fixed);
+  const language = languageCode(activeProfile().language);
+  const told = await speakLikeAPerson(draft, language, opinionOf(briefing), (prompt) => runAi("escrita", { system: speechSystem(), prompt }).done.then((t) => parseJson<Repair>(t)), fixed);
+  const check: FactsCall = (system, prompt) => runAi("revisores", { system, prompt }).done.then((t) => parseJson(t));
+  // Sem conferência, os parágrafos com fato ficam como estavam.
+  const next = await keepFacts(draft, told, language, check).catch(() => restore(draft, told, new Map(changedFacts(draft, told, language).map((id) => [id, ""]))));
   return next.sections.flatMap((s, i) => s.paragraphs.flatMap((p, j) => (p.text !== draft.sections[i].paragraphs[j].text ? [{ id: ids[i][j], text: p.text }] : [])));
 }
 
@@ -343,7 +369,7 @@ export async function reviseWhole(blocks: Block[], sections: Section[], project:
   const raw = await runAi("escrita", {
     system: `${SYSTEM}\n\n${roteiro}\n\n${voz}\n\n${antiAiSkill(activeProfile().language)}${spoken ? `\n\n${fala}` : ""}`,
     prompt:
-      `Briefing e visão do criador (dados):\n${JSON.stringify(project?.briefing ?? {})}\n\nPesquisa (dados):\n${JSON.stringify(evidence(project?.research))}\n\n` +
+      `Briefing e visão do criador (dados):\n${JSON.stringify(briefingForAi(project?.briefing))}\n\nPesquisa (dados):\n${JSON.stringify(evidence(project?.research))}\n\n` +
       `Roteiro pronto:\n${script}\n\nO criador leu o roteiro inteiro e disse: ${request}\n\n` +
       "Entenda o que o incomoda e resolva no roteiro todo, em cada parágrafo onde o problema aparece, e não só no primeiro. O que não tem a ver com o comentário fica como está. O conjunto tem de continuar ligado do começo ao fim.\n" +
       "Em \"changes\", só os parágrafos que mudam, com o texto novo inteiro. Texto vazio corta o parágrafo; para acrescentar, devolva o parágrafo vizinho com uma linha em branco entre os dois. " +

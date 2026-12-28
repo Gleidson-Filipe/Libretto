@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
 import { writeScript, type WriteStage } from "./api";
+import type { Saved } from "./Editor";
 import type { Setup } from "./Script";
 
 export type Job = { stage: WriteStage; startedAt: number; state: "escrevendo" | "pronto" | "falhou"; error?: string };
@@ -42,8 +43,13 @@ export function startWriting(project: ProjectDoc, setup: Setup) {
   task.done
     .then(async (script) => {
       // Projeto excluído durante a escrita: gravar o traria de volta.
-      if (!ours() || !(await loadProject(id))) return;
-      await patchProject(id, { script: { doc: { ...script, ignored: [], real: true }, comments: [], setup } });
+      const now = ours() ? await loadProject(id) : undefined;
+      if (!now || !ours()) return;
+      // "Escrever de novo": o roteiro que já existia fica ao lado, até o criador escolher.
+      const old = now.script as Saved | undefined;
+      const other = old?.doc.real ? { doc: old.doc, comments: old.comments, setup: old.setup, old: true } : undefined;
+      const next: Saved = { doc: { ...script, ignored: [], real: true }, comments: [], setup, other };
+      await patchProject(id, { script: next });
       if (ours()) set(id, { ...jobs.get(id)!, state: "pronto" });
     })
     .catch((e) => {

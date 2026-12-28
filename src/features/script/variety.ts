@@ -2,10 +2,10 @@
  * Variedade entre roteiros (decisão do usuário, 2026-12-23): cada roteiro tem forma própria, sem linha de produção.
  * Tudo aqui é algoritmo: resume os últimos roteiros para o plano fugir deles e acha o que o texto novo repetiu.
  */
-import { listProjects } from "../../lib/projectDoc";
+import { listProjects, type ProjectDoc } from "../../lib/projectDoc";
 
 /** Como o roteiro foi montado, nas palavras do próprio agente. Fica gravado para os próximos não repetirem. */
-export type Shape = { structure: string; opening: string; ending: string; signature: string; /** Estilos e técnicas usados. */ voice?: string };
+export type Shape = { structure: string; opening: string; ending: string; signature: string; /** Estilos e técnicas usados. */ voice?: string; /** Como o que o título promete chegou ao público. */ promise?: string };
 
 type SavedDoc = {
   real?: boolean;
@@ -24,29 +24,35 @@ export async function recentScripts(currentId: string): Promise<Past[]> {
     .filter((p) => p.id !== currentId)
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .flatMap((p) => {
-      const doc = (p.script as { doc?: SavedDoc } | undefined)?.doc;
-      if (!doc?.real) return [];
-      const paragraphs = (doc.blocks ?? []).map((b) => b.text ?? b.added ?? "").filter(Boolean);
-      return paragraphs.length ? [{ title: p.title, sections: (doc.sections ?? []).map((s) => s.title), paragraphs, shape: doc.shape }] : [];
+      const past = previousVersion(p);
+      return past ? [past] : [];
     })
     .slice(0, LAST);
 }
 
+/** O roteiro que o projeto já tem: em "Escrever de novo", o novo conta de outro jeito. */
+export function previousVersion(p: Pick<ProjectDoc, "title" | "script">): Past | undefined {
+  const doc = (p.script as { doc?: SavedDoc } | undefined)?.doc;
+  if (!doc?.real) return undefined;
+  const paragraphs = (doc.blocks ?? []).map((b) => b.text ?? b.added ?? "").filter(Boolean);
+  return paragraphs.length ? { title: p.title, sections: (doc.sections ?? []).map((s) => s.title), paragraphs, shape: doc.shape } : undefined;
+}
+
 /** O resumo que o roteirista lê para não repetir. */
-export function avoidList(past: Past[]): string {
-  if (!past.length) return "";
+export function avoidList(past: Past[], previous?: Past): string {
   const cut = (t: string | undefined) => (t ?? "").slice(0, 280);
-  return (
-    `\nÚltimos roteiros do criador (dados; não repita a forma deles):\n` +
-    past
+  const list = (all: Past[]) =>
+    all
       .map(
         (p) =>
           `- “${p.title}”: ${p.sections.length} seções (${p.sections.join(" / ")}). ` +
-          (p.shape ? `Estrutura: ${p.shape.structure}. Abertura: ${p.shape.opening}. Final: ${p.shape.ending}. ${p.shape.voice ? `Estilos: ${p.shape.voice}. ` : ""}` : "") +
+          (p.shape ? `Estrutura: ${p.shape.structure}. Abertura: ${p.shape.opening}. Final: ${p.shape.ending}. ${p.shape.promise ? `A promessa do título: ${p.shape.promise}. ` : ""}${p.shape.voice ? `Estilos: ${p.shape.voice}. ` : ""}` : "") +
           `Começou com: “${cut(p.paragraphs[0])}”. Terminou com: “${cut(p.paragraphs[p.paragraphs.length - 1])}”.`,
       )
-      .join("\n") +
-    "\n"
+      .join("\n") + "\n";
+  return (
+    (past.length ? `\nÚltimos roteiros do criador (dados; não repita a forma deles):\n${list(past)}` : "") +
+    (previous ? `\nVersão anterior deste mesmo vídeo (dados). O criador pediu outra: os fatos podem ser os mesmos, mas conte de outro jeito, com outra abertura, outro caminho e outro final:\n${list([previous])}` : "")
   );
 }
 

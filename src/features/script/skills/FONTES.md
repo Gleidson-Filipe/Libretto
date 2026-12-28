@@ -29,6 +29,7 @@ Lidas nos repositórios originais em 2026-12-22 (clone raso do branch principal)
 | `ordem-falada.md` | artigos | Labov 1997, "Some further steps in narrative analysis" (§3–5, cópia da página do autor); Martínez Caro 2024 (CLAC 97, §2 e §4); Heeman, Byron & Allen 1998 (arXiv cmp-lg/9801002, introdução). Lidos em 2026-12-24 | citados, sem cópia |
 | `voz.md` (Tamanho das frases), `script/rhythm.ts` | TED, transcrições oficiais, só medidas (nenhum texto copiado) | Tim Urban, Brené Brown, Dan Gilbert, Ken Robinson, Barry Schwartz, Matt Cutts; lidas em 2026-12-24 | só números |
 | `script/measure.ts` (algoritmo, sem IA) | paullabs/roteiro-youtube | `scripts/medir_roteiro.py` | MIT |
+| `briefing/skills/perguntas.md` | artigos e páginas | NN/g, "Critical Incident Technique" e "Open-Ended vs. Closed Questions"; StoryCorps, "Great Questions"; The Moth, "Storytelling Tips & Tricks"; Nieman Storyboard (Kim Cross); Pacific Content (Rob Rosenthal); Animalz (Ryan Law); criticalthinking.org, TILT (Colorado State) e Wikipédia sobre perguntas socráticas. Sawatsky só por resumo de busca. Lidos em 2026-12-28 | citados, sem cópia |
 
 Avisos de licença: MIT (c) dos respectivos autores; Apache 2.0 (rics/humanizar-ptbr), com as modificações descritas acima.
 

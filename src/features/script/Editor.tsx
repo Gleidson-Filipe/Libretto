@@ -16,6 +16,7 @@ import { antiAi, estimate, firstComment, hookReview, initialBlocks, sections as 
 type Tab = "roteiro" | "fontes";
 
 import type { Took, WriteStage } from "./api";
+import type { Setup } from "./Script";
 import type { Shape } from "./variety";
 import { applyRevision, applyWhole, linkedTo, newVersion, settle } from "./fit";
 import { narration, spokenOnly } from "./spoken";
@@ -41,6 +42,11 @@ export type Doc = {
 };
 
 export type Comment = { id: string; text: string; /** Parágrafo comentado (no comentário sobre o roteiro todo, a primeira mudança). */ blockId?: string; whole?: boolean; /** Parte do texto a que o comentário se refere. */ quote?: string; reply?: string };
+/** Um roteiro guardado com o que é dele. */
+type Version = { doc: Doc; comments: Comment[]; setup: Setup };
+/** O que o projeto grava em `script`. `other`: a versão fora da tela, enquanto o criador não escolhe entre as duas ("Escrever de novo"); `old` diz se ela é a anterior. */
+export type Saved = Version & { other?: Other };
+type Other = Version & { old: boolean };
 type Composing = { /** Nulo: o roteiro todo. */ blockId: string | null; quote: string; range: Range | null; text: string };
 
 const startDoc: Doc = { blocks: initialBlocks, sections: exampleSections, ignored: [] };
@@ -96,6 +102,7 @@ export function useEditor() {
   const [working, setWorking] = useState<Record<string, string>>({});
   const mark = (id: string, text: string | null) =>
     setWorking(({ [id]: _old, ...rest }) => (text === null ? rest : { ...rest, [id]: text }));
+  const [other, setOther] = useState<Other | undefined>(undefined);
   const latest = useRef(doc);
   latest.current = doc;
   /** Muda ao abrir outro roteiro: uma reescrita atrasada não cai no texto errado. */
@@ -359,8 +366,9 @@ export function useEditor() {
   );
 
   /** Abre um roteiro gravado ou recém-escrito. */
-  function load(next: Doc, list: Comment[] = [], from?: ProjectDoc) {
+  function load(next: Doc, list: Comment[] = [], from?: ProjectDoc, beside?: Other) {
     project.current = from;
+    setOther(beside);
     setOverall(null);
     opened.current++;
     setWorking({});
@@ -377,7 +385,24 @@ export function useEditor() {
     setBarAt(null);
   }
 
+  /** Mostra a outra versão; as duas continuam editáveis. Devolve a duração com que ela foi escrita. */
+  function swap(setup: Setup): Setup | undefined {
+    if (!other) return;
+    load(other.doc, other.comments, project.current, { doc, comments, setup, old: !other.old });
+    return other.setup;
+  }
+
+  /** Fica com a versão da tela. A outra sai, e "Desfazer" ainda a traz de volta enquanto o editor estiver aberto. */
+  function keep() {
+    if (!other) return;
+    const left = other.doc;
+    setPast((p) => [...p, left]);
+    setFuture([]);
+    setOther(undefined);
+  }
+
   function reset() {
+    setOther(undefined);
     opened.current++;
     setWorking({});
     setDoc(startDoc);
@@ -404,16 +429,16 @@ export function useEditor() {
     writeComment: (text: string) => setComposing((c) => c && { ...c, text }),
     cancelComment: () => setComposing(null),
     removeComment: (id: string) => setComments((c) => c.filter((x) => x.id !== id)),
-    reset,
+    reset, other, swap, keep,
   };
 }
 
 export type EditorState = ReturnType<typeof useEditor>;
 
-type Props = { s: EditorState; writing: { stage: WriteStage; startedAt: number } | null; onCancel: () => void; target: string; title: string; error: string | null; onExport: () => void };
+type Props = { s: EditorState; writing: { stage: WriteStage; startedAt: number } | null; onCancel: () => void; target: string; title: string; error: string | null; /** "Escrever de novo". */ onRewrite: () => void; /** Troca a versão na tela. */ onSwap: () => void; onExport: () => void };
 
 /** "Projeto / Editor de roteiro" (OE2FI / AahCA). */
-export function Editor({ s, writing, onCancel, target, error, onExport: exported, title }: Props) {
+export function Editor({ s, writing, onCancel, target, error, onExport: exported, onRewrite, onSwap, title }: Props) {
   const onExport = (kind: ExportKind) => {
     exportDoc(kind, title, s.doc);
     exported();
@@ -516,6 +541,18 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
         <Button size="create" className="sc-copy" icon={<MessageSquarePlus />} disabled={!!writing || !!s.overall || !blocks.length} title="Diga o que achou do roteiro todo, e a IA muda o que for preciso" onClick={s.commentAll}>
           Comentar
         </Button>
+        {s.doc.real && (
+          <Button
+            size="create"
+            className="sc-copy"
+            icon={<PenLine />}
+            disabled={!!writing || !!s.overall || !!s.other || Object.values(s.working).includes("")}
+            title={s.other ? "Escolha primeiro com qual das duas versões ficar" : "Outro roteiro do zero, com o mesmo briefing e a mesma pesquisa. O atual fica guardado para comparar"}
+            onClick={onRewrite}
+          >
+            Escrever de novo
+          </Button>
+        )}
         <CopyButton blocks={blocks} disabled={!!writing} />
         <ExportButton s={s} disabled={!!writing} onExport={onExport} />
       </div>
@@ -538,11 +575,13 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
           ) : (
             <>
             {s.composing?.blockId === null && <Composer whole error={s.busy} text={s.composing.text} onText={s.writeComment} onSend={s.sendComment} onCancel={s.cancelComment} />}
-            {version.length > 0 && (
+            {/* Uma decisão por vez: primeiro entre os dois roteiros, depois as mudanças dentro do escolhido. */}
+            {s.other ? (
+              <VersionBar old={!s.other.old} detail={`${s.other.old ? "escrita de novo" : "o roteiro que você já tinha"} · ${s.timing.total} min`} onSwitch={onSwap} onKeep={s.keep} />
+            ) : version.length > 0 && (
               <VersionBar
                 old={old}
-                note={blocks.find((b) => b.id === version[0] && b.kind === "diff") as Extract<Block, { kind: "diff" }>}
-                count={version.length}
+                detail={old ? "como estava antes" : `${(blocks.find((b) => b.id === version[0]) as Extract<Block, { kind: "diff" }>).note} · ${version.length} parágrafos mudaram`}
                 onSwitch={() => setOld(!old)}
                 onKeep={() => s.decideVersion(!old)}
               />
@@ -607,12 +646,12 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
 }
 
 /** Decisão sobre a versão inteira; acompanha a leitura no alto do texto. */
-function VersionBar({ old, note, count, onSwitch, onKeep }: { old: boolean; note: Extract<Block, { kind: "diff" }>; count: number; onSwitch: () => void; onKeep: () => void }) {
+function VersionBar({ old, detail, onSwitch, onKeep }: { old: boolean; detail: string; onSwitch: () => void; onKeep: () => void }) {
   return (
     <div className="sc-version" role="group" aria-label="Versão do roteiro">
       <p role="status">
         <strong>{old ? "Versão anterior" : "Versão nova"}</strong>
-        <span>{old ? "como estava antes" : `${note.note} · ${count} parágrafos mudaram`}</span>
+        <span>{detail}</span>
       </p>
       <Button size="sm" className="sc-b11" icon={<RefreshCw />} onClick={onSwitch}>
         {old ? "Ver a nova" : "Ver a anterior"}

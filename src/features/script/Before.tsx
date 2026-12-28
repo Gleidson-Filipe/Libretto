@@ -5,7 +5,7 @@ import { Pill } from "../../components/Pill";
 import { baseItems, minCoherent, targets, type DurationMode } from "./data";
 import type { Setup } from "./Script";
 import type { ProjectDoc } from "../../lib/projectDoc";
-import type { BriefingDoc } from "../briefing/api";
+import { briefingForAi, type BriefingDoc } from "../briefing/api";
 import { studyGroup, type GroupStudy } from "./reference";
 
 type Props = {
@@ -13,6 +13,8 @@ type Props = {
   setSetup: (fn: (s: Setup) => Setup) => void;
   onWrite: () => void;
   project: ProjectDoc | null;
+  /** Já há um roteiro: volta a ele sem escrever outro. */
+  onBack?: () => void;
   /** Cartão de erro de IA, no topo da coluna (pen "Estado / Roteiro — erro de IA"). */
   error?: React.ReactNode;
 };
@@ -20,10 +22,11 @@ type Props = {
 /** "O que o roteirista vai usar", a partir do que está gravado no projeto. */
 function realItems(p: ProjectDoc) {
   const b = p.briefing as BriefingDoc | undefined;
+  const lived = briefingForAi(b).experiences?.length ?? 0;
   const research = p.research as { findings?: unknown[] } | undefined;
   return [
     { label: "Briefing", value: b ? `${b.ideia.synth} ${b.argumentos.length} argumentos.` : "ainda não escrito" },
-    { label: "Sua visão", value: b && (b.opinion || b.experiences.length) ? `${b.opinion ? "Opinião" : "Sem opinião"} + ${b.experiences.length} experiências` : "sem opinião: narração de documentário" },
+    { label: "Sua visão", value: b && (b.opinion || lived) ? `${b.opinion ? "Opinião" : "Sem opinião"} + ${lived} experiências` : "sem opinião: narração de documentário" },
     { label: "Achados", value: research?.findings ? `${research.findings.length} achados` : "sem pesquisa" },
     { label: "Modo de escrita", value: b?.mode === "documental" ? "Documental (do briefing)" : "Falado, para voz de IA (do briefing)" },
     { label: "Estrutura", value: "Criada para este vídeo, diferente da dos seus últimos roteiros" },
@@ -53,7 +56,7 @@ function useGroupStudy(project: ProjectDoc | null) {
 }
 
 /** "Projeto / Roteiro — antes de escrever" (R0xLda / WevUH). */
-export function Before({ setup, setSetup, onWrite, project, error }: Props) {
+export function Before({ setup, setSetup, onWrite, onBack, project, error }: Props) {
   const { mode, target, kept } = setup;
   const speech = useGroupStudy(project);
   const custom = !(targets as readonly number[]).includes(target);
@@ -69,10 +72,19 @@ export function Before({ setup, setSetup, onWrite, project, error }: Props) {
       <div className="sc-head">
         <div className="sc-head-text">
           <h1>Antes de escrever</h1>
-          <p>O roteirista e os revisores trabalham juntos com estas escolhas. Você pode cancelar a qualquer momento.</p>
+          <p>
+            {onBack
+              ? "Sai outro roteiro, contado de outro jeito, com o mesmo briefing e a mesma pesquisa. O atual fica guardado para você comparar e escolher."
+              : "O roteirista e os revisores trabalham juntos com estas escolhas. Você pode cancelar a qualquer momento."}
+          </p>
         </div>
+        {onBack && (
+          <Button size="lg" onClick={onBack}>
+            Voltar ao roteiro
+          </Button>
+        )}
         <Button variant="primary" size="lg" className="sc-ico15" icon={<PenLine />} onClick={onWrite}>
-          Escrever roteiro
+          {onBack ? "Escrever de novo" : "Escrever roteiro"}
         </Button>
       </div>
 

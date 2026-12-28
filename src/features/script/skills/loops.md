@@ -69,4 +69,4 @@ Quatro limites:
 - **Fim decrescente** (Ozu): depois do clímax, o ritmo baixa até o silêncio.
 
 ## No plano: o livro de loops
-Antes de escrever, liste cada loop que o vídeo abre: a pergunta, em que bloco abre, em que bloco fecha e com que material da pesquisa. Um loop sem lugar para fechar não entra. Fim de bloco sem pergunta nova é ponto de saída do espectador.
+Antes de escrever, liste cada loop que o vídeo abre: a pergunta, em que bloco abre, em que bloco fecha e com que material da pesquisa. Um loop sem lugar para fechar não entra. Sempre que possível há alguma pergunta viva no vídeo, mas ela não precisa nascer no fim de cada bloco: gancho em todo fim vira tique (ver Landau, acima).

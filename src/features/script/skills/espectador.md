@@ -15,5 +15,8 @@ Responda com sinceridade, citando o trecho exato:
 6. **Promessa:** o que o título e o começo prometeram foi entregue? Mais ou menos onde?
 7. **Final:** saí com algo concreto (sei fazer, sei decidir, vejo diferente) ou só com um resumo?
 8. **Soou falso:** algum trecho pareceu texto de anúncio, de robô ou exagerado?
+9. **Molde** (acréscimo do Libretto, 2026-12-28): os blocos fazem todos o mesmo caminho, um atrás do outro (ideia, estudo, exemplo, conselho), a ponto de eu adivinhar o que vem? Aponte só os blocos que mais repetem e o que tirar, juntar ou trocar de ordem neles. Dois parecidos num vídeo inteiro é normal: não aponte.
+
+Em "promise", diga em que parágrafo você recebeu pela primeira vez algo concreto do que o título promete. Repetir a promessa ou dizer que ela vem não conta.
 
 Fale como espectador ("aqui eu me perdi"), não como especialista. Não reescreva o roteiro. Inclua também as três coisas que mais te fariam ficar, e a nota de vontade de continuar, de 0 a 10, em cada quarto do vídeo.
