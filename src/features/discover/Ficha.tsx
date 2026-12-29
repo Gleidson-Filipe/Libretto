@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Shuffle, FolderPlus, CircleCheck, CircleAlert, TriangleAlert, TrendingUp } from "lucide-react";
+import { Pencil, Shuffle, FolderPlus, CircleCheck, CircleAlert, RefreshCw, TriangleAlert, TrendingUp } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { ficha as example, videoTypes, type VideoType } from "./data";
@@ -11,11 +11,13 @@ type Props = {
   data: FichaData | null;
   status: string | null;
   onBack: () => void;
+  /** Refaz a análise guardada deste título. */
+  onRedo?: () => void;
   onCreateProject: (title: string, type: VideoType, ficha?: unknown) => void;
 };
 
 /** Pen: "Descobrir / Ficha do título + tipo de vídeo" (kdUmN). */
-export function Ficha({ title, onRename, onBack, onCreateProject, data, status }: Props) {
+export function Ficha({ title, onRename, onBack, onRedo, onCreateProject, data, status }: Props) {
   // Montando (status terminado em "…") ou falhou: nada do exemplo do pen aparece como se fosse real.
   const busy = !data && !!status?.endsWith("…");
   const failed = !data && !!status && !busy ? status : null;
@@ -75,6 +77,11 @@ export function Ficha({ title, onRename, onBack, onCreateProject, data, status }
             <Button size="chip" icon={<Shuffle />} onClick={onBack}>
               Voltar aos candidatos
             </Button>
+            {onRedo && !waiting && (
+              <Button size="chip" icon={<RefreshCw />} onClick={onRedo}>
+                Analisar de novo
+              </Button>
+            )}
           </div>
         </div>
         <Button variant="primary" size="create" iconEnd={<FolderPlus />} disabled={waiting} onClick={() => onCreateProject(title, type)}>

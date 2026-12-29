@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import {
   adaptVideo, buildFicha, defaultFilters, emptyRaio, generateCandidates, groupKey, raioKey, NoComments, message, newJob, readComments, readGroup,
-  searchOtherNiches, searchOutliers, seedRaio, type Adaptation, type Filters, type Funnel, type Job, type OtherVideo, type Raio,
+  saveFicha, savedFicha, searchOtherNiches, searchOutliers, seedRaio, type Adaptation, type Filters, type Funnel, type Job, type OtherVideo, type Raio,
 } from "./api";
 import { outliers, type Candidate, type Outlier } from "./data";
 import type { Ficha } from "./fichaTypes";
@@ -112,12 +112,18 @@ export function useLive() {
     hasFicha(title: string, videos: Outlier[]) {
       return !!data.ficha && data.fichaKey === `${title}|${groupKey(videos)}`;
     },
-    /** Monta a ficha só se o título ou o grupo mudaram desde a última. */
-    buildFicha(candidate: Candidate, videos: Outlier[]) {
+    /** Título já analisado volta com a mesma ficha, também depois de fechar o app. `fresh` ("Analisar de novo") refaz. */
+    buildFicha(candidate: Candidate, videos: Outlier[], fresh = false) {
       const key = `${candidate.title}|${groupKey(videos)}`;
-      if (data.ficha && data.fichaKey === key) return;
+      if (!fresh && data.ficha && data.fichaKey === key) return;
       set({ ficha: null, fichaKey: "" });
-      void run("Montando a ficha…", async (j) => set({ ficha: await buildFicha(j, { candidate, videos, raio: data.raio }), fichaKey: key }));
+      void run("Montando a ficha…", async (j) => {
+        const saved = fresh ? null : await savedFicha(candidate.title, videos, data.raio).catch(() => null);
+        const ficha = saved ?? (await buildFicha(j, { candidate, videos, raio: data.raio }));
+        if (j.cancelled) return;
+        if (!saved) await saveFicha(ficha).catch(() => {});
+        set({ ficha, fichaKey: key });
+      });
     },
     /** Título editado na própria Ficha: ela continua valendo para o título novo. */
     renameFicha(title: string, videos: Outlier[]) {

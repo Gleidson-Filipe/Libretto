@@ -321,6 +321,7 @@ export function Discover({ s, onCreateProject }: { s: DiscoverState; onCreatePro
             s.setTitleView("main");
             setStep("titulo");
           }}
+          onRedo={live.live ? () => live.buildFicha(chosen, keptVideos, true) : undefined}
           data={live.live ? live.ficha : null}
           status={live.live ? live.status : null}
           onCreateProject={(title, type) => onCreateProject(title, type, live.live ? { ...live.ficha, title, type } : exampleFicha(title, type))}

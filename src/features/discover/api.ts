@@ -6,10 +6,11 @@ import grupoSkill from "./skills/grupo.md?raw";
 import candidatosSkill from "./skills/candidatos.md?raw";
 import fichaSkill from "./skills/ficha.md?raw";
 import juizSkill from "./skills/juiz.md?raw";
+import subirSkill from "./skills/subir.md?raw";
 
 // Cada agente = método comum + a skill da sua tarefa.
 const skill = (own: string) => `${metodo}\n\n${own}`;
-import { youtube, ytApi, type AiHandle, type VideoHit, type YtComment } from "../../lib/backend";
+import { db, youtube, ytApi, type AiHandle, type VideoHit, type YtComment } from "../../lib/backend";
 import { countryOf, dateWindow, defaultFilters, passes, searchDays, type Filters } from "./filters";
 import { activeProfile, type Profile } from "../../lib/profile";
 import {
@@ -667,84 +668,139 @@ export function exampleFicha(title: string, type: VideoType): Ficha {
 const clamp = (v: unknown, max: number, fallback: number) =>
   Number.isInteger(v) ? Math.min(max, Math.max(0, v as number)) : fallback;
 
+type Verdict = { checks: boolean[]; reasons: string[] };
+
+/** Juiz às cegas: títulos embaralhados, sem saber qual é o original. Devolve um veredito por título, na ordem de entrada. */
+async function judge(job: Job, titles: string[], context: string): Promise<{ verdicts: (Verdict | null)[]; pick: number }> {
+  const order = titles.map((_, i) => i).sort(() => Math.random() - 0.5);
+  const letter = (k: number) => String.fromCharCode(65 + k);
+  const judged = await ask<Record<string, unknown>>(
+    job,
+    `${context}\n\nTítulos para julgar:\n${order.map((i, k) => `${letter(k)}: ${titles[i]}`).join("\n")}\n\n` +
+      `Julgue cada um seguindo a skill. "verificacoes" em ordem: específica, assistiria, valor óbvio, novo. "publicaria": a letra do que você publicaria.\n` +
+      `JSON: {"titulos":[{"letra":"A","verificacoes":[{"ok":true,"motivo":""},{"ok":true,"motivo":""},{"ok":true,"motivo":""},{"ok":true,"motivo":""}]}],"publicaria":"A"}`,
+    skill(juizSkill),
+  );
+  const index = (v: unknown) => order[str(v).trim().toUpperCase().charCodeAt(0) - 65] ?? -1;
+  const verdicts: (Verdict | null)[] = titles.map(() => null);
+  for (const t of list<Record<string, unknown>>(judged.titulos)) {
+    const i = index(t.letra);
+    const v = list<{ ok?: boolean; motivo?: string }>(t.verificacoes);
+    if (i >= 0 && v.length >= 4) verdicts[i] = { checks: v.slice(0, 4).map((c) => c.ok === true), reasons: v.slice(0, 4).map((c) => str(c.motivo)) };
+  }
+  return { verdicts, pick: index(judged.publicaria) };
+}
+
+type Step = NonNullable<Ficha["climb"]>[number];
+
+/**
+ * "Subir a ideia": o juiz vê o título primeiro; só o que ele reprovar é revisado, e as revisões voltam a ele às cegas.
+ * O veredito do original não muda na segunda leitura, e revisão que não melhora o original não aparece.
+ */
+async function climbTitle(job: Job, title: string, videos: Outlier[], raio: Raio): Promise<{ steps: Step[]; pick: number }> {
+  const context = `Grupo de referência:\n${groupText(videos)}\nO público diz:\n${raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}`;
+  const [first] = (await judge(job, [title], context)).verdicts;
+  if (!first) throw new Error("O juiz não devolveu as verificações.");
+  const original: Step = { move: "", title, ...first };
+  const names = ["específica", "assistiria", "valor óbvio", "novo para o público"];
+  const failed = names.flatMap((n, i) => (first.checks[i] ? [] : [`- ${n}: ${first.reasons[i]}`]));
+  if (!failed.length) return { steps: [original], pick: 0 };
+  try {
+    const raw = await ask<Record<string, unknown>>(
+      job,
+      `${profileText(activeProfile())}\n\n${context}\n\nTítulo: “${title}”\nO juiz reprovou em:\n${failed.join("\n")}\n` +
+        `Passou em: ${names.filter((_, i) => first.checks[i]).join(", ") || "nenhuma"}.\n\n` +
+        `Suba a ideia seguindo a skill. "jogada": nome curto em português; "titulo": a revisão, no idioma do canal.\nJSON: {"subir":[{"jogada":"","titulo":""}]}`,
+      skill(subirSkill),
+    );
+    const revisions = list<Record<string, unknown>>(raw.subir)
+      .slice(0, 3)
+      .map((s) => ({ move: str(s.jogada), title: str(s.titulo) }))
+      .filter((s) => s.title && titleKey(s.title) !== titleKey(title));
+    if (!revisions.length) return { steps: [original], pick: 0 };
+    const { verdicts, pick } = await judge(job, [title, ...revisions.map((r) => r.title)], context);
+    const score = (checks: boolean[]) => checks.filter(Boolean).length;
+    const steps = [original];
+    let best = pick === 0 ? 0 : -1;
+    revisions.forEach((r, i) => {
+      const v = verdicts[i + 1];
+      if (!v || score(v.checks) <= score(first.checks)) return;
+      if (pick === i + 1) best = steps.length;
+      steps.push({ ...r, ...v });
+    });
+    return { steps, pick: best };
+  } catch (e) {
+    if (job.cancelled) throw e;
+    // Sem revisões, fica o veredito do original.
+    return { steps: [original], pick: -1 };
+  }
+}
+
 export async function buildFicha(job: Job, input: { candidate: Candidate; videos: Outlier[]; raio: Raio }): Promise<Ficha> {
   const { candidate, videos, raio } = input;
   const ladder = seedFicha.ladder;
-  const raw = await ask<Record<string, unknown>>(
-    job,
-    `${profileText(activeProfile())}\n\nTítulo vencedor: “${candidate.title}”\nÂncora sugerida: ${candidate.anchor ?? "—"}\nAposta sugerida: ${candidate.bet ?? "—"}\n` +
-      `Grupo de referência:\n${groupText(videos)}\nO público diz:\n${raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}\n\n` +
-      `Monte a ficha seguindo a skill. Cada campo tem "titulo" (curto) e "texto" (1 frase): ancora, aposta, tensao, movimento, formato.\n` +
-      `"verificacoes": 4 booleanos nesta ordem: específica; o criador assistiria; o valor é óbvio; é novo para este público. Seja exigente. "jogada": se alguma falhar, o motivo e a jogada sugerida em 2 frases; senão "".\n` +
-      `"subir": a escada para subir a ideia. Se alguma verificação falhar, dê de 1 a 3 degraus; cada um aplica UMA jogada ao degrau anterior: {"jogada": nome curto (ex.: "estreitar o assunto", "dar nome ao método", "trocar a promessa"), "titulo": a revisão no idioma do canal, mantendo a âncora, "verificacoes": 4 booleanos}. Pare no degrau que passar nas quatro. Se o original já passa, [].\n` +
-      `Escada de sofisticação (índices 0 a 5): ${ladder.map((l, i) => `${i} ${l}`).join(", ")}. "degrauNicho" é onde o nicho está hoje e "degrauIdeia" onde esta ideia fica.\n` +
-      `JSON: {"ancora":{"titulo":"","texto":""},"aposta":{},"tensao":{},"movimento":{},"formato":{},"verificacoes":[true,true,true,false],"jogada":"","subir":[{"jogada":"","titulo":"","verificacoes":[true,true,true,true]}],"degrauNicho":0,"degrauIdeia":1}`,
-    skill(fichaSkill),
-  );
+  // Os campos e o julgamento não dependem um do outro: correm juntos.
+  const [raw, { steps, pick }] = await Promise.all([
+    ask<Record<string, unknown>>(
+      job,
+      `${profileText(activeProfile())}\n\nTítulo vencedor: “${candidate.title}”\nÂncora sugerida: ${candidate.anchor ?? "—"}\nAposta sugerida: ${candidate.bet ?? "—"}\n` +
+        `Grupo de referência:\n${groupText(videos)}\nO público diz:\n${raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}\n\n` +
+        `Monte a ficha seguindo a skill. Cada campo tem "titulo" (curto) e "texto" (1 frase): ancora, aposta, tensao, movimento, formato.\n` +
+        `Escada de sofisticação (índices 0 a 5): ${ladder.map((l, i) => `${i} ${l}`).join(", ")}. "degrauNicho" é onde o nicho está hoje e "degrauIdeia" onde esta ideia fica.\n` +
+        `JSON: {"ancora":{"titulo":"","texto":""},"aposta":{},"tensao":{},"movimento":{},"formato":{},"degrauNicho":0,"degrauIdeia":1}`,
+      skill(fichaSkill),
+    ),
+    climbTitle(job, candidate.title, videos, raio),
+  ]);
   const rows = [["Âncora", "ancora"], ["Aposta", "aposta"], ["Tensão", "tensao"], ["Movimento", "movimento"], ["Formato", "formato"]].map(
     ([label, key]) => {
       const f = (raw[key] ?? {}) as { titulo?: string; texto?: string };
       return { label, title: str(f.titulo, "—"), body: str(f.texto) || undefined };
     },
   );
-  const checks = list<boolean>(raw.verificacoes);
-  if (checks.length < 4) throw new Error("A IA devolveu a ficha incompleta.");
-  const quotes = raio.requests
-    .flatMap((r) => r.quotes)
-    .slice(0, 2)
-    .map((text) => ({ mult: videos[0]?.mult ?? 0, text }));
+  if (rows.every((r) => r.title === "—")) throw new Error("A IA devolveu a ficha incompleta.");
   const niche = clamp(raw.degrauNicho, 5, seedFicha.ladderNiche);
-  const steps = [
-    { move: "", title: candidate.title, checks: checks.slice(0, 4).map((c) => c === true), reasons: [] as string[] },
-    ...list<Record<string, unknown>>(raw.subir)
-      .slice(0, 3)
-      .map((s) => ({ move: str(s.jogada), title: str(s.titulo), checks: list<boolean>(s.verificacoes).slice(0, 4).map((c) => c === true), reasons: [] as string[] }))
-      .filter((s) => s.title && s.checks.length === 4),
-  ];
-  // Juiz às cegas: outra chamada, títulos embaralhados, sem saber qual é original ou revisão.
-  // O veredito dele substitui o da IA que escreveu as revisões (ela tende a aprovar o próprio último degrau).
-  let pick = -1;
-  if (steps.length > 1) {
-    const order = steps.map((_, i) => i).sort(() => Math.random() - 0.5);
-    const letter = (k: number) => String.fromCharCode(65 + k);
-    try {
-      const judged = await ask<Record<string, unknown>>(
-        job,
-        `Grupo de referência:\n${groupText(videos)}\nO público diz:\n${raio.audience.map((a) => `- ${a.kind}: ${a.text}`).join("\n") || "- (sem raio-x)"}\n\n` +
-          `Títulos para julgar:\n${order.map((i, k) => `${letter(k)}: ${steps[i].title}`).join("\n")}\n\n` +
-          `Julgue cada um seguindo a skill. "verificacoes" em ordem: específica, assistiria, valor óbvio, novo. "publicaria": a letra do que você publicaria.\n` +
-          `JSON: {"titulos":[{"letra":"A","verificacoes":[{"ok":true,"motivo":""},{"ok":true,"motivo":""},{"ok":true,"motivo":""},{"ok":true,"motivo":""}]}],"publicaria":"A"}`,
-        skill(juizSkill),
-      );
-      for (const t of list<Record<string, unknown>>(judged.titulos)) {
-        const k = str(t.letra).trim().toUpperCase().charCodeAt(0) - 65;
-        const v = list<{ ok?: boolean; motivo?: string }>(t.verificacoes);
-        if (order[k] === undefined || v.length < 4) continue;
-        const step = steps[order[k]];
-        step.checks = v.slice(0, 4).map((c) => c.ok === true);
-        step.reasons = v.slice(0, 4).map((c) => str(c.motivo));
-      }
-      const p = str(judged.publicaria).trim().toUpperCase().charCodeAt(0) - 65;
-      pick = order[p] ?? -1;
-    } catch (e) {
-      if (job.cancelled) throw e;
-      // Sem juiz, ficam os vereditos da primeira chamada.
-    }
-  }
   return {
     title: candidate.title,
     type: "long",
     rows,
-    checks: seedFicha.checks.map((c, i) => ({ text: c.text, ok: checks[i] === true })),
-    checkNote: str(raw.jogada),
+    checks: seedFicha.checks.map((c, i) => ({ text: c.text, ok: steps[0].checks[i] })),
+    checkNote: "",
     climb: steps,
     pick,
     ladder,
     ladderNiche: niche,
     ladderIdea: clamp(raw.degrauIdeia, 5, Math.min(5, niche + 1)),
-    quotes,
-    group: videos.map(({ id, title, channel, views, mult }) => ({ id, title, channel, views, mult })),
-    comments: raio.total,
+    ...fichaSources(videos, raio),
     live: true,
   };
+}
+
+/** O que a ficha traz do grupo, sem IA: atualizado também quando ela vem do banco. */
+const fichaSources = (videos: Outlier[], raio: Raio) => ({
+  quotes: raio.requests.flatMap((r) => r.quotes).slice(0, 2).map((text) => ({ mult: videos[0]?.mult ?? 0, text })),
+  group: videos.map(({ id, title, channel, views, mult }) => ({ id, title, channel, views, mult })),
+  comments: raio.total,
+});
+
+/* ───── Fichas guardadas: o mesmo título recebe sempre a mesma análise ───── */
+
+const FICHAS = "fichas";
+type StoredFicha = { profileId: string; ficha: Ficha };
+
+/** O mesmo título, sem contar caixa, aspas, pontuação e espaços. */
+const titleKey = (t: string) => t.toLowerCase().replace(/['’`]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Ficha já feita para o título, ou aquela em que ele é uma das revisões. */
+export async function savedFicha(title: string, videos: Outlier[], raio: Raio): Promise<Ficha | null> {
+  const key = titleKey(title);
+  const { id } = activeProfile();
+  const own = await db.get<StoredFicha>(FICHAS, `${id}|${key}`);
+  const found = own ?? (await db.list<StoredFicha>(FICHAS)).find((f) => f.profileId === id && f.ficha.climb?.some((s) => titleKey(s.title) === key));
+  return found ? { ...found.ficha, ...fichaSources(videos, raio), title } : null;
+}
+
+export async function saveFicha(ficha: Ficha) {
+  const { id } = activeProfile();
+  await db.put<StoredFicha>(FICHAS, `${id}|${titleKey(ficha.title)}`, { profileId: id, ficha });
 }
