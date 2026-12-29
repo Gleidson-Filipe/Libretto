@@ -86,7 +86,24 @@ export type ResearchDoc = {
   ran: boolean;
   /** Código do idioma do canal em que a triagem montou as buscas. */
   lang?: string;
+  /** O briefing que a triagem leu (`basisOf`): se mudar, a tela oferece refazer a pesquisa. */
+  basis?: string;
+  /** A pesquisa que esta substituiu, para o criador poder voltar. */
+  previous?: ResearchDoc;
 };
+
+/** O que a pesquisa usa do briefing. Opinião, experiências e notas só contam depois de unidas ao texto (SPEC §3). */
+export function basisOf(project: Pick<ProjectDoc, "title" | "briefing">): string {
+  const b = project.briefing as BriefingDoc | undefined;
+  return JSON.stringify([project.title, b?.ideia, b?.problema, b?.assuntos, b?.argumentos, b?.mensagem, b?.oportunidade]);
+}
+
+/** Pesquisa gravada antes de `basis` existir: só dá para comparar os títulos dos pontos. */
+export function basisOfStored(doc: ResearchDoc, project: Pick<ProjectDoc, "title" | "briefing">): string {
+  if (doc.basis !== undefined) return doc.basis;
+  const say = (points: Point[]) => points.map((p) => p.sentence).join("\n");
+  return say(doc.points) === say(pointsOf(project.briefing as BriefingDoc | undefined)) ? basisOf(project) : "";
+}
 
 export const connectors = [
   { id: "wikipedia", name: "Wikipedia", purpose: "contexto e termos", lang: "PT", quota: "sem limite" },
@@ -159,6 +176,7 @@ export function triage(project: ProjectDoc, available: SourceInfo[]) {
         cited: [],
         ran: false,
         lang: lang.code,
+        basis: basisOf(project),
       };
     }),
   };
@@ -249,7 +267,7 @@ export function mixSources(found: Raw[], max: number, by: (r: Raw) => string = (
 
 /** Quantos resultados a IA lê por ponto e no total. */
 const PER_POINT = 20;
-const MAX_READ = 110;
+const MAX_READ = 70;
 
 /** Divide a leitura entre os pontos: antes, a primeira busca enchia a conta e os outros pontos ficavam sem achados. */
 function balanced(raw: Raw[]): Raw[] {
@@ -286,8 +304,17 @@ export function moreSearches(title: string, points: Point[], tried: string[], av
   );
 }
 
-/** Transforma os resultados em evidências por ponto, cada uma com a sua fonte. */
-export function distill(title: string, points: Point[], raw: Raw[], offset: number) {
+/**
+ * Transforma os resultados em evidências por ponto, cada uma com a sua fonte. `about`: o que cada ponto afirma e o que
+ * se procurou para ele. Só com o título, a prova de que o celular é fuga foi parar no ponto errado (usuário, 2026-12-28).
+ */
+export function distill(title: string, points: Point[], raw: Raw[], offset: number, about: Pick<ProjectDoc, "briefing"> & { searches?: Search[] } = { briefing: undefined }) {
+  const args = (about.briefing as BriefingDoc | undefined)?.argumentos ?? [];
+  const describe = (p: Point) => {
+    const says = args[Number(/^a(\d+)$/.exec(p.id)?.[1]) - 1]?.text;
+    const asked = (about.searches ?? []).filter((s) => s.id === p.id).map((s) => s.question);
+    return `${p.id}: ${p.sentence}${says ? `\n   O que ele afirma: ${says}` : ""}${asked.length ? `\n   O que se quer saber: ${asked.join(" ")}` : ""}`;
+  };
   const list = balanced(raw);
   const known = new Set(points.map((p) => p.id));
   const handle = runAi("busca", {
@@ -300,9 +327,15 @@ export function distill(title: string, points: Point[], raw: Raw[], offset: numb
       `Separe só as evidências que mudariam o que o roteiro diz: a que prova o ponto, a que o corrige ou contraria, o caso concreto que o faz ser entendido. ` +
       `Não há quantidade certa: um ponto pode ficar com uma evidência forte, outro com várias, outro com nenhuma. Entre duas que dizem o mesmo, fique com a mais sólida. ` +
       `Deixe de fora o que só trata do mesmo assunto, o que é óbvio e o resultado que fala de outra coisa. Em cada ponto, a mais forte vem primeiro. ` +
-      `O código entre parênteses diz para qual ponto o resultado foi buscado, mas ele pode servir melhor a outro. ` +
-      `(${REQUEST}) é pedido do criador: use no ponto em que mais couber. \nPontos: ${points.map((p) => `${p.id}: ${p.sentence}`).join(" | ")}\n\nResultados:\n` +
-      list.map((r, i) => `[${i}] (${r.point}) ${r.title}: ${r.snippet.slice(0, 500)}`).join("\n") +
+      `O código entre parênteses diz para qual ponto o resultado foi buscado: é lá que ele fica. Só vai para outro ponto quando prova diretamente o que aquele outro afirma e não o que este afirma. ` +
+      `Cada achado conta o que foi feito, com quem e no que deu, com o número quando houver, de um jeito que dê para falar no vídeo. ` +
+      `Título, revista ou "trata de…" não é achado: sem o que a fonte encontrou no texto do resultado, ele fica de fora. ` +
+      `Escreva o que a fonte encontrou, e só isso: nada de conclusão sua, nem de ligação com o vídeo depois do resultado ("isso indica que…", "é um exemplo de…"). ` +
+      `Ligação entre duas coisas não é causa: "está associado", "aparece junto", "previu". "Mostrou que causa" só quando foi experimento. Diga quem foi estudado quando for um grupo específico. ` +
+      `Quando várias fontes dão o mesmo tipo de número (três médias de tempo de tela, por exemplo), fique com uma, a de origem mais clara. ` +
+      `Estudo com um grupo muito distante do público só entra se não houver outro que diga o mesmo. ` +
+      `(${REQUEST}) é pedido do criador: use no ponto em que mais couber. \nPontos:\n${points.map(describe).join("\n")}\n\nResultados:\n` +
+      list.map((r, i) => `[${i}] (${r.point}) ${r.title}: ${r.snippet.slice(0, 1700)}`).join("\n") +
       `\n\nJSON: {"findings":[{"point":"a1","text":"evidência em uma frase","result":0}]}`,
   });
   return handle.done.then((t) => {

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { loadProject, patchProject, reachStage, type ProjectDoc } from "../../lib/projectDoc";
 import { useReached } from "../../lib/useReached";
-import { briefingForAi, type BriefingDoc } from "../briefing/api";
-import { availableSources, callResult, channelLanguage, customSources, distill, mixSources, moreSearches, REQUEST, runSearches, searchesFor, sourcesFor, triage, wanted, type Raw, type ResearchDoc, type Search as Query, type SourceInfo } from "./api";
+import { visionSummary, type BriefingDoc } from "../briefing/api";
+import { availableSources, basisOf, basisOfStored, callResult, channelLanguage, customSources, distill, mixSources, moreSearches, REQUEST, runSearches, searchesFor, sourcesFor, triage, wanted, type Raw, type ResearchDoc, type Search as Query, type SourceInfo } from "./api";
 import { research } from "../../lib/backend";
 import type { Call } from "./data";
 import { ArrowRight, CircleCheck, Library, ListChecks, ListFilter, RotateCw, Search, Square } from "lucide-react";
@@ -21,6 +21,10 @@ type Tab = "triagem" | "fontes" | "achados";
 type Phase = "triagem" | "pesquisando" | "pronta";
 
 const isLink = (t: string) => /^(https?:\/\/|www\.)|\.[a-z]{2,}(\/|$)/i.test(t) && !/\s/.test(t);
+
+const READING = "Lendo o briefing…";
+
+const EMPTY: ResearchDoc = { level: "leve", why: "", searches: [], requests: [], sourcesOff: [], points: [], groups: [], findings: [], cited: [], ran: false };
 
 /** Etapa Pesquisa do projeto: guias Triagem › Fontes › Achados (pen lIIVs/TL8uM, OGc0X/wo1cq, D6RcA/e02vbn). */
 export default function Research(props: ScreenProps) {
@@ -50,13 +54,52 @@ export default function Research(props: ScreenProps) {
   const pending = useRef<Raw[]>([]);
   /** Pontos com "Pesquisar mais" em andamento, ou com o motivo da falha (busy: false). */
   const [pointRuns, setPointRuns] = useState<Record<string, { text: string; busy: boolean }>>({});
+  /** A triagem de "Refazer a pesquisa" falhou: a pesquisa que estava aberta continua. */
+  const [redoError, setRedoError] = useState<string | null>(null);
   /** Quantas fontes já foram citadas: a numeração continua daqui, mesmo com buscas de pontos em paralelo. */
   const citedCount = useRef(0);
   /** A tela foi fechada. */
   const gone = useRef(false);
 
+  /** Triagem em andamento. */
+  const triaging = useRef<{ cancel: () => void } | null>(null);
+
+  /** Abre uma pesquisa na tela. */
+  function show(doc: ResearchDoc, p: ProjectDoc) {
+    // Pesquisa feita antes do julgamento por ponto: o que ela previu buscar conta como principal.
+    const plan = doc.plan ?? doc.points.map((x) => ({ id: x.id, need: doc.searches.some((s) => s.id === x.id) ? ("principal" as const) : ("nenhuma" as const), why: "" }));
+    setData({ ...doc, plan, basis: doc.points.length ? basisOfStored(doc, p) : undefined });
+    citedCount.current = doc.cited.length;
+    setLevel(doc.level);
+    setRequests(doc.requests);
+    setFindings(doc.findings);
+    setSourcesOff(new Set(doc.sourcesOff));
+    setLive([]);
+    setPhase(doc.ran ? "pronta" : "triagem");
+    setTab(doc.ran ? "achados" : "triagem");
+  }
+
+  /** Lê o briefing de agora e monta a triagem. `old`: a pesquisa que ela substitui, que só sai se a triagem der certo. */
+  async function runTriage(p: ProjectDoc, on: SourceInfo[], old?: ResearchDoc) {
+    show({ ...EMPTY, why: READING }, p);
+    const task = triage(p, on);
+    triaging.current = task;
+    try {
+      const fresh = await task.done;
+      if (gone.current) return;
+      const { previous, ...rest } = old ?? EMPTY;
+      show({ ...fresh, requests: rest.requests, sourcesOff: rest.sourcesOff, previous: rest.ran ? rest : previous }, p);
+    } catch (e) {
+      if (gone.current) return;
+      const why = e instanceof Error ? e.message : String(e);
+      if (old?.ran) {
+        show(old, p);
+        setRedoError(why);
+      } else show({ ...EMPTY, why }, p);
+    }
+  }
+
   useEffect(() => {
-    let job: { cancel: () => void } | null = null;
     gone.current = false;
     setPointRuns({});
     void loadProject(project.id).then(async (p) => {
@@ -66,37 +109,37 @@ export default function Research(props: ScreenProps) {
       if (gone.current) return;
       setAvailable(on);
       const stored = p.research as ResearchDoc | undefined;
-      const empty: ResearchDoc = { level: "leve", why: "", searches: [], requests: [], sourcesOff: [], points: [], groups: [], findings: [], cited: [], ran: false };
-      const show = (doc: ResearchDoc) => {
-        // Pesquisa feita antes do julgamento por ponto: o que ela previu buscar conta como principal.
-        const d: ResearchDoc = { ...doc, plan: doc.plan ?? doc.points.map((x) => ({ id: x.id, need: doc.searches.some((s) => s.id === x.id) ? "principal" : "nenhuma", why: "" })) };
-        setData(d);
-        citedCount.current = d.cited.length;
-        setLevel(d.level);
-        setRequests(d.requests);
-        setFindings(d.findings);
-        setSourcesOff(new Set(d.sourcesOff));
-        setPhase(d.ran ? "pronta" : "triagem");
-        setTab(d.ran ? "achados" : "triagem");
-      };
-      // Triagem montada em outro idioma (ou antes de a pesquisa seguir o canal) e ainda não pesquisada: refaz.
-      // O mesmo vale para a triagem antiga, que não julgava ponto a ponto. Os pedidos do criador ficam.
-      if (stored && (stored.ran || (stored.plan && stored.lang === channelLanguage().code))) return show(stored);
-      show({ ...empty, why: "Lendo o briefing…" });
-      const task = triage(p, on);
-      job = task;
-      try {
-        show({ ...(await task.done), requests: stored?.requests ?? [] });
-      } catch (e) {
-        show({ ...empty, why: e instanceof Error ? e.message : String(e) });
-      }
+      // Ainda não pesquisada: a triagem é refeita se o briefing ou o idioma mudou, ou se é do tempo em que não julgava ponto a ponto.
+      // Já pesquisada: abre como está, e a tela avisa se o briefing mudou.
+      const current = stored?.plan && stored.lang === channelLanguage().code && basisOfStored(stored, p) === basisOf(p);
+      if (stored && (stored.ran || current)) return show(stored, p);
+      await runTriage(p, on, stored);
     });
     return () => {
       stop.current = true;
       gone.current = true;
-      job?.cancel();
+      triaging.current?.cancel();
     };
   }, [project.id]);
+
+  /** A pesquisa como está na tela. */
+  const onScreen = (): ResearchDoc => ({ ...data!, level, requests, findings, sourcesOff: [...sourcesOff] });
+
+  /** "Refazer a pesquisa": volta à triagem com o briefing de agora; a atual fica guardada. */
+  function redo() {
+    if (!saved || !data) return;
+    setRedoError(null);
+    setPointRuns({});
+    void runTriage(saved, available, onScreen());
+  }
+
+  /** "Voltar à pesquisa anterior": as duas trocam de lugar; uma triagem que não chegou a pesquisar não fica guardada. */
+  function goBack() {
+    if (!saved || !data?.previous) return;
+    const { previous, ...now } = onScreen();
+    setPointRuns({});
+    show({ ...previous!, previous: now.ran ? now : undefined }, saved);
+  }
 
   // Grava a pesquisa a cada mudança (só projetos reais, depois da triagem).
   useEffect(() => {
@@ -178,7 +221,7 @@ export default function Research(props: ScreenProps) {
       setRun("organizando");
       setStatus("Organizando os achados");
       const raw = pending.current;
-      const out = raw.length ? await distill(project.title, points, raw, 0) : { findings: [], cited: [] };
+      const out = raw.length ? await distill(project.title, points, raw, 0, { briefing: saved?.briefing, searches: data.searches }) : { findings: [], cited: [] };
       pending.current = [];
       addFindings(out);
       return out.findings;
@@ -245,7 +288,7 @@ export default function Research(props: ScreenProps) {
       if (gone.current) return;
       if (raw.length) {
         mark("Organizando os achados");
-        addFindings(await distill(project.title, [p], raw, 0));
+        addFindings(await distill(project.title, [p], raw, 0, { briefing: saved?.briefing, searches: queries }));
       }
       setPointRuns(({ [p.id]: _, ...rest }) => rest);
     } catch (e) {
@@ -266,7 +309,7 @@ export default function Research(props: ScreenProps) {
       const found = res.findings.map((f) => ({ ...f, point: group.pointId ?? "" }));
       setCall((c) => callResult(sourceId, c.source, group.query!, found.length, res.errors[0]?.message));
       if (found.length) {
-        addFindings(await distill(project.title, data.points, found, 0));
+        addFindings(await distill(project.title, data.points, found, 0, { briefing: saved?.briefing, searches: data.searches }));
       }
     } catch (e) {
       setCall((c) => callResult(sourceId, c.source, group.query!, 0, e instanceof Error ? e.message : String(e)));
@@ -296,7 +339,10 @@ export default function Research(props: ScreenProps) {
   const tried = new Set(data?.groups.map((g) => g.query));
   const queue = data ? [...searchesFor(data, level), ...requests.map(asQuery)].filter((q) => !tried.has(q.query)) : [];
   const extra = data ? data.points.filter((p) => wanted(data, level, p.id) && !data.searches.some((s) => s.id === p.id)) : [];
-  const nothing = !!data?.points.length && !queue.length && !extra.length;
+  // A triagem falhou: sem pontos não há o que pesquisar, mas o projeto não pode travar aqui.
+  const failed = !!data && !data.points.length && data.why !== READING;
+  const nothing = failed || (!!data?.points.length && !queue.length && !extra.length);
+  const told = visionSummary(saved?.briefing);
 
   /** Fontes que as buscas na fila vão usar; a desligada na triagem continua na lista, para religar. */
   const allIds = available.map((s) => s.id);
@@ -305,6 +351,10 @@ export default function Research(props: ScreenProps) {
     .filter((s) => uses(s.id) > 0)
     .map((s) => ({ ...s, lang: "", quota: s.id === "firecrawl" ? "lê as páginas" : uses(s.id) === 1 ? "1 busca" : `${uses(s.id)} buscas` }));
   const calls = queue.reduce((n, q) => n + sourcesFor(q, allIds.filter((id) => !sourcesOff.has(id))).filter((id) => id !== "firecrawl").length, 0);
+
+  const idle = phase !== "pesquisando" && !Object.values(pointRuns).some((r) => r.busy);
+  /** O briefing mudou depois da pesquisa aberta. */
+  const outdated = !!data && !!saved && phase === "pronta" && idle && data.basis !== basisOf(saved);
 
   function startSearch() {
     if (data) {
@@ -376,7 +426,7 @@ export default function Research(props: ScreenProps) {
             />
           </div>
           {tab === "triagem" && (
-            <Button variant="primary" size="lg" className="rs-cta" icon={nothing ? <ArrowRight /> : <Search />} disabled={!!data && !data.points.length} onClick={startSearch}>
+            <Button variant="primary" size="lg" className="rs-cta" icon={nothing ? <ArrowRight /> : <Search />} disabled={data?.why === READING && !data.points.length} onClick={startSearch}>
               {nothing ? (phase === "pronta" ? "Seguir" : "Seguir sem pesquisar") : "Pesquisar"}
             </Button>
           )}
@@ -402,6 +452,19 @@ export default function Research(props: ScreenProps) {
           )}
         </header>
 
+        {/* Só quando o briefing mudou ou a triagem falhou. Com a pesquisa em dia, refazer fica no cartão da Triagem (usuário, 2026-12-29). */}
+        {data && idle && (outdated || redoError) && (
+          <div className="rs-card rs-redo" role="status">
+            <p>
+              {redoError
+                ? `Não deu para refazer a triagem: ${redoError}`
+                : "O briefing mudou depois desta pesquisa. Os achados ainda respondem ao texto antigo."}
+            </p>
+            {outdated && <Button onClick={() => { setRedoError(null); setData((d) => d && { ...d, basis: basisOf(saved!) }); }}>Manter esta</Button>}
+            <Button icon={<RotateCw />} onClick={redo}>Refazer a pesquisa</Button>
+          </div>
+        )}
+
         {tab === "triagem" && (
           <Triage
             level={level}
@@ -422,7 +485,6 @@ export default function Research(props: ScreenProps) {
                 return n;
               })
             }
-            onSkip={next}
             real={
               data
                 ? {
@@ -433,10 +495,15 @@ export default function Research(props: ScreenProps) {
                     sources: planned,
                     calls,
                     why: data.why,
+                    onRedo: phase === "pronta" && idle && !outdated && !redoError ? redo : undefined,
+                    onBack: data.previous && idle ? goBack : undefined,
+                    inUse: data.ran ? findings.length : undefined,
+                    kept: data.previous?.findings.length ?? 0,
                     read: [
                       { label: "Briefing", value: `${(saved?.briefing as BriefingDoc | undefined)?.argumentos.length ?? 0} argumentos` },
                       { label: "Opinião", value: (saved?.briefing as BriefingDoc | undefined)?.opinion || "sem opinião" },
-                      { label: "Experiências", value: `${briefingForAi(saved?.briefing).experiences?.length ?? 0} relatos seus` },
+                      ...(told.lived ? [{ label: "Experiências", value: told.lived > 1 ? `${told.lived} contadas por você` : "1 contada por você" }] : []),
+                      ...(told.answered ? [{ label: "Suas respostas", value: told.answered > 1 ? `${told.answered} perguntas respondidas` : "1 pergunta respondida" }] : []),
                     ],
                   }
                 : undefined

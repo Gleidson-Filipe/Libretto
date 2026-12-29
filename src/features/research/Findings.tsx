@@ -85,8 +85,9 @@ export function Findings({ findings, onState, onEdit, onAddRequest, onMore, runs
                           {plural(real.count(p.id), "busca", "buscas")} · {plural(items.length, "achado", "achados")}
                         </span>
                       )}
+                      {real && !real.count(p.id) && items.length > 0 && <span className="rs-point-count">não foi pesquisado · {plural(items.length, "achado", "achados")} de buscas dos outros pontos</span>}
                     </span>
-                    <span className="rs-point-sentence">{p.sentence}</span>
+                    <span className="rs-point-sentence" title={p.sentence}>{p.sentence}</span>
                   </div>
                   {runs?.[p.id]?.busy && (
                     <div className="rs-point-loading">

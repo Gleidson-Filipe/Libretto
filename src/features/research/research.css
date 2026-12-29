@@ -309,6 +309,82 @@
   color: var(--text-3);
 }
 
+/* Pé de "O que a triagem leu": pesquisa em uso, guardada e refazer (não está no pen) */
+.rs-again {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.rs-version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--text-1);
+}
+
+.rs-version svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.rs-version svg.on {
+  color: var(--evidence);
+}
+
+.rs-version-name {
+  flex: 1;
+}
+
+.rs-version-n {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+button.rs-version {
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+button.rs-version:hover {
+  color: var(--text-1);
+  background: var(--bg);
+}
+
+.rs-again .groove {
+  display: flex;
+  margin-top: 8px;
+}
+
+.rs-again .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+/* Aviso de briefing mudado (não está no pen) */
+.rs-redo {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rs-redo p {
+  flex: 1 1 280px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-1);
+}
+
 /* "Por quê": $sunken, r14, padding 14, gap 8 */
 .rs-why {
   display: flex;
@@ -589,21 +665,6 @@
 .rs-src.off .rs-src-name,
 .rs-src.off .rs-src-purpose {
   color: var(--text-3);
-}
-
-/* "Pular e seguir só com a opinião": face padding [8,12], r9, gap 6, ícone 13 $text-2 */
-.btn.rs-skip {
-  padding: 8px 12px;
-}
-
-.btn.rs-skip svg {
-  color: var(--text-2);
-}
-
-.rs-exits {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* ---------- Fontes ---------- */
@@ -971,7 +1032,12 @@
   color: var(--text-3);
 }
 
+/* A Oportunidade é um parágrafo inteiro: duas linhas bastam para reconhecer o ponto (o resto no tooltip) */
 .rs-point-sentence {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;

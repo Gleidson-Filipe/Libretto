@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
-import { Crosshair, Search, SkipForward, Square, SquareCheck, UserRound, X } from "lucide-react";
+import { ChevronRight, CircleCheck, CircleDashed, Crosshair, History, RotateCw, Search, Square, SquareCheck, UserRound, X } from "lucide-react";
 import { Pill } from "../../components/Pill";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
@@ -17,18 +17,26 @@ type Props = {
   onRemoveRequest: (id: string) => void;
   sourcesOff: Set<string>;
   onToggleSource: (id: string) => void;
-  onSkip: () => void;
   /** Projeto real: o que a triagem decidiu. Sem isso, os textos de exemplo do pen. */
   real?: { searches: typeof searches; sources: typeof plannedSources; calls: number; why: string; read: typeof triageRead;
     recommended?: Level;
     /** Cada ponto com o julgamento da triagem, por importância, e se vai ser pesquisado. */
     plan: (PointPlan & { point: Point; on: boolean })[];
     onPoint: (id: string, on: boolean) => void;
+    /** Ler o briefing de novo e refazer a pesquisa (só depois de pesquisar). */
+    onRedo?: () => void;
+    /** Reabrir a pesquisa que esta substituiu. */
+    onBack?: () => void;
+    /** Achados da pesquisa em uso (sem valor: ainda não pesquisou) e da guardada. */
+    inUse?: number;
+    kept?: number;
   };
 };
 
+const plural = (n: number) => `${n} ${n === 1 ? "achado" : "achados"}`;
+
 /** Pen: "Colunas" da Triagem (H6LZxr). */
-export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest, sourcesOff, onToggleSource, onSkip, real }: Props) {
+export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest, sourcesOff, onToggleSource, real }: Props) {
   const list = real?.searches ?? searches;
   const planned = real?.sources ?? plannedSources;
   const chosen = real?.plan.filter((p) => p.on).length ?? 0;
@@ -85,7 +93,7 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
             />
           </div>
           <div className="rs-why">
-            <span className="rs-why-title">{real ? `Por que ${real.recommended ? levelName[real.recommended] : ""}`.trim() : "Por que profunda"}</span>
+            <span className="rs-why-title">{real ? (real.recommended ? `A triagem recomendou a pesquisa ${levelName[real.recommended]}${real.recommended !== level ? `, e você escolheu ${level === "nenhuma" ? "não pesquisar" : `a ${levelName[level]}`}` : ""}` : "Por quê") : "Por que profunda"}</span>
             <p className="rs-why-text">
               {real?.why ??
                 "O briefing tem 3 argumentos que dependem de números (jornada, mensagens noturnas) e uma oportunidade que pede dados do Brasil. Sua opinião e suas experiências estão claras, mas ainda sem dado que as sustente. Vale também um contraponto honesto de quem rende mais em casa."}
@@ -197,14 +205,29 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
           </div>
         ))}
         <span className="spacer" />
-        <div className="rs-exits">
-          <span>
-            <Button className="rs-skip" icon={<SkipForward />} onClick={onSkip}>
-              Pular e seguir só com a opinião
-            </Button>
-          </span>
-          <p className="rs-note">Nenhuma API é chamada até você clicar em Pesquisar.</p>
-        </div>
+        {!real?.onRedo && <p className="rs-note">Nada é buscado até você clicar em Pesquisar. Para seguir sem pesquisa, escolha “Nenhuma”.</p>}
+        {(real?.onRedo || real?.onBack) && (
+          <div className="rs-again">
+            <div className="rs-version">
+              {real.inUse === undefined ? <CircleDashed /> : <CircleCheck className="on" />}
+              <span className="rs-version-name">{real.inUse === undefined ? "Pesquisa nova" : "Pesquisa em uso"}</span>
+              <span className="rs-version-n">{real.inUse === undefined ? "ainda sem busca" : plural(real.inUse)}</span>
+            </div>
+            {real.onBack && (
+              <button type="button" className="rs-version" title="Trocar pela pesquisa guardada" onClick={real.onBack}>
+                <History />
+                <span className="rs-version-name">Guardada</span>
+                <span className="rs-version-n">{plural(real.kept ?? 0)}</span>
+                <ChevronRight />
+              </button>
+            )}
+            {real.onRedo && (
+              <Button size="md" icon={<RotateCw />} title="Lê o briefing de novo; a pesquisa em uso fica guardada" onClick={real.onRedo}>
+                Refazer a pesquisa
+              </Button>
+            )}
+          </div>
+        )}
       </aside>
     </div>
   );

@@ -37,6 +37,48 @@ fn strip_tags(s: &str) -> String {
     out.replace("&quot;", "\"").replace("&amp;", "&").replace("&#39;", "'").trim().to_string()
 }
 
+/// Texto de um estudo para a IA ler: revista e ano + o resumo do artigo. Só com o título, os achados repetiam o título
+/// (usuário, 2026-12-29). Resumo comprido perde o meio: o que o estudo encontrou vem no fim.
+fn study(head: &str, summary: &str) -> String {
+    let marked = summary.replace("</h4>", ": ").replace("</jats:title>", ": ").replace("</AbstractText>", " ");
+    let words = strip_tags(&marked).split_whitespace().collect::<Vec<_>>().join(" ");
+    if words.is_empty() {
+        return format!("{head} · (sem resumo)");
+    }
+    let n = words.chars().count();
+    if n <= 1500 {
+        return format!("{head} · {words}");
+    }
+    let start: String = words.chars().take(500).collect();
+    let end: String = words.chars().skip(n - 1000).collect();
+    format!("{head} · {start} … {end}")
+}
+
+/// O OpenAlex entrega o resumo como índice (palavra → posições).
+fn from_index(index: &serde_json::Value) -> String {
+    let mut words: Vec<(u64, &str)> = index
+        .as_object()
+        .map(|o| o.iter().flat_map(|(w, at)| at.as_array().into_iter().flatten().filter_map(move |p| Some((p.as_u64()?, w.as_str())))).collect())
+        .unwrap_or_default();
+    words.sort_unstable();
+    words.into_iter().map(|(_, w)| w).collect::<Vec<_>>().join(" ")
+}
+
+/// Resumos do PubMed (XML do efetch), por PMID.
+fn pubmed_abstracts(xml: &str) -> std::collections::HashMap<String, String> {
+    let between = |s: &str, a: &str, b: &str| -> Option<String> {
+        let from = s.find(a)? + a.len();
+        Some(s[from..from + s[from..].find(b)?].to_string())
+    };
+    xml.split("<PubmedArticle>")
+        .skip(1)
+        .filter_map(|art| {
+            let id = between(art, "<PMID", "</PMID>")?;
+            Some((id.split('>').nth(1)?.to_string(), between(art, "<Abstract>", "</Abstract>")?))
+        })
+        .collect()
+}
+
 async fn wikipedia(q: &str, lang: &str) -> Result<Vec<Finding>, String> {
     let url = format!("https://{lang}.wikipedia.org/w/api.php");
     let v: serde_json::Value = client()?
@@ -69,7 +111,7 @@ async fn wikipedia(q: &str, lang: &str) -> Result<Vec<Finding>, String> {
 async fn europe_pmc(q: &str) -> Result<Vec<Finding>, String> {
     let v: serde_json::Value = client()?
         .get("https://www.ebi.ac.uk/europepmc/webservices/rest/search")
-        .query(&[("query", q), ("format", "json"), ("pageSize", "5"), ("resultType", "lite")])
+        .query(&[("query", q), ("format", "json"), ("pageSize", "5"), ("resultType", "core")])
         .send()
         .await
         .map_err(|e| e.to_string())?
@@ -87,7 +129,10 @@ async fn europe_pmc(q: &str) -> Result<Vec<Finding>, String> {
                     Some(Finding {
                         source: "Europe PMC".into(),
                         title: strip_tags(title),
-                        snippet: format!("{} · {} · {}", r["authorString"].as_str().unwrap_or_default(), r["journalTitle"].as_str().unwrap_or_default(), r["pubYear"].as_str().unwrap_or_default()),
+                        snippet: study(
+                            &format!("{} · {}", r["journalInfo"]["journal"]["title"].as_str().unwrap_or_default(), r["pubYear"].as_str().unwrap_or_default()),
+                            r["abstractText"].as_str().unwrap_or_default(),
+                        ),
                         url: format!("https://europepmc.org/article/{src}/{id}"),
                     })
                 })
@@ -99,7 +144,7 @@ async fn europe_pmc(q: &str) -> Result<Vec<Finding>, String> {
 async fn crossref(q: &str) -> Result<Vec<Finding>, String> {
     let v: serde_json::Value = client()?
         .get("https://api.crossref.org/works")
-        .query(&[("query", q), ("rows", "5"), ("select", "title,DOI,author,issued,container-title")])
+        .query(&[("query", q), ("rows", "5"), ("select", "title,DOI,author,issued,container-title,abstract")])
         .send()
         .await
         .map_err(|e| e.to_string())?
@@ -116,7 +161,10 @@ async fn crossref(q: &str) -> Result<Vec<Finding>, String> {
                     Some(Finding {
                         source: "Crossref".into(),
                         title: title.into(),
-                        snippet: format!("{} · {}", r["container-title"][0].as_str().unwrap_or_default(), r["issued"]["date-parts"][0][0].as_u64().map(|y| y.to_string()).unwrap_or_default()),
+                        snippet: study(
+                            &format!("{} · {}", r["container-title"][0].as_str().unwrap_or_default(), r["issued"]["date-parts"][0][0].as_u64().map(|y| y.to_string()).unwrap_or_default()),
+                            r["abstract"].as_str().unwrap_or_default(),
+                        ),
                         url: format!("https://doi.org/{doi}"),
                     })
                 })
@@ -609,13 +657,25 @@ async fn serper(q: &str, lang: &str) -> Result<Vec<Finding>, String> {
     Ok(map_items(&v["organic"], "Serper", "title", "snippet", "link"))
 }
 
+/// Ordem de relevância (a padrão): por número de citações vinham artigos famosos de outro assunto.
 async fn openalex(q: &str) -> Result<Vec<Finding>, String> {
-    let mut req = client()?.get("https://api.openalex.org/works").query(&[("search", q), ("per-page", "5"), ("sort", "cited_by_count:desc")]);
+    let mut req = client()?.get("https://api.openalex.org/works").query(&[("search", q), ("per-page", "5")]);
     if let Some(k) = secrets::get("openalex") {
         req = req.query(&[("api_key", k)]);
     }
     let v = read_json(req.send().await.map_err(|e| e.to_string())?).await?;
-    Ok(map_items(&v["results"], "OpenAlex", "display_name", "primary_location.source.display_name", "id"))
+    let mut out = map_items(&v["results"], "OpenAlex", "display_name", "", "id");
+    for f in &mut out {
+        if let Some(w) = v["results"].as_array().and_then(|a| a.iter().find(|w| w["id"].as_str() == Some(f.url.as_str()))) {
+            let year = w["publication_year"].as_u64().map(|y| y.to_string()).unwrap_or_default();
+            f.snippet = study(&format!("{} · {year}", w["primary_location"]["source"]["display_name"].as_str().unwrap_or_default()), &from_index(&w["abstract_inverted_index"]));
+            // O link do artigo, e não o da ficha dele no OpenAlex.
+            if let Some(doi) = w["doi"].as_str().filter(|d| d.starts_with("https://")) {
+                f.url = doi.to_string();
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// CORE: artigos de acesso aberto com o texto completo. Funciona sem chave (5 buscas a cada 10 s);
@@ -626,7 +686,13 @@ async fn core(q: &str) -> Result<Vec<Finding>, String> {
         req = req.bearer_auth(k);
     }
     let v = read_json(req.send().await.map_err(|e| e.to_string())?).await?;
-    Ok(map_items(&v["results"], "CORE", "title", "abstract", "https://core.ac.uk/works/{id}"))
+    let mut out = map_items(&v["results"], "CORE", "title", "", "https://core.ac.uk/works/{id}");
+    for f in &mut out {
+        if let Some(w) = v["results"].as_array().and_then(|a| a.iter().find(|w| f.url.ends_with(&format!("/{}", w["id"])))) {
+            f.snippet = study(&w["yearPublished"].as_u64().map(|y| y.to_string()).unwrap_or_default(), w["abstract"].as_str().unwrap_or_default());
+        }
+    }
+    Ok(out)
 }
 
 async fn pubmed(q: &str) -> Result<Vec<Finding>, String> {
@@ -645,6 +711,16 @@ async fn pubmed(q: &str) -> Result<Vec<Finding>, String> {
         req = req.query(&[("api_key", k)]);
     }
     let s = read_json(req.send().await.map_err(|e| e.to_string())?).await?;
+    let mut req = client()?.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi").query(&[("db", "pubmed"), ("id", &list.join(",")), ("rettype", "abstract"), ("retmode", "xml")]);
+    if let Some(k) = &key {
+        req = req.query(&[("api_key", k)]);
+    }
+    // Sem os resumos, a busca ainda vale pelos títulos.
+    let xml = match req.send().await {
+        Ok(r) => r.text().await.unwrap_or_default(),
+        Err(_) => String::new(),
+    };
+    let abstracts = pubmed_abstracts(&xml);
     Ok(list
         .iter()
         .filter_map(|id| {
@@ -652,7 +728,10 @@ async fn pubmed(q: &str) -> Result<Vec<Finding>, String> {
             Some(Finding {
                 source: "PubMed".into(),
                 title: it["title"].as_str()?.into(),
-                snippet: format!("{} · {}", it["fulljournalname"].as_str().unwrap_or_default(), it["pubdate"].as_str().unwrap_or_default()),
+                snippet: study(
+                    &format!("{} · {}", it["fulljournalname"].as_str().unwrap_or_default(), it["pubdate"].as_str().unwrap_or_default()),
+                    abstracts.get(id).map(String::as_str).unwrap_or_default(),
+                ),
                 url: format!("https://pubmed.ncbi.nlm.nih.gov/{id}/"),
             })
         })
@@ -882,6 +961,30 @@ mod tests {
         assert_eq!(base, "https://api.x.com/search");
         assert_eq!(pairs.len(), 2);
         assert_eq!(host_name(&base), "X");
+    }
+
+    #[test]
+    fn reads_abstracts() {
+        assert_eq!(from_index(&serde_json::json!({"b": [1], "a": [0, 2]})), "a b a");
+        let xml = "<PubmedArticle><PMID Version=\"1\">42</PMID><Abstract><AbstractText Label=\"R\">um</AbstractText><AbstractText>dois</AbstractText></Abstract></PubmedArticle>";
+        assert_eq!(study("Rev", &pubmed_abstracts(xml)["42"]), "Rev · um dois");
+        assert_eq!(study("Rev", ""), "Rev · (sem resumo)");
+        assert!(study("Rev", &"palavra ".repeat(400)).chars().count() < 1520);
+    }
+
+    /// Chama as APIs de verdade: `cargo test --lib live_studies -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn live_studies() {
+        let (a, b) = ("procrastination emotion regulation", "smartphone use as avoidance coping boredom escape study");
+        let c = "temptation bundling Milkman study replication results";
+        let r = tokio::join!(openalex(b), openalex(c), europe_pmc(b), pubmed(a), core(a), crossref(c), openalex(a), europe_pmc("procrastination short-term mood repair emotion regulation"));
+        for (p, x) in [("a1", r.0), ("a3", r.1), ("a1", r.2), ("a1", r.3), ("a1", r.4), ("a3", r.5), ("a1", r.6), ("a1", r.7)] {
+            match x {
+                Ok(v) => v.iter().for_each(|f| println!("ROW{}", serde_json::json!({"point": p, "source": f.source, "title": f.title, "snippet": f.snippet, "url": f.url}))),
+                Err(e) => println!("ERRO {p} {e}"),
+            }
+        }
     }
 
     #[test]
