@@ -10,7 +10,7 @@ import { AiError } from "../../components/AiError";
 import { Loading } from "../../components/Loading";
 import { findPattern } from "../../lib/aiPatterns";
 import { loadProject, patchProject, reachStage } from "../../lib/projectDoc";
-import { askCreator, exampleBriefing, generateBriefing, isOpen, mergeVision, rewriteSentence, visionSignature, type BriefingDoc } from "./api";
+import { askCreator, dropUnanswered, exampleBriefing, generateBriefing, isOpen, mergeVision, rewriteSentence, visionSignature, visionSummary, type BriefingDoc } from "./api";
 import { header, labels, modes, panel, vision, type Note, type SectionId } from "./data";
 import "./briefing.css";
 
@@ -182,12 +182,13 @@ export default function Briefing(props: ScreenProps) {
 
   // Visão já usada (unida ao briefing, ou o projeto seguiu para a pesquisa): vira um resumo, até ele abrir de novo.
   const [expanded, setExpanded] = useState(false);
-  const lived = experiences.filter((x) => x.trim()).length;
-  const answered = questions.filter((q) => !q.dismissed && q.answer.trim()).length;
-  const unanswered = questions.filter(isOpen).length;
+  const told = visionSummary(doc).text;
   const united = !!doc.mergedVision && doc.mergedVision === visionSignature(doc);
-  const used = !!(opinion.trim() || lived || answered) && (united || reached >= 1);
-  const told = [opinion.trim() && "opinião", lived && `${lived} ${lived > 1 ? "experiências" : "experiência"}`, answered && `${answered} ${answered > 1 ? "respostas" : "resposta"}`].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " e $1");
+  const used = !!told && (united || reached >= 1);
+  // Visão mandada antes desta regra: as perguntas em aberto saem ao abrir. As pedidas depois disso ficam.
+  useEffect(() => {
+    if (opened && real.current && used && !doc.settled) change(dropUnanswered);
+  }, [opened, used, doc.settled]);
 
   /** Perguntas que ele acabou de dispensar: a linha com "Desfazer" fica uns segundos e some. A pergunta segue dispensada no projeto. */
   const [undoable, setUndoable] = useState<string[]>([]);
@@ -370,7 +371,12 @@ export default function Briefing(props: ScreenProps) {
               <h1>{header.title}</h1>
               <p role="status">{busy ?? header.detail}</p>
             </div>
-            <Button variant="primary" size="lg" iconEnd={<ArrowRight />} onClick={() => void reachStage(project.id, "Pesquisa").then(() => go({ area: "projeto", step: "pesquisa" }))}>
+            <Button variant="primary" size="lg" iconEnd={<ArrowRight />} onClick={async () => {
+              // Uma gravação de cada vez: as duas leem e regravam o projeto inteiro.
+              if (real.current) await patchProject(project.id, { briefing: dropUnanswered(doc) });
+              await reachStage(project.id, "Pesquisa");
+              go({ area: "projeto", step: "pesquisa" });
+            }}>
               {header.next}
             </Button>
           </header>
@@ -466,11 +472,10 @@ export default function Briefing(props: ScreenProps) {
                   <div className="br-used">
                     <p>
                       <Check />
-                      <span>{told[0].toUpperCase() + told.slice(1)}</span>
+                      <span>{told}</span>
                     </p>
                     <p className="br-note-small">
                       {united ? "Já está no briefing." : "A pesquisa e o roteiro usam."}
-                      {unanswered > 0 && ` ${unanswered > 1 ? `${unanswered} perguntas ficaram` : "1 pergunta ficou"} sem resposta.`}
                     </p>
                     <button type="button" className="br-add" onClick={() => setExpanded(true)}>
                       <Pencil />
@@ -619,7 +624,7 @@ export default function Briefing(props: ScreenProps) {
                                   : "Nada mudou: a IA achou que o briefing já segue sua visão. Escreva a opinião mais direta e tente de novo.",
                               );
                               setExpanded(false);
-                              return { ...d, ...c, mergedVision: sig };
+                              return { ...dropUnanswered(d), ...c, mergedVision: sig };
                             }),
                           again);
                         again();
@@ -660,23 +665,18 @@ type FieldProps = {
 /** Tempo do "Desfazer" depois do ×. */
 const UNDO_MS = 6000;
 
-/** Pergunta recém-dispensada. Some sozinha; com o mouse ou o foco nela, espera. */
+/** Pergunta recém-dispensada. A barra encolhe e a linha some; com o foco do teclado nela, a barra para (o mouse não conta: depois do × ele já está em cima). */
 function Dismissed({ text, onUndo, onGone }: { text: string; onUndo: () => void; onGone: () => void }) {
   const [held, setHeld] = useState(false);
-  const gone = useRef(onGone);
-  gone.current = onGone;
-  useEffect(() => {
-    if (held) return;
-    const t = setTimeout(() => gone.current(), UNDO_MS);
-    return () => clearTimeout(t);
-  }, [held]);
   return (
-    <p className="br-dismissed" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+    <p className={held ? "br-dismissed br-timed br-held" : "br-dismissed br-timed"} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <span title={text}>Dispensada: {text}</span>
       <button type="button" onClick={onUndo}>
         <Undo2 />
         Desfazer
       </button>
+      {/* O tempo que falta: a própria barra decide a hora de sumir. */}
+      <i aria-hidden="true" style={{ animationDuration: `${UNDO_MS}ms` }} onAnimationEnd={onGone} />
     </p>
   );
 }

@@ -26,6 +26,8 @@ export type BriefingDoc = {
   asked?: string[];
   /** O que o criador dispensou: não volta. */
   refused?: string[];
+  /** As perguntas sem resposta já saíram quando ele mandou a visão. */
+  settled?: boolean;
   /** Frases em que o criador clicou em "Manter" no detector. */
   kept: string[];
   /** Assinatura da visão (opinião, experiências, notas) na última união, para não unir de novo o que não mudou. */
@@ -36,11 +38,32 @@ export type BriefingDoc = {
 const answers = (d: Pick<BriefingDoc, "questions">) =>
   (d.questions ?? []).filter((q) => !q.dismissed && q.answer.trim()).map((q) => `Perguntado “${q.text}”, o criador respondeu: ${q.answer.trim()}`);
 
-/** O briefing que as outras etapas mandam à IA: respostas viram experiências, e pergunta sem resposta fica de fora. */
-export function briefingForAi(briefing: unknown): Partial<BriefingDoc> {
-  const { questions, asked: _asked, refused: _refused, ...rest } = (briefing ?? {}) as Partial<BriefingDoc>;
+/** Resposta a pergunta costuma ser opinião: contada como experiência, a IA narrava como vivido o que ele só acha. */
+const ANSWERS_NOTE = "Respostas do criador a perguntas: valem como opinião dele. Só é vivência o que a própria resposta conta que aconteceu com ele.";
+type ForAi = Partial<BriefingDoc> & { answers?: { note: string; list: string[] } };
+
+/** O briefing que as outras etapas mandam à IA: as respostas vão à parte das experiências, e pergunta sem resposta fica de fora. */
+export function briefingForAi(briefing: unknown): ForAi {
+  const { questions, asked: _asked, refused: _refused, settled: _settled, ...rest } = (briefing ?? {}) as Partial<BriefingDoc>;
   const told = answers({ questions });
-  return told.length ? { ...rest, experiences: [...(rest.experiences ?? []), ...told] } : rest;
+  return told.length ? { ...rest, answers: { note: ANSWERS_NOTE, list: told } } : rest;
+}
+
+/** Quanto ele contou de cada tipo, para as telas: "opinião, 2 experiências e 9 respostas"; vazio se nada. */
+export function visionSummary(briefing: unknown): { lived: number; answered: number; text: string } {
+  const b = (briefing ?? {}) as Partial<BriefingDoc>;
+  const lived = (b.experiences ?? []).filter((x) => x.trim()).length;
+  const answered = answers(b).length;
+  const parts = [b.opinion?.trim() && "opinião", lived && `${lived} ${lived > 1 ? "experiências" : "experiência"}`, answered && `${answered} ${answered > 1 ? "respostas" : "resposta"}`].filter(Boolean);
+  const text = parts.join(", ").replace(/, ([^,]*)$/, " e $1");
+  return { lived, answered, text: text && text[0].toUpperCase() + text.slice(1) };
+}
+
+/** Ele mandou a visão sem responder a estas: saem de vez e não voltam a ser perguntadas (pedido do usuário, 2026-12-28). */
+export function dropUnanswered(d: BriefingDoc): BriefingDoc {
+  const all = d.questions ?? [];
+  const told = (q: Question) => !q.dismissed && !!q.answer.trim();
+  return { ...d, settled: true, questions: all.filter(told), refused: [...new Set([...(d.refused ?? []), ...all.filter((q) => !told(q) && q.dismissed !== "agente").map((q) => q.text)])] };
 }
 
 /** O que o "Unir minha visão" tem para unir, numa assinatura; vazio se não há nada escrito. */
@@ -66,6 +89,7 @@ export const exampleBriefing: BriefingDoc = {
 const SYSTEM =
   "Você prepara o briefing de um vídeo para um criador solo. Responda somente com JSON válido. Escreva em português do Brasil, " +
   "com parágrafos completos e concretos. Nunca use a construção “não é X, é Y” nem frases de efeito. Não invente números, estudos ou falas. " +
+  "Também não planeje cena, dado ou caso pessoal do criador que ele não tenha contado (a rotina dele, o celular dele, os números dele): leve a demonstração para quem assiste ou para uma pessoa hipotética. " +
   "O material dos vídeos de referência serve para achar oportunidade: nunca copie.";
 
 const SHAPE =
@@ -112,8 +136,8 @@ export function mergeVision(doc: BriefingDoc) {
     system: SYSTEM,
     prompt:
       `Briefing atual:\n${JSON.stringify(content)}\n\nOpinião do criador: ${doc.opinion || "(nenhuma)"}\n` +
-      `Experiências: ${[...doc.experiences, ...answers(doc)].join(" | ") || "(nenhuma)"}\nNotas por ponto:\n${notes.join("\n") || "(nenhuma)"}\n\n` +
-      `Junte a visão do criador ao briefing e enviese os pontos para o lado dele. A opinião, cada experiência e cada nota precisam aparecer, ditas com as palavras do briefing, em todo ponto em que tocam ` +
+      `Experiências: ${doc.experiences.join(" | ") || "(nenhuma)"}\nRespostas a perguntas (opinião dele, salvo o que a resposta conta que viveu):\n${answers(doc).map((a) => `- ${a}`).join("\n") || "(nenhuma)"}\nNotas por ponto:\n${notes.join("\n") || "(nenhuma)"}\n\n` +
+      `Junte a visão do criador ao briefing e enviese os pontos para o lado dele. A opinião, cada experiência, cada resposta e cada nota precisam aparecer, ditas com as palavras do briefing, em todo ponto em que tocam ` +
       `(a opinião costuma mudar a ideia central, os argumentos e a mensagem final; uma experiência vira prova num argumento ou assunto). ` +
       `Não refaça o briefing: o que a visão não toca fica palavra por palavra.\nJSON: ${SHAPE}`,
   });
@@ -124,7 +148,7 @@ const ASKER = `Você ajuda um criador solo a pôr a própria vida e opinião num
 
 function knownBy(doc: BriefingDoc, title: string) {
   const { ideia, problema, assuntos, argumentos, mensagem, oportunidade, opinion } = doc;
-  return `Título: “${title}”.\nBriefing (dados):\n${JSON.stringify({ ideia, problema, assuntos, argumentos, mensagem, oportunidade })}\n\nO que ele já contou:\n${JSON.stringify({ opinion, experiences: briefingForAi(doc).experiences, notes: doc.notes })}\n`;
+  return `Título: “${title}”.\nBriefing (dados):\n${JSON.stringify({ ideia, problema, assuntos, argumentos, mensagem, oportunidade })}\n\nO que ele já contou:\n${JSON.stringify({ opinion, experiences: doc.experiences, answers: answers(doc), notes: doc.notes })}\n`;
 }
 
 /** Pedido de cena sempre com a mesma peça ("uma vez em que", "um dia em que"), mude o verbo que mudar. */

@@ -762,6 +762,32 @@
   height: 12px;
 }
 
+/* Tempo que falta para desfazer: barra fina que encolhe sob a linha. */
+.br-timed {
+  position: relative;
+  padding-bottom: 8px;
+}
+
+.br-timed i {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--evidence);
+  transform-origin: left;
+  animation: br-undo-time linear forwards;
+}
+
+.br-held i {
+  animation-play-state: paused;
+}
+
+@keyframes br-undo-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Perguntas do agente (não desenhadas no pen): a pergunta em cima, o campo de resposta embaixo. */
 .br-question {
   display: flex;
