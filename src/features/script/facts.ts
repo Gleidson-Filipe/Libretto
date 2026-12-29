@@ -55,8 +55,8 @@ export async function keepFacts(before: Draft, after: Draft, language: string, c
     "Você confere se os fatos de um roteiro sobreviveram quando ele foi passado para a fala. Responda somente com JSON válido.",
     `Em cada parágrafo, “Conferido” já foi checado contra a pesquisa e “Falado” é a versão nova.\n\n${pairs.join("\n\n")}\n\n` +
       "Aponte só o parágrafo em que a versão falada: diz mais do que a conferida (a ressalva sumiu, “pode” virou “faz”, um grupo estudado virou todo mundo); traz afirmação nova sobre o mundo; troca quem disse, estudou ou viveu aquilo; ou deixa o fato solto, sem ligação com o que o roteiro está contando ali. " +
-      "Está certo, e não se aponta: tirar autor, ano ou revista, arredondar o jeito de falar, hesitar, repetir palavra, reagir ao dado, usar situação hipotética declarada. Na maioria das vezes não há nada a apontar.\n" +
-      `Em "text", o parágrafo falado inteiro, no idioma do roteiro, com o fato no lugar e todo o resto igual, inclusive as hesitações e os números. JSON: {"issues":[{"id":"1.1","problem":"","text":""}]}`,
+      "Está certo, e não se aponta: tirar autor, ano ou revista, arredondar o jeito de falar, hesitar, repetir palavra, reagir ao dado, usar situação hipotética declarada, concluir algo como opinião (“I think”, “eu acho”), tirar a frase de ressalva, quando o resultado continua dito do tamanho certo (quem foi estudado, “goes along with”). Na maioria das vezes não há nada a apontar.\n" +
+      `Em "text", o parágrafo falado inteiro, no idioma do roteiro, com o fato no lugar, corrigido dentro da própria frase e sem frase nova de ressalva, e todo o resto igual, inclusive as hesitações e os números. JSON: {"issues":[{"id":"1.1","problem":"","text":""}]}`,
   );
   const wanted = new Set(ids);
   const fixes = new Map((issues ?? []).map((i) => [String(i.id).replace(/[[\]]/g, ""), typeof i.text === "string" ? stripCues(i.text) : ""] as const).filter(([id]) => wanted.has(id)));

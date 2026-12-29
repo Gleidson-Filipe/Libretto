@@ -42,7 +42,7 @@ export const estimate = "~8:50";
 export type Block =
   | { id: string; kind: "section"; n: number }
   | { id: string; kind: "p"; text: string; flagged?: boolean; source?: string }
-  | { id: string; kind: "diff"; removed: string; added: string; note: string; source?: string; /** Veio de um pedido sobre o roteiro todo. `added` vazio corta o parágrafo. */ whole?: boolean; /** O pedido que gerou este diff, para "Outra versão". */ request?: string; /** Parágrafo cuja reescrita pediu este ajuste (`fit.ts`). */ with?: string };
+  | { id: string; kind: "diff"; removed: string; added: string; note: string; source?: string; /** Veio de um pedido sobre o roteiro todo. `added` vazio corta o parágrafo. */ whole?: boolean; /** O pedido que gerou este diff, para "Outra versão". */ request?: string; /** Parágrafo cuja reescrita pediu este ajuste (`fit.ts`). */ with?: string; /** Parágrafos marcados juntos no pedido: aparecem como um bloco, com uma decisão só. */ part?: string[] };
 
 /** Documento do pen (o trecho visível: Hook e o começo do Contexto). */
 export const initialBlocks: Block[] = [

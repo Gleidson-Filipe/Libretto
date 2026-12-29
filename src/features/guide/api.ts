@@ -30,7 +30,7 @@ export function generateTopics(p: ProjectDoc) {
     system: SYSTEM,
     prompt:
       `Idioma: ${activeProfile().language}. Título: “${p.title}”.\nBriefing (dados):\n${JSON.stringify(briefingForAi(p.briefing))}\n` +
-      `Pesquisa (dados):\n${JSON.stringify(p.research ?? {})}\n\nMonte de 4 a 6 tópicos. ${SHAPE}\nJSON: [{"title":"","items":[{"kind":"livre","text":"","source":""}]}]`,
+      `Pesquisa (dados):\n${JSON.stringify({ ...(p.research ?? {}), basis: undefined, previous: undefined })}\n\nMonte de 4 a 6 tópicos. ${SHAPE}\nJSON: [{"title":"","items":[{"kind":"livre","text":"","source":""}]}]`,
   });
   return { cancel: handle.cancel, done: handle.done.then((t) => parseJson<Raw[]>(t).map((x) => toTopic(x))) };
 }

@@ -2,7 +2,7 @@
 
 Fontes (lidas no original em chinês e traduzidas; licenças em FONTES.md): **screenwriting-skills** (jtydhr88, MIT, (c) 2026 Terry Jia) `chekhov-dramaturgy`, `ozu-screenplay-style`, `sw-american-case-studies` (Wilder, Lubitsch); **nuwa-skills** (MIT, (c) 2026 Panmax) `kurosawa-skill` (+ references), `miyazaki-skill`, `tolstoy-skill`, `kafka-skill`, `borges-skill`. Das skills do nuwa, que são "modos de pensar", entra só o que serve para construir narrativa; o tom de personagem que elas imitam fica de fora.
 
-Use no máximo duas técnicas por roteiro, e só quando servirem ao assunto e ao canal; sem motivo, nenhuma. Leve a técnica, não a unidade nem o formato (Tchekhov e Ozu escreviam para palco e filme). Nunca imite o texto, o bordão ou o mundo do autor. Em não ficção, a técnica organiza o material real e também pode dar forma a cenas, falas e personas hipotéticas declaradas como hipótese (ver "Real e hipotético" em personagem); nunca a algo inventado que se apresente como fato.
+Use uma técnica só quando servir ao assunto e ao canal; sem motivo, nenhuma. Leve a técnica, não a unidade nem o formato (Tchekhov e Ozu escreviam para palco e filme). Nunca imite o texto, o bordão ou o mundo do autor. Em não ficção, a técnica organiza o material real e também pode dar forma a cenas, falas e personas hipotéticas declaradas como hipótese (ver "Real e hipotético" em personagem); nunca a algo inventado que se apresente como fato.
 
 ## Tchekhov — o grande acontece fora de cena
 - Um clima por bloco: defina a palavra de sentimento do bloco e depois escolha os fatos que cabem nela.
@@ -19,7 +19,7 @@ Use no máximo duas técnicas por roteiro, e só quando servirem ao assunto e ao
 - A confissão mais importante cabe numa sílaba, perguntada três vezes.
 - Entre o protagonista e o outro, sempre há alguém que leva o recado.
 - A verdade é dita a quem é de fora da família.
-- Um objeto ou frase volta três vezes, e o sentido avança a cada volta.
+- Um objeto ou frase volta, e o sentido avança a cada volta.
 - A briga é sobre uma coisa pequena (comer ou não o bolo) e o assunto é outro.
 - Um único trecho longo de fala no vídeo inteiro, no penúltimo bloco; tudo antes guarda força para ele.
 - Ritmo que decresce até o silêncio no fim.

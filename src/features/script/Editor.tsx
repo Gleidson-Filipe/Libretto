@@ -1,7 +1,9 @@
+import type { Cited } from "../research/api";
+import type { Finding } from "../research/data";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Anchor, ArrowDown, Check, CheckCheck, ChevronDown, Copy, Download, Maximize2, MessageSquarePlus, Minimize2, PenLine, Redo2, RefreshCw, ScanSearch,
-  SlidersHorizontal, Sparkles, Timer, TriangleAlert, Undo2, X,
+  Anchor, ArrowDown, Check, CheckCheck, ChevronDown, Copy, Download, ExternalLink, Maximize2, MessageSquarePlus, Minimize2, PenLine, Redo2, RefreshCw, ScanSearch,
+  Sparkles, Timer, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
@@ -9,18 +11,20 @@ import { Pill } from "../../components/Pill";
 import type { ProjectDoc } from "../../lib/projectDoc";
 import { findPattern } from "../../lib/aiPatterns";
 import { channelOf, useProfiles } from "../../lib/profile";
+import { openLink } from "../../lib/backend";
 import { hit, isTyping } from "../../lib/shortcuts";
 import { humanize, reviseInScript, reviseWhole, reviseText, timed, type Section } from "./api";
 import { antiAi, estimate, firstComment, hookReview, initialBlocks, sections as exampleSections, type Block } from "./data";
 
 type Tab = "roteiro" | "fontes";
 
-import type { Took, WriteStage } from "./api";
+import type { Took } from "./api";
 import type { Setup } from "./Script";
 import type { Shape } from "./variety";
-import { applyRevision, applyWhole, linkedTo, newVersion, settle } from "./fit";
-import { narration, spokenOnly } from "./spoken";
+import { applyRevision, applyWhole, linkedTo, newVersion, partOf, settle } from "./fit";
+import { calmer, narration, spokenOnly } from "./spoken";
 import { Writing } from "./Writing";
+import type { Job } from "./jobs";
 
 export type Doc = {
   blocks: Block[];
@@ -47,7 +51,7 @@ type Version = { doc: Doc; comments: Comment[]; setup: Setup };
 /** O que o projeto grava em `script`. `other`: a versão fora da tela, enquanto o criador não escolhe entre as duas ("Escrever de novo"); `old` diz se ela é a anterior. */
 export type Saved = Version & { other?: Other };
 type Other = Version & { old: boolean };
-type Composing = { /** Nulo: o roteiro todo. */ blockId: string | null; quote: string; range: Range | null; text: string };
+type Composing = { /** Nulo: o roteiro todo. */ blockId: string | null; /** Vários parágrafos marcados; a caixa abre sob o último (`blockId`). */ ids?: string[]; quote: string; range: Range | null; text: string };
 
 const startDoc: Doc = { blocks: initialBlocks, sections: exampleSections, ignored: [] };
 const startComments: Comment[] = [{ id: "c1", text: firstComment.text, reply: firstComment.reply }];
@@ -59,34 +63,13 @@ export const reviewers: Record<string, { label: string; request: string; note: s
     request: "Revise a abertura como revisor de hooks: precisa prender em até 10 segundos, com a tensão clara logo de cara e sem enrolação.",
     note: "Revisor de hooks",
   },
-  ritmo: {
-    label: "Revisor de ritmo (seção atual)",
-    request: "Revise o ritmo para ser falado em voz alta: frases de tamanhos variados, respiração natural, sem perder nenhuma informação.",
-    note: "Revisor de ritmo",
-  },
-  clareza: {
-    label: "Revisor de clareza (seção atual)",
-    request: "Revise a clareza: troque termos vagos por concretos e corte redundâncias, mantendo o tom.",
-    note: "Revisor de clareza",
-  },
 };
 
 type Action = { label: string; request: string; note: string };
 
-/** Menu "Tom" da barra do trecho. Pedido fora da lista vai por Comentar. */
-const tones: Action[] = [
-  ["Mais próximo", "Deixe o tom mais próximo, como uma conversa com um amigo."],
-  ["Mais direto", "Deixe o tom mais direto: vá ao ponto, sem rodeio."],
-  ["Mais leve", "Deixe o tom mais leve, com um toque de humor natural, sem piada forçada."],
-  ["Mais sério", "Deixe o tom mais sério e contido, sem ficar formal."],
-  ["Mais intenso", "Aumente a tensão do trecho, sem exagero nem frase de efeito."],
-].map(([label, request]) => ({ label, request, note: `Tom: ${label.toLowerCase()}` }));
-
 /** Menu "Revisor" da barra do trecho; o de abertura só vale na primeira seção. */
 const reviews = (opening: boolean): Action[] => [
   { label: "Vícios de IA", request: "Revise como editor: tire vícios de escrita de IA, redundâncias e frases de efeito.", note: "Revisor anti-IA" },
-  { label: "Ritmo", request: reviewers.ritmo.request, note: reviewers.ritmo.note },
-  { label: "Clareza", request: reviewers.clareza.request, note: reviewers.clareza.note },
   ...(opening ? [{ label: "Força do hook", request: reviewers.hook.request, note: reviewers.hook.note }] : []),
 ];
 
@@ -113,6 +96,9 @@ export function useEditor() {
   const [overall, setOverall] = useState<{ title: string; detail: string } | null>(null);
   /** Comentário sendo escrito (a caixa sob o parágrafo). */
   const [composing, setComposing] = useState<Composing | null>(null);
+  /** Parágrafos marcados juntos (arrastando pelo texto ou clicando no nome da seção). */
+  const [marked, setMarked] = useState<string[]>([]);
+  const picked = marked.filter((id) => doc.blocks.some((b) => b.id === id));
   const flagged = doc.blocks.filter((b): b is Extract<Block, { kind: "p" }> => b.kind === "p" && !!findPattern(b.text) && !doc.ignored.includes(b.text));
   const [activeSection, setActiveSection] = useState(1);
   const [tab, setTab] = useState<Tab>("roteiro");
@@ -151,8 +137,16 @@ export function useEditor() {
   }
 
   function decide(id: string, accept: boolean, all = false) {
-    commit((d) => ({ ...(accept ? d : refuse(d, id)), blocks: settle(d.blocks, id, accept, all) }));
+    const part = partOf(doc.blocks, id);
+    if (part.length) commit((d) => decidePart(d, part, accept, all));
+    else commit((d) => ({ ...(accept ? d : refuse(d, id)), blocks: settle(d.blocks, id, accept, all) }));
     setBarAt(null);
+  }
+
+  /** Vários parágrafos do mesmo pedido: uma decisão só. */
+  function decidePart(d: Doc, part: string[], accept: boolean, all = false): Doc {
+    const from = accept ? d : part.reduce(refuse, d);
+    return { ...from, blocks: part.reduce((blocks, id) => settle(blocks, id, accept, all), from.blocks) };
   }
 
   /** Versão nova do roteiro todo: fica com ela inteira ou volta à anterior. */
@@ -213,10 +207,47 @@ export function useEditor() {
     }
   }
 
+  /** O que foi marcado, em palavras: a seção pelo nome, ou de onde o trecho começa. */
+  function nameOf(ids: string[]): string {
+    const at = doc.blocks.findIndex((b) => b.id === ids[0]);
+    const head = doc.blocks[at - 1];
+    const after = doc.blocks[at + ids.length];
+    if (head?.kind === "section" && (!after || after.kind === "section")) return `Seção "${doc.sections.find((x) => x.n === head.n)?.title ?? head.n}"`;
+    return `${ids.length} parágrafos, desde "${(textOf(ids[0]) ?? "").split(/\s+/).slice(0, 6).join(" ")}…"`;
+  }
+
+  /** Um pedido só para vários parágrafos, lidos como um bloco. */
+  async function reviseMany(ids: string[], request: string, note: string, commentId?: string, base: Doc = doc) {
+    if (ids.some((id) => working[id] === "")) return;
+    const here = opened.current;
+    const seen = base.blocks;
+    setMarked([]);
+    setBarAt(null);
+    setWorking((w) => ({ ...w, ...Object.fromEntries(ids.map((id) => [id, ""])) }));
+    const free = (error?: string) =>
+      setWorking((w) => ({ ...Object.fromEntries(Object.entries(w).filter(([id]) => !ids.includes(id))), ...(error ? { [ids[0]]: error } : {}) }));
+    try {
+      const { reply, changes } = await reviseWhole(seen, base.sections, project.current, request, ids, base.refused);
+      if (here !== opened.current) return;
+      const main = proposeAll(seen, changes, note, ids, request);
+      free(main || commentId ? undefined : "a IA não viu o que mudar nesta parte.");
+      if (commentId)
+        setComments((c) => c.map((x) => (x.id === commentId ? { ...x, whole: true, blockId: main, reply: reply || (main ? "A mudança já está no texto, esperando você decidir." : "Nada mudou nesta parte.") } : x)));
+    } catch (e) {
+      if (here === opened.current) free(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   /** "Outra versão" de um diff, com o mesmo pedido. */
   function another(id: string) {
     const b = doc.blocks.find((x) => x.id === id);
     if (b?.kind !== "diff") return;
+    const part = partOf(doc.blocks, id);
+    if (part.length) {
+      const base = decidePart(doc, part, false);
+      commit(() => base);
+      return void reviseMany(part, b.request ?? "Reescreva mantendo o sentido.", b.note, undefined, base);
+    }
     // Diffs de antes de 2026-12-24 não guardavam o pedido: vale o comentário feito no trecho.
     const request = b.request ?? comments.filter((c) => c.quote && b.removed.includes(c.quote)).pop()?.text ?? "Reescreva mantendo o sentido.";
     void revise(id, request, b.note, true);
@@ -235,9 +266,9 @@ export function useEditor() {
   }
 
   /** Põe no texto as mudanças do roteiro todo e leva até a primeira; devolve o id dela. */
-  function proposeAll(seen: Block[], changes: { id: string; text: string }[], note: string): string | undefined {
+  function proposeAll(seen: Block[], changes: { id: string; text: string }[], note: string, part?: string[], request?: string): string | undefined {
     const before = latest.current;
-    const { blocks, main } = applyWhole(before.blocks, seen, changes, note);
+    const { blocks, main } = applyWhole(before.blocks, seen, changes, note, part, request);
     if (!main) return;
     setPast((p) => [...p, before]);
     setFuture([]);
@@ -289,17 +320,23 @@ export function useEditor() {
     }
   }
 
-  /** "Rodar um revisor…": o anti-IA pede sugestão; os outros reescrevem o 1º parágrafo da seção (o hook, na seção 1). */
+  /** "Rodar um revisor…": o anti-IA pede sugestão; o de hooks reescreve o 1º parágrafo da abertura. */
   function runReviewer(kind: string) {
     if (kind === "fala") return void speak();
     if (kind === "anti-ia") {
+      if (!flagged[0]) {
+        const none = "Nenhum vício de IA encontrado";
+        setBusy(none);
+        window.setTimeout(() => setBusy((b) => (b === none ? null : b)), 5000);
+        return;
+      }
       scrollTo("anti-ia");
-      if (flagged[0]) void suggest();
+      void suggest();
       return;
     }
     const r = reviewers[kind];
     if (!r) return;
-    const n = kind === "hook" ? 1 : activeSection;
+    const n = 1;
     const start = doc.blocks.findIndex((b) => b.kind === "section" && b.n === n);
     const target = doc.blocks.slice(start + 1).find((b) => b.kind === "p" || b.kind === "diff");
     if (!target) return;
@@ -309,7 +346,11 @@ export function useEditor() {
 
   function scrollTo(target: "anti-ia" | "comentarios") {
     setTab("roteiro");
-    requestAnimationFrame(() => document.getElementById(`sc-m-${target}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+    requestAnimationFrame(() => {
+      const card = document.getElementById(`sc-m-${target}`);
+      card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      card?.animate([{ backgroundColor: "var(--evidence-tint)" }, { backgroundColor: "var(--evidence-tint)", offset: 0.4 }, {}], 1600); // mostra qual é, mesmo já à vista
+    });
     if (target === "anti-ia") {
       requestAnimationFrame(() => document.querySelector(`[data-block="${flagged[0]?.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
     }
@@ -319,15 +360,46 @@ export function useEditor() {
     setActiveSection(n);
     setTab("roteiro");
     requestAnimationFrame(() => document.querySelector(`[data-block="s${n}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => glow(n));
+  }
+
+  /** Volta ao roteiro num parágrafo e o acende por um instante. */
+  function showBlock(id: string) {
+    setTab("roteiro");
+    window.setTimeout(() => {
+      const el = textElement(id);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.animate([{ backgroundColor: "var(--evidence-tint)" }, { backgroundColor: "var(--evidence-tint)", offset: 0.6 }, {}], 2000);
+    }, 60);
+  }
+
+  /** Marca a seção inteira, para comentar ou pedir mudança nela toda. */
+  function pickSection(n: number) {
+    const start = doc.blocks.findIndex((b) => b.kind === "section" && b.n === n) + 1;
+    const end = doc.blocks.findIndex((b, i) => i >= start && b.kind === "section");
+    pick(doc.blocks.slice(start, end < 0 ? undefined : end).map((b) => b.id));
+  }
+
+  /** Um parágrafo só vira a seleção comum do texto. */
+  function pick(ids: string[]) {
+    const free = ids.filter((id) => working[id] !== "");
+    setMarked(free.length > 1 ? free : []);
+    if (free.length) setBarAt(null);
+    const only = free.length === 1 && textElement(free[0]);
+    if (only) document.getSelection()?.selectAllChildren(only);
   }
 
   /** "Comentar": abre a caixa sob o parágrafo e guarda a parte marcada. */
   function addComment() {
+    if (picked.length) {
+      setComposing((c) => ({ blockId: picked[picked.length - 1], ids: picked, quote: nameOf(picked), range: null, text: c?.text ?? "" }));
+      setMarked([]);
+      return;
+    }
     if (!barAt) return;
     const text = textOf(barAt);
     if (!text) return;
-    const root = document.querySelector<HTMLElement>(`[data-block="${barAt}"]`);
-    const el = root?.querySelector<HTMLElement>(".sc-added p") ?? root?.querySelector<HTMLElement>(".sc-p");
+    const el = textElement(barAt);
     const sel = document.getSelection();
     let range: Range | null = null;
     if (el) {
@@ -349,8 +421,13 @@ export function useEditor() {
     const text = composing?.text.trim();
     if (!composing || !text) return;
     if (composing.blockId === null) return void judge(text);
-    const { blockId, quote } = composing;
+    const { blockId, quote, ids } = composing;
     const id = `c${Date.now()}`;
+    if (ids) {
+      setComments((c) => [...c, { id, text, quote, blockId: ids[0] }]);
+      setComposing(null);
+      return void reviseMany(ids, text, "Mudado pelo seu comentário", id);
+    }
     const whole = quote === textOf(blockId)?.trim();
     setComments((c) => [...c, { id, text, quote, blockId }]);
     setComposing(null);
@@ -373,11 +450,13 @@ export function useEditor() {
     opened.current++;
     setWorking({});
     // Roteiros de antes de 2026-12-24 tinham indicações de tela no meio da fala.
-    setDoc({ ...next, blocks: spokenOnly(next.blocks) });
+    // Os de antes de 2026-12-28 repetiam palavra demais no modo Falado.
+    setDoc({ ...next, blocks: next.real ? calmer(spokenOnly(next.blocks)) : spokenOnly(next.blocks) });
     setPast([]);
     setFuture([]);
     setComments(list);
     setComposing(null);
+    setMarked([]);
     setSuggestion("");
     setBusy(null);
     setActiveSection(1);
@@ -410,6 +489,7 @@ export function useEditor() {
     setFuture([]);
     setComments(startComments);
     setComposing(null);
+    setMarked([]);
     setSuggestion(antiAi.suggestion);
     setActiveSection(1);
     setTab("roteiro");
@@ -419,10 +499,11 @@ export function useEditor() {
   return {
     doc, comments, openComments, suggestion, setSuggestion, activeSection, tab, setTab, barAt, setBarAt,
     flagged, busy, overall, working, dismiss: (id: string) => mark(id, null), load, revise, another, suggest, timing: timed(doc.sections, doc.blocks), antiAiCount: flagged.length, canUndo: past.length > 0, canRedo: future.length > 0,
-    undo, redo, setText, decide, decideVersion, resolveAntiAi, scrollTo, runReviewer, goToSection, addComment, sendComment, composing,
+    undo, redo, setText, decide, decideVersion, resolveAntiAi, scrollTo, runReviewer, goToSection, addComment, sendComment, composing, picked, pick, setMarked, pickSection, reviseMany,
     commentAll: () => {
       setTab("roteiro");
       setBarAt(null);
+      setMarked([]);
       setBusy(null);
       setComposing((c) => ({ blockId: null, quote: "", range: null, text: c?.text ?? "" }));
     },
@@ -430,51 +511,235 @@ export function useEditor() {
     cancelComment: () => setComposing(null),
     removeComment: (id: string) => setComments((c) => c.filter((x) => x.id !== id)),
     reset, other, swap, keep,
+    findings: (project.current?.research as { findings?: Finding[] } | undefined)?.findings ?? [],
+    showBlock,
+    /** Fontes numeradas da pesquisa do projeto. */
+    cited: (project.current?.research as { cited?: Cited[] } | undefined)?.cited ?? [],
   };
+}
+
+/** O texto de um parágrafo na tela; num antes e depois, o novo. */
+function textElement(id: string): HTMLElement | null {
+  const inPart = document.querySelector<HTMLElement>(`[data-para="${id}"]`);
+  if (inPart) return inPart;
+  const root = document.querySelector<HTMLElement>(`[data-block="${id}"]`);
+  return root?.querySelector<HTMLElement>(".sc-added p") ?? root?.querySelector<HTMLElement>(".sc-p") ?? null;
+}
+
+/** Tira o cursor e a seleção do texto. */
+function leaveText() {
+  const active = document.activeElement as HTMLElement | null;
+  if (active?.classList.contains("sc-p")) active.blur();
+  document.getSelection()?.removeAllRanges();
+}
+
+/** Luz rápida sobre a seção escolhida no painel: mostra onde ela está mesmo quando o texto não tem mais para onde rolar. */
+function glow(n: number) {
+  const head = document.querySelector<HTMLElement>(`[data-block="s${n}"]`);
+  const doc = head?.parentElement;
+  if (!head || !doc) return;
+  let last: Element = head;
+  for (let e = head.nextElementSibling; e && !e.classList.contains("sc-sec"); e = e.nextElementSibling) if (e.matches("[data-block], [data-version]")) last = e;
+  doc.querySelectorAll(".sc-glow").forEach((e) => e.remove());
+  const light = document.createElement("div");
+  light.className = "sc-glow";
+  light.style.top = `${head.offsetTop - 4}px`;
+  light.style.height = `${(last as HTMLElement).offsetTop + (last as HTMLElement).offsetHeight - head.offsetTop + 12}px`;
+  light.addEventListener("animationend", () => light.remove());
+  doc.append(light);
 }
 
 export type EditorState = ReturnType<typeof useEditor>;
 
-type Props = { s: EditorState; writing: { stage: WriteStage; startedAt: number } | null; onCancel: () => void; target: string; title: string; error: string | null; /** "Escrever de novo". */ onRewrite: () => void; /** Troca a versão na tela. */ onSwap: () => void; onExport: () => void };
+type Props = { s: EditorState; writing: Pick<Job, "stage" | "stageAt" | "usual"> | null; onCancel: () => void; target: string; title: string; error: string | null; /** "Escrever de novo", já confirmado: começa com a duração atual. */ onRewrite: () => void; /** Abre "Antes de escrever" para trocar a duração. */ onDuration: () => void; /** Troca a versão na tela. */ onSwap: () => void; onExport: () => void };
 
 /** "Projeto / Editor de roteiro" (OE2FI / AahCA). */
-export function Editor({ s, writing, onCancel, target, error, onExport: exported, onRewrite, onSwap, title }: Props) {
+export function Editor({ s, writing, onCancel, target, error, onExport: exported, onRewrite, onDuration, onSwap, title }: Props) {
   const onExport = (kind: ExportKind) => {
     exportDoc(kind, title, s.doc);
     exported();
   };
   const docRef = useRef<HTMLDivElement>(null);
   const { setBarAt } = s;
+  const sRef = useRef(s);
+  sRef.current = s;
+
+  /** Quando a janela voltou: o clique que a traz de volta não desmarca o texto. */
+  const returned = useRef(-1000);
+  const returning = () => performance.now() - returned.current < 300;
 
   // Ao selecionar um trecho do documento, a barra de ações aparece acima do bloco selecionado.
   useEffect(() => {
+    // Minimizar ou trocar de janela pode apagar a seleção, na saída ou só na volta. Ela só deixa de valer por um
+    // clique ou uma tecla do criador; perdida de outro jeito, é refeita na volta, com a barra.
+    let last: Range | null = null;
+    let timers: number[] = [];
+    const restore = () => {
+      const sel = document.getSelection();
+      // Vários parágrafos marcados: nenhum deles está em edição, e a sobra da seleção comum não volta.
+      if (sRef.current.picked.length) {
+        last = null;
+        leaveText();
+        return;
+      }
+      if (!last || last.collapsed || !sel?.isCollapsed || !docRef.current?.contains(last.commonAncestorContainer)) return;
+      const range = last.cloneRange();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    };
+    const back = () => {
+      returned.current = performance.now();
+      timers.forEach(window.clearTimeout);
+      timers = [0, 80, 250].map((ms) => window.setTimeout(restore, ms)); // a janela às vezes mexe no foco depois de voltar
+    };
+    // Cursor devolvido a um parágrafo com vários marcados: sai, senão uma tecla mudaria o texto sem aviso.
+    const refocus = () => {
+      if (sRef.current.picked.length) leaveText();
+    };
+    const drop = (e: Event) => {
+      if (e instanceof KeyboardEvent ? /^(Control|Shift|Alt|Meta|Tab)$/.test(e.key) || e.altKey || e.metaKey || (e.ctrlKey && e.key.toLowerCase() === "c") : returning() || (e.target as Element).closest?.(".titlebar")) return;
+      last = null;
+    };
     function onSelection() {
       const sel = document.getSelection();
       const root = docRef.current;
-      if (!sel || !root || !sel.anchorNode || !root.contains(sel.anchorNode)) return;
+      if (!sel || !root || !document.hasFocus()) return;
+      // Sem seleção no texto não há barra.
+      if (!sel.anchorNode || !root.contains(sel.anchorNode)) return setBarAt(null);
+      // Com vários parágrafos marcados, a seleção que sobra do arrasto não conta: a barra é uma só.
+      if (sRef.current.picked.length) {
+        if (!sel.isCollapsed) sel.removeAllRanges();
+        return setBarAt(null);
+      }
       const el = (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode.parentElement)?.closest<HTMLElement>("[data-block]");
-      if (sel.isCollapsed || !el) setBarAt(null);
-      else setBarAt(el.dataset.block ?? null);
+      if (sel.isCollapsed || !el || el.classList.contains("sc-part")) return setBarAt(null);
+      last = sel.getRangeAt(0).cloneRange();
+      setBarAt(el.dataset.block ?? null);
     }
     document.addEventListener("selectionchange", onSelection);
-    return () => document.removeEventListener("selectionchange", onSelection);
+    window.addEventListener("focus", back);
+    window.addEventListener("focusin", refocus);
+    window.addEventListener("pointerdown", drop, true);
+    window.addEventListener("keydown", drop, true);
+    return () => {
+      timers.forEach(window.clearTimeout);
+      document.removeEventListener("selectionchange", onSelection);
+      window.removeEventListener("focus", back);
+      window.removeEventListener("focusin", refocus);
+      window.removeEventListener("pointerdown", drop, true);
+      window.removeEventListener("keydown", drop, true);
+    };
   }, [setBarAt]);
 
   // O foco vai para a caixa do comentário, e a seleção some: o trecho segue aceso por um destaque próprio.
-  const marked = s.composing?.range;
+  // O mesmo destaque acende os parágrafos marcados juntos, que o navegador não deixa selecionar de uma vez.
+  const range = s.composing?.range;
+  const lit = (s.composing?.ids ?? s.picked).join(" ");
   useEffect(() => {
-    if (!marked || !("highlights" in CSS)) return;
-    CSS.highlights.set("sc-comentando", new Highlight(marked));
+    if ((!range && !lit) || !("highlights" in CSS)) return;
+    const ranges = range ? [range] : lit.split(" ").flatMap((id) => {
+      const el = textElement(id);
+      if (!el) return [];
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return [r];
+    });
+    CSS.highlights.set("sc-comentando", new Highlight(...ranges));
     return () => void CSS.highlights.delete("sc-comentando");
-  }, [marked]);
+  }, [range, lit, s.doc.blocks]);
+
+  // Arrastar de um parágrafo a outro marca os parágrafos inteiros; dentro de um só, vale a seleção comum.
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    let from: string | null = null;
+    let to: string | null = null;
+    let y = 0;
+    let timer = 0;
+    const paragraphs = () => [...(docRef.current?.querySelectorAll<HTMLElement>("[data-block]:not(.sc-sec)") ?? [])];
+    const under = () => paragraphs().find((e) => {
+      const r = e.getBoundingClientRect();
+      return y >= r.top && y <= r.bottom;
+    })?.dataset.block ?? null;
+    const extend = () => {
+      const now = under() ?? to;
+      if (!from || !now || (now === to && timer) || (now === from && !timer)) return;
+      to = now;
+      if (!timer) {
+        setDragging(true);
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        timer = window.setInterval(roll, 16);
+      }
+      // Um bloco de vários parágrafos entra inteiro.
+      const ids = paragraphs().flatMap((e) => partOf(sRef.current.doc.blocks, e.dataset.block!).concat(e.dataset.block!).filter((id, i, all) => all.indexOf(id) === i));
+      const ends = [from, to].flatMap((id) => [id, ...partOf(sRef.current.doc.blocks, id)]).map((id) => ids.indexOf(id));
+      const [a, b] = [Math.min(...ends), Math.max(...ends)];
+      sRef.current.setMarked(ids.slice(a, b + 1));
+    };
+    // Perto da borda, o texto rola sozinho.
+    const roll = () => {
+      document.getSelection()?.removeAllRanges();
+      const doc = docRef.current;
+      const box = doc && (doc.scrollHeight > doc.clientHeight && getComputedStyle(doc).overflowY !== "visible" ? doc : doc.parentElement);
+      if (!box) return;
+      const r = box.getBoundingClientRect();
+      const push = y < r.top + 40 ? y - r.top - 40 : y > r.bottom - 40 ? y - r.bottom + 40 : 0;
+      if (!push) return;
+      box.scrollTop += Math.max(-16, Math.min(16, push / 3));
+      extend();
+    };
+    const down = (e: PointerEvent) => {
+      const at = e.target as HTMLElement;
+      const doc = docRef.current;
+      if (e.button !== 0 || returning() || at.closest?.(".sc-float, .titlebar") || (at === doc && e.offsetX >= doc.clientWidth)) return; // barra do trecho, barra da janela e barra de rolagem
+      sRef.current.setMarked([]);
+      y = e.clientY;
+      from = to = doc?.contains(at) && !at.closest("button") ? under() : null;
+    };
+    const move = (e: PointerEvent) => {
+      if (!from) return;
+      if (!(e.buttons & 1)) return up();
+      y = e.clientY;
+      extend();
+    };
+    const up = () => {
+      const [a, b, live] = [from, to, timer];
+      from = to = null;
+      timer = 0;
+      if (!live) return;
+      window.clearInterval(live);
+      document.getSelection()?.removeAllRanges();
+      setDragging(false);
+      leaveText();
+      sRef.current.setBarAt(null); // o começo do arrasto ainda era uma seleção comum
+      if (a && a === b) sRef.current.pick([a]);
+    };
+    const copy = (e: ClipboardEvent) => {
+      const { picked, doc } = sRef.current;
+      if (!picked.length || !document.getSelection()?.isCollapsed) return;
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", narration(doc.blocks.filter((b) => picked.includes(b.id))));
+    };
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    document.addEventListener("copy", copy);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      document.removeEventListener("copy", copy);
+    };
+  }, []);
 
   // Atalhos do editor (Ajustes › Atalhos): comentar o trecho, aceitar/rejeitar a sugestão, desfazer/refazer.
-  const sRef = useRef(s);
-  sRef.current = s;
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const st = sRef.current;
-      if (hit(e, "comentar") && st.barAt) {
+      if (e.key === "Escape" && st.picked.length) return st.setMarked([]);
+      if (hit(e, "comentar") && (st.barAt || st.picked.length)) {
         e.preventDefault();
         st.addComment();
         return;
@@ -506,6 +771,7 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
     if (!version.length) setOld(false);
   }, [version.length]);
 
+  const rewriteOff = !!writing || !!s.overall || !!s.other || Object.values(s.working).includes("");
   return (
     <main className="main sc-main">
       <div className="sc-top">
@@ -524,7 +790,13 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
         <span className="sc-spacer" />
         <span className="sc-duration">
           <Timer />
-          <span>{target}</span>
+          {s.doc.real && !rewriteOff ? (
+            <button type="button" className="sc-target" title="Mudar a duração e escrever de novo" onClick={onDuration}>
+              {target}
+            </button>
+          ) : (
+            <span>{target}</span>
+          )}
           {!writing && (
             <>
               <span className="sep">·</span>
@@ -542,25 +814,16 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
           Comentar
         </Button>
         {s.doc.real && (
-          <Button
-            size="create"
-            className="sc-copy"
-            icon={<PenLine />}
-            disabled={!!writing || !!s.overall || !!s.other || Object.values(s.working).includes("")}
-            title={s.other ? "Escolha primeiro com qual das duas versões ficar" : "Outro roteiro do zero, com o mesmo briefing e a mesma pesquisa. O atual fica guardado para comparar"}
-            onClick={onRewrite}
-          >
-            Escrever de novo
-          </Button>
+          <RewriteButton disabled={rewriteOff} choosing={!!s.other} onRewrite={onRewrite} />
         )}
         <CopyButton blocks={blocks} disabled={!!writing} />
         <ExportButton s={s} disabled={!!writing} onExport={onExport} />
       </div>
 
       <div className="sc-editor-cols">
-        <div className="sc-doc" ref={docRef} aria-busy={!!writing}>
+        <div className={`sc-doc${dragging ? " picking" : ""}${s.picked.length || s.composing?.ids ? " several" : ""}`} ref={docRef} aria-busy={!!writing}>
           {writing ? (
-            <Writing stage={writing.stage} onCancel={onCancel} />
+            <Writing job={writing} onCancel={onCancel} />
           ) : s.overall ? (
             <Loading title={s.overall.title}>{s.overall.detail}</Loading>
           ) : error ? (
@@ -571,7 +834,7 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
               </Button>
             </div>
           ) : s.tab === "fontes" ? (
-            <SourcesList blocks={blocks} />
+            <SourcesList s={s} />
           ) : (
             <>
             {s.composing?.blockId === null && <Composer whole error={s.busy} text={s.composing.text} onText={s.writeComment} onSend={s.sendComment} onCancel={s.cancelComment} />}
@@ -586,19 +849,24 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
                 onKeep={() => s.decideVersion(!old)}
               />
             )}
-            {blocks.map((b) => b.kind === "diff" && version.includes(b.id) ? (
-              <VersionBlock key={b.id} text={old ? b.removed : b.added} source={b.source} id={b.id} />
+            {blocks.map((b, i) => b.kind === "diff" && version.includes(b.id) ? (
+              <VersionBlock key={b.id} text={old ? b.removed : b.added} id={b.id} />
             ) : (
               <Fragment key={b.id}>
                 {b.kind !== "section" &&
-                  (b.id in s.working ? (
-                    <WorkingNote error={s.working[b.id]} onClose={() => s.dismiss(b.id)} />
+                  (b.id in s.working && !(s.working[b.id] && s.picked[0] === b.id) ? (
+                    // Vários parágrafos no mesmo pedido: um aviso só, no primeiro.
+                    (s.working[b.id] || s.working[blocks[i - 1]?.id] !== "") && (
+                      <WorkingNote part={s.working[blocks[i + 1]?.id] === ""} error={s.working[b.id]} onClose={() => s.dismiss(b.id)} />
+                    )
+                  ) : s.picked[0] === b.id ? (
+                    !dragging && <SelectionBar part opening={/^p1-/.test(b.id)} onComment={s.addComment} onRevise={(a) => void s.reviseMany(s.picked, a.request, a.note)} />
                   ) : (
-                    s.barAt === b.id && <SelectionBar opening={/^p1-/.test(b.id)} onComment={s.addComment} onRevise={(a) => void s.revise(b.id, a.request, a.note)} />
+                    s.barAt === b.id && !s.picked.length && <SelectionBar opening={/^p1-/.test(b.id)} onComment={s.addComment} onRevise={(a) => void s.revise(b.id, a.request, a.note)} />
                   ))}
-                <DocBlock b={b} s={s} />
+                {partOf(blocks, b.id).length ? <PartBlock id={b.id} s={s} /> : <DocBlock b={b} s={s} />}
                 {s.composing?.blockId === b.id && (
-                  <Composer text={s.composing.text} onText={s.writeComment} onSend={s.sendComment} onCancel={s.cancelComment} />
+                  <Composer part={s.composing.ids && s.composing.quote} text={s.composing.text} onText={s.writeComment} onSend={s.sendComment} onCancel={s.cancelComment} />
                 )}
               </Fragment>
             ))}
@@ -664,15 +932,63 @@ function VersionBar({ old, detail, onSwitch, onKeep }: { old: boolean; detail: s
 }
 
 /** Parágrafo da versão em decisão, só para ler. O cortado some. */
-function VersionBlock({ id, text, source }: { id: string; text: string; source?: string }) {
+function VersionBlock({ id, text }: { id: string; text: string }) {
   if (!text.trim()) return null;
   return (
-    <>
-      <div className="sc-block" data-version={id}>
-        <p className="sc-p sc-version-p">{text}</p>
+    <div className="sc-block" data-version={id}>
+      <p className="sc-p sc-version-p">{text}</p>
+    </div>
+  );
+}
+
+/** Vários parágrafos de um pedido só: o texto novo corrido, num bloco, com uma decisão. O primeiro desenha todos. */
+function PartBlock({ id, s }: { id: string; s: EditorState }) {
+  const [old, setOld] = useState(false);
+  const part = partOf(s.doc.blocks, id);
+  if (part[0] !== id) return null;
+  const list = s.doc.blocks.filter((b) => part.includes(b.id));
+  const main = list.find((b): b is Extract<Block, { kind: "diff" }> => b.kind === "diff")!;
+  const outside = linkedTo(s.doc.blocks, list.find((b) => b.kind === "diff" && !b.with)?.id ?? main.id).filter((x) => !part.includes(x));
+  const busy = part.some((x) => s.working[x] === "");
+  return (
+    <div className={busy ? "sc-diff sc-part busy" : "sc-diff sc-part"} data-block={id} inert={busy}>
+      <div className={old ? "sc-removed" : "sc-added"}>
+        <span className="mono sign">{old ? "−" : "+"}</span>
+        <div className="sc-part-text">
+          {list.map((b) => {
+            const text = b.kind === "diff" ? (old ? b.removed : b.added) : b.kind === "p" ? b.text : "";
+            return text.trim() ? <p key={b.id} data-para={b.id}>{text}</p> : null;
+          })}
+          {!old && list.every((b) => b.kind === "diff" && !b.added.trim()) && <p><em>Trecho cortado</em></p>}
+        </div>
       </div>
-      {source && <span className="sc-source">{source}</span>}
-    </>
+      <div className="sc-decision">
+        <Button variant="primary" size="sm" className="sc-b11" icon={<Check />} onClick={() => s.decide(id, true)}>
+          Aceitar
+        </Button>
+        {outside.length > 0 && (
+          <Button size="sm" className="sc-b11" icon={<CheckCheck />} onClick={() => s.decide(id, true, true)}>
+            Aceitar tudo
+          </Button>
+        )}
+        <Button size="sm" className="sc-b11" icon={<RefreshCw />} title="Descarta esta e escreve de outro jeito" onClick={() => s.another(main.id)}>
+          Outra versão
+        </Button>
+        <Button size="sm" className="sc-b11" icon={<X />} title={outside.length ? "Desfaz também os ajustes que dependiam deste trecho" : undefined} onClick={() => s.decide(id, false)}>
+          Rejeitar
+        </Button>
+        <button type="button" className="sc-next" aria-pressed={old} onClick={() => setOld(!old)}>
+          {old ? "Ver o novo" : "Ver como era"}
+        </button>
+        <span className="note">{main.note}</span>
+        {outside.length > 0 && (
+          <button type="button" className="sc-next" onClick={() => document.querySelector(`[data-block="${outside[0]}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            {`${outside.length} ${outside.length === 1 ? "ajuste" : "ajustes"} no resto do texto`}
+            <ArrowDown />
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -682,7 +998,7 @@ function DocBlock({ b, s }: { b: Block; s: EditorState }) {
     return (
       <div className="sc-sec" data-block={b.id}>
         <span className="mono n">{sec.n}</span>
-        <span className="title">{sec.title}</span>
+        <button type="button" className="title" title="Marcar a seção inteira" onClick={() => s.pickSection(sec.n)}>{sec.title}</button>
         <span className="line" />
         <span className="mono time">{sec.time}</span>
       </div>
@@ -691,7 +1007,7 @@ function DocBlock({ b, s }: { b: Block; s: EditorState }) {
   if (b.kind === "diff") {
     const linked = linkedTo(s.doc.blocks, b.id);
     // No principal, leva ao primeiro ajuste; num ajuste, ao seguinte do mesmo grupo.
-    const siblings = b.with ? linkedTo(s.doc.blocks, b.with) : [];
+    const siblings = b.with ? linkedTo(s.doc.blocks, b.with).filter((id) => !partOf(s.doc.blocks, id).length) : [];
     const busy = s.working[b.id] === "";
     const next = linked[0] ?? siblings[siblings.indexOf(b.id) + 1];
     return (
@@ -745,7 +1061,8 @@ function DocBlock({ b, s }: { b: Block; s: EditorState }) {
       <div className={s.flagged.some((f) => f.id === b.id) ? "sc-flagged" : "sc-block"} data-block={b.id}>
         {para}
       </div>
-      {b.source && <span className="sc-source">{b.source}</span>}
+      {/* No roteiro real a fonte fica só na guia Fontes: o número solto no texto não dizia nada. */}
+      {b.source && !s.doc.real && <span className="sc-source">{b.source}</span>}
     </>
   );
 }
@@ -772,8 +1089,8 @@ function Editable({ text, onCommit, className, label, locked }: { text: string; 
   );
 }
 
-/** "Barra do trecho": Comentar · Reescrever · Encurtar · Expandir · Tom · Revisor. Flutua sobre o texto, sem empurrá-lo. */
-function SelectionBar({ opening, onComment, onRevise }: { opening: boolean; onComment: () => void; onRevise: (a: Action) => void }) {
+/** "Barra do trecho": Comentar · Reescrever · Encurtar · Expandir · Revisor. Flutua sobre o texto, sem empurrá-lo. */
+function SelectionBar({ part, opening, onComment, onRevise }: { /** Vários parágrafos: a barra acompanha a rolagem. */ part?: boolean; opening: boolean; onComment: () => void; onRevise: (a: Action) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const keep = (e: React.MouseEvent) => e.preventDefault(); // não perde a seleção ao clicar
   const action = (icon: ReactNode, label: string, request: string) => (
@@ -801,7 +1118,7 @@ function SelectionBar({ opening, onComment, onRevise }: { opening: boolean; onCo
     </span>
   );
   return (
-    <div className="sc-float">
+    <div className={part ? "sc-float part" : "sc-float"}>
       <div className="sc-bar" role="toolbar" aria-label="Ações no trecho" onMouseDown={keep}>
         <Button variant="primary" size="sm" className="sc-w500" icon={<MessageSquarePlus />} onClick={onComment}>
           Comentar
@@ -809,17 +1126,24 @@ function SelectionBar({ opening, onComment, onRevise }: { opening: boolean; onCo
         {action(<PenLine />, "Reescrever", "Reescreva mantendo o sentido.")}
         {action(<Minimize2 />, "Encurtar", "Encurte, mantendo o essencial.")}
         {action(<Maximize2 />, "Expandir", "Expanda com mais desenvolvimento, sem inventar fatos.")}
-        {menu(<SlidersHorizontal />, "Tom", tones)}
-        {menu(<ScanSearch />, "Revisor", reviews(opening))}
+        {/* Fora da abertura só há um revisor: vai direto, sem menu de um item. */}
+        {opening ? (
+          menu(<ScanSearch />, "Revisor", reviews(true))
+        ) : (
+          <button type="button" className="sc-action" title="Tira vícios de escrita de IA do trecho" onClick={() => onRevise(reviews(false)[0])}>
+            <ScanSearch />
+            Anti-IA
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
 /** Aviso no próprio parágrafo, no lugar da barra: reescrevendo, ou por que não deu. */
-function WorkingNote({ error, onClose }: { error: string; onClose: () => void }) {
+function WorkingNote({ part, error, onClose }: { part?: boolean; error: string; onClose: () => void }) {
   return (
-    <div className="sc-float">
+    <div className={part ? "sc-float part" : "sc-float"}>
       <div className="sc-bar sc-working loading-state" role={error ? "alert" : "status"}>
         {error ? <TriangleAlert className="caution" /> : <span className="load-bar" aria-hidden="true" />}
         <span className="text">{error ? `Não deu para reescrever: ${error}` : "Reescrevendo…"}</span>
@@ -834,7 +1158,7 @@ function WorkingNote({ error, onClose }: { error: string; onClose: () => void })
 }
 
 /** Caixa do comentário, logo abaixo do parágrafo; o trecho marcado segue aceso no texto. */
-function Composer({ whole, error, text, onText, onSend, onCancel }: { /** Sobre o roteiro todo: fica no alto do texto, mesmo rolando. */ whole?: boolean; error?: string | null; text: string; onText: (t: string) => void; onSend: () => void; onCancel: () => void }) {
+function Composer({ whole, part, error, text, onText, onSend, onCancel }: { /** Sobre o roteiro todo: fica no alto do texto, mesmo rolando. */ whole?: boolean; /** Vários parágrafos: o nome da parte marcada. */ part?: string; error?: string | null; text: string; onText: (t: string) => void; onSend: () => void; onCancel: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -845,11 +1169,12 @@ function Composer({ whole, error, text, onText, onSend, onCancel }: { /** Sobre 
     <div className={whole ? "sc-float whole" : "sc-float"}>
       <div className="sc-composer" ref={box} role="group" aria-label={whole ? "Comentar o roteiro todo" : "Comentar o trecho"}>
         {whole && <p className="sc-composer-title">Sobre o roteiro todo</p>}
+        {part && <p className="sc-composer-title">{part}</p>}
         <textarea
           ref={field}
           rows={2}
           value={text}
-          placeholder={whole ? "O que você achou? O que quer mudar?" : "O que você quer mudar neste trecho?"}
+          placeholder={whole ? "O que você achou? O que quer mudar?" : part ? "O que você quer mudar nesta parte?" : "O que você quer mudar neste trecho?"}
           aria-label="Seu comentário"
           onChange={(e) => onText(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -902,18 +1227,107 @@ function CommentCard({ c, first, real, onRemove }: { c: Comment; first: boolean;
   );
 }
 
-/** Guia "Fontes": as etiquetas de fonte do roteiro, com o parágrafo que as usa. */
-function SourcesList({ blocks }: { blocks: Block[] }) {
-  const used = blocks.filter((b): b is Extract<Block, { kind: "p" }> => b.kind === "p" && !!b.source);
+/** Guia Fontes: cada fonte com o link, o que a pesquisa tirou dela e onde ela aparece no roteiro. */
+function SourcesList({ s }: { s: EditorState }) {
+  const { blocks } = s.doc;
+  const used = blocks.filter((b): b is Exclude<Block, { kind: "section" }> => b.kind !== "section" && !!b.source);
+  const numbers = (text?: string) => (text ?? "").split(/\D+/);
+  /** Seção em que o parágrafo está. */
+  const sectionOf = (id: string) => {
+    const head = blocks.slice(0, blocks.findIndex((b) => b.id === id)).filter((b) => b.kind === "section").pop();
+    return s.timing.sections.find((x) => head?.kind === "section" && x.n === head.n);
+  };
+  const list = s.cited.map((c) => ({
+    c,
+    said: s.findings.filter((f) => f.state !== "descartar" && numbers(f.sources).includes(c.n)),
+    at: used.filter((b) => numbers(b.source).includes(c.n)),
+  }));
+  const inScript = list.filter((x) => x.at.length);
+  // O que o criador descartou nos Achados não volta aqui.
+  const left = list.filter((x) => !x.at.length && x.said.length);
+  const card = ({ c, said, at }: (typeof list)[number]) => (
+    <section key={c.n} className="sc-source-item">
+      <SourceHead c={c} />
+      {said.length > 0 && (
+        <div className="sc-source-part">
+          <p className="sc-source-label">O que a pesquisa achou nela</p>
+          {said.map((f) => <p key={f.id} className="sc-source-said">{f.text}</p>)}
+        </div>
+      )}
+      {at.length > 0 && (
+        <div className="sc-source-part">
+          <p className="sc-source-label">No roteiro</p>
+          {at.map((b) => {
+            const sec = sectionOf(b.id);
+            return (
+              <button key={b.id} type="button" className="sc-source-use" title="Ver no roteiro" onClick={() => s.showBlock(b.id)}>
+                {sec && <span className="where">{sec.title}<span className="mono">{sec.time}</span></span>}
+                <span className="text">{b.kind === "p" ? b.text : b.added}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+  if (inScript.length || left.length)
+    return (
+      <>
+        {inScript.map(card)}
+        {left.length > 0 && <p className="sc-source-rest">Pesquisadas, fora do roteiro</p>}
+        {left.map(card)}
+      </>
+    );
   return (
     <>
       {used.map((b) => (
         <div key={b.id} className="sc-source-item">
           <span className="sc-source">{b.source}</span>
-          <p className="sc-p">{b.text}</p>
+          <p className="sc-p">{b.kind === "p" ? b.text : b.added}</p>
         </div>
       ))}
     </>
+  );
+}
+
+/** Nome da fonte (abre o link), o site e os botões. */
+function SourceHead({ c }: { c: Cited }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const url = /^https?:\/\//i.test(c.url ?? "") ? c.url! : "";
+  const site = url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+  const name = /^https?:/.test(c.title) ? site.split("/")[0] : c.title;
+  return (
+    <div className="sc-source-head">
+      <div className="sc-source-id">
+        {url ? (
+          <button type="button" className="sc-source-name" title="Abrir no navegador" onClick={() => openLink(url)}>{name}</button>
+        ) : (
+          <span className="sc-source-name">{name}</span>
+        )}
+        <span className="sc-source-site">{[site, c.meta && `achada pelo ${c.meta}`].filter(Boolean).join(" · ")}</span>
+      </div>
+      {url && (
+        <>
+          <Button size="sm" className="sc-b11" icon={<ExternalLink />} onClick={() => openLink(url)}>Abrir</Button>
+          <Button
+            size="sm"
+            className="sc-b11"
+            icon={copied ? <Check /> : <Copy />}
+            onClick={() =>
+              void navigator.clipboard.writeText(url).then(() => {
+                setCopied(true);
+                window.clearTimeout(timer.current);
+                timer.current = window.setTimeout(() => setCopied(false), 2000);
+              })
+            }
+          >
+            {copied ? "Copiado" : "Copiar link"}
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -959,6 +1373,62 @@ function CopyButton({ blocks, disabled }: { blocks: Block[]; disabled: boolean }
     >
       {copied ? "Copiado" : "Copiar"}
     </Button>
+  );
+}
+
+/** "Escrever de novo": o clique abre a confirmação ali mesmo, sem sair do editor. */
+function RewriteButton({ disabled, choosing, onRewrite }: { disabled: boolean; /** Há duas versões à espera de escolha. */ choosing: boolean; onRewrite: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  const shown = open && !disabled;
+  useEffect(() => {
+    if (!shown) return;
+    const outside = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [shown]);
+  return (
+    <span className="sc-framework" ref={box}>
+      <Button
+        size="create"
+        className="sc-copy"
+        icon={<PenLine />}
+        disabled={disabled}
+        aria-expanded={shown}
+        title={choosing ? "Escolha primeiro com qual das duas versões ficar" : undefined}
+        onClick={() => setOpen(!shown)}
+      >
+        Escrever de novo
+      </Button>
+      {shown && (
+        <span className="sc-confirm" role="dialog" aria-label="Confirmar: escrever de novo">
+          <span>Sai outro roteiro do zero, com o mesmo briefing e a mesma pesquisa. O atual fica guardado para você comparar.</span>
+          <span className="sc-confirm-row">
+            <Button size="head" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button
+              variant="primary"
+              size="head"
+              autoFocus
+              onClick={() => {
+                setOpen(false);
+                onRewrite();
+              }}
+            >
+              Confirmar
+            </Button>
+          </span>
+        </span>
+      )}
+    </span>
   );
 }
 

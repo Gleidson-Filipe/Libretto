@@ -175,7 +175,7 @@ export function referenceBlock(studies: Study[]): string {
   const live = studies.filter((s) => s.delivery !== "lido");
   const read = studies.length - live.length;
   const line = (s: Study, i: number) =>
-    `Vídeo ${i + 1} (${s.delivery}${s.marks === null ? "" : `, ${s.marks.toFixed(1)} marcas de fala a cada 100 palavras`}${s.spacing == null ? "" : `, ${evenness(s.spacing)}`}): caminho: ${s.path.join(" → ")}.` +
+    `Vídeo ${i + 1} (${s.delivery}${s.spacing == null ? "" : `, ${evenness(s.spacing)}`}): caminho: ${s.path.join(" → ")}.` +
     (s.detours.length ? ` Desvios: ${s.detours.join("; ")}.` : "") +
     (s.loose.length ? ` Fora de ordem ou imperfeito: ${s.loose.join("; ")}.` : "") +
     ` Passagens: ${s.joints || "—"}. Fim: ${s.ending || "—"}. Lição: ${s.lesson || "—"}`;

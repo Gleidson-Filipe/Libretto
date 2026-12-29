@@ -213,7 +213,8 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="titlebar" data-tauri-drag-region>
+      {/* Mexer na janela (minimizar, arrastar) não é clicar fora do texto: a seleção fica. */}
+      <header className="titlebar" data-tauri-drag-region onMouseDown={(e) => e.preventDefault()}>
         <span className="brand" data-tauri-drag-region>
           libretto
         </span>

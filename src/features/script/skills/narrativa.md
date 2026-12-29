@@ -8,7 +8,7 @@ Use quando o motor do roteiro for **história**, **desafio** ou **demonstração
 O que McKee ensina: a verdade interior de uma pessoa aparece em drama por meio de pressão e escolha.
 - **Contradição:** a fenda entre a superfície (o que os outros veem) e a verdade (o que aparece sob pressão). A melhor cena é a que expõe essa contradição. Se superfície e verdade são iguais, a pessoa fica plana.
 - **Desejo × necessidade:** o desejo é consciente e externo e move a ação; a necessidade é inconsciente, interna, muitas vezes negada, e move a transformação. Os dois precisam entrar em conflito; se uma ação satisfaz os dois, não há tensão. (Exemplo da fonte: quer a promoção; precisa aprender a largar o controle.)
-- **Escolha sob pressão:** a pessoa só se revela quando é obrigada a escolher e toda opção tem custo. Sete eixos de pressão: lealdade × verdade, indivíduo × grupo, justiça × perdão, regra × compaixão, curto × longo prazo, eu × o outro, razão × emoção. Escolha 2 ou 3 para o vídeo.
+- **Escolha sob pressão:** a pessoa só se revela quando é obrigada a escolher e toda opção tem custo. Sete eixos de pressão: lealdade × verdade, indivíduo × grupo, justiça × perdão, regra × compaixão, curto × longo prazo, eu × o outro, razão × emoção. Escolha os que o material pede.
 - **Cena** (sw-scene-craft): cada cena é uma história em miniatura e vira um valor (positivo → negativo ou o contrário). Anote o valor no começo e no fim; se é o mesmo, pergunte "por que esta cena?": quase sempre é só explicação, e a informação vai para outro lugar. Entre tarde, saia cedo (Hicks); ação no lugar de fala.
 
 ### Mais de McKee (mckee-skill, nuwa)

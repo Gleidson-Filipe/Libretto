@@ -3,16 +3,33 @@
  * o resultado no projeto. Um trabalho por projeto; some se o app fechar.
  */
 import { useSyncExternalStore } from "react";
-import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
-import { writeScript, type WriteStage } from "./api";
+import { listProjects, loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
+import { writeScript, type Took, type WriteStage } from "./api";
 import type { Saved } from "./Editor";
 import type { Setup } from "./Script";
 
-export type Job = { stage: WriteStage; startedAt: number; state: "escrevendo" | "pronto" | "falhou"; error?: string };
+/** `stageAt`: quando a etapa atual começou; `usual`: quanto cada etapa costuma levar, em segundos (a barra de progresso). */
+export type Job = { stage: WriteStage; startedAt: number; stageAt: number; usual: Usual; state: "escrevendo" | "pronto" | "falhou"; error?: string };
 
-const jobs = new Map<string, Job>();
-const cancels = new Map<string, () => void>();
-const listeners = new Set<() => void>();
+export type Usual = Required<Took>;
+/** Medido num Long-form falado de 13 min (2026-12-28); vale até este computador ter os próprios tempos. */
+const USUAL: Usual = { estudo: 15, forma: 119, rascunho: 102, revisao: 62, acabamento: 16, fala: 59 };
+const isSpoken = (p: ProjectDoc) => (p.briefing as { mode?: string } | undefined)?.mode !== "documental";
+
+/** Os tempos do último roteiro do mesmo tipo e modo, já que a IA e o computador mudam de pessoa para pessoa. */
+async function usualTimes(project: ProjectDoc): Promise<Usual> {
+  const took = (p: ProjectDoc) => (p.script as Saved | undefined)?.doc.took;
+  const last = (await listProjects().catch(() => []))
+    .filter((p) => p.kind === project.kind && isSpoken(p) === isSpoken(project) && took(p)?.rascunho)
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const usual = { ...USUAL, ...(last && took(last)) };
+  // O estudo dos vídeos costuma já estar pronto (0 s), mas às vezes roda aqui.
+  return { ...usual, estudo: Math.max(usual.estudo, USUAL.estudo), fala: isSpoken(project) ? Math.max(usual.fala, 1) : 0 };
+}
+
+type Store = { jobs: Map<string, Job>; cancels: Map<string, () => void>; listeners: Set<() => void> };
+/** Na janela, e não no módulo: quando o Vite recarrega o código em desenvolvimento, a escrita em curso continua na tela. */
+const { jobs, cancels, listeners } = ((globalThis as { librettoJobs?: Store }).librettoJobs ??= { jobs: new Map(), cancels: new Map(), listeners: new Set() });
 const set = (id: string, job: Job | null) => {
   if (job) jobs.set(id, job);
   else jobs.delete(id);
@@ -34,10 +51,15 @@ export function startWriting(project: ProjectDoc, setup: Setup) {
   cancels.get(id)?.();
   const task = writeScript(project, setup, (stage) => {
     const job = jobs.get(id);
-    if (cancels.get(id) === task.cancel && job) set(id, { ...job, stage });
+    if (cancels.get(id) === task.cancel && job) set(id, { ...job, stage, stageAt: Date.now() });
   });
   cancels.set(id, task.cancel);
-  set(id, { stage: "estudo", startedAt: Date.now(), state: "escrevendo" });
+  const now = Date.now();
+  set(id, { stage: "estudo", startedAt: now, stageAt: now, usual: { ...USUAL, fala: isSpoken(project) ? USUAL.fala : 0 }, state: "escrevendo" });
+  void usualTimes(project).then((usual) => {
+    const job = jobs.get(id);
+    if (cancels.get(id) === task.cancel && job) set(id, { ...job, usual });
+  });
   // Cancelado ou trocado por outro pedido: o fim deste não vale mais.
   const ours = () => cancels.get(id) === task.cancel;
   task.done
@@ -55,6 +77,20 @@ export function startWriting(project: ProjectDoc, setup: Setup) {
     .catch((e) => {
       if (ours()) set(id, { ...jobs.get(id)!, state: "falhou", error: e instanceof Error ? e.message : String(e) });
     });
+}
+
+const ORDER: WriteStage[] = ["estudo", "forma", "rascunho", "revisao", "acabamento", "fala"];
+
+/**
+ * Quanto já andou (0 a 1). Cada etapa ocupa o tempo que costuma levar; se demorar mais, a barra desacelera e espera:
+ * só passa para o trecho seguinte quando a etapa termina de verdade.
+ */
+export function progressOf({ stage, stageAt, usual }: Pick<Job, "stage" | "stageAt" | "usual">, now = Date.now()): number {
+  const total = ORDER.reduce((n, s) => n + usual[s], 0);
+  const before = ORDER.slice(0, ORDER.indexOf(stage)).reduce((n, s) => n + usual[s], 0);
+  const x = Math.max(0, now - stageAt) / 1000 / Math.max(usual[stage], 1);
+  const share = x < 0.8 ? x : 1 - 0.2 * Math.exp(-(x - 0.8) / 0.2);
+  return (before + share * usual[stage]) / total;
 }
 
 /** Cancela (se ainda escreve) e esquece o trabalho. */

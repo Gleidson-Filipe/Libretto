@@ -11,7 +11,7 @@ O tema é do criador; o trabalho é achar a forma mais clara, honesta e interess
 ## Fluxo
 1. **Preservar.** Separe o que não muda (tema, título, fatos, pedidos e visão do criador no briefing), o que dá para adaptar (ordem, exemplos, duração) e o que não pode ser inventado (números, resultados, experiências pessoais).
 2. **Contrato.** Escolha o nível mais forte que o vídeo consegue cumprir: clareza, decisão, ação, economia, controle ou nova perspectiva. Frase de trabalho: "A pessoa entra com ___ e termina entendendo, decidindo ou conseguindo ___."
-3. **Verificar o que sustenta a promessa.** Use só a pesquisa e o briefing. Falta de prova bloqueia a frase, não o vídeo: qualifique, transforme em condicional ou corte. O que falta fica marcado `[VERIFICAR: afirmação]`.
+3. **Verificar o que sustenta a promessa.** Use só a pesquisa e o briefing. Falta de prova bloqueia a frase, não o vídeo: qualifique, transforme em condicional ou corte. Nunca deixe marcador ou lacuna no texto: ele vai direto para a voz.
 4. **Criar a forma deste vídeo** a partir do material e desenhar o **mapa de blocos** como escada (abaixo).
 5. **Escrever os blocos.** Primeiro a lógica, depois a fala.
 6. **Escrever a abertura por último** (ver skill da abertura): ela promete o que o vídeo entrega; escrita antes, promete o que você acha que vai entregar.
@@ -73,7 +73,7 @@ Só o que vai ser falado entre as marcações de seção: sem "hook:", "virada:"
 2. O hook abre uma tensão que o espectador não tinha quando clicou (não só confirma o clique).
 3. Nos primeiros 30 segundos dá para entender aonde o vídeo vai (promessa contada em número é só um dos jeitos).
 4. O primeiro pagamento chega dentro do primeiro minuto.
-5. Nenhum número, resultado, teste ou história pessoal inventado; o que falta está `[VERIFICAR]`.
+5. Nenhum número, resultado, teste ou história pessoal inventado, e nenhum colchete ou lacuna para preencher.
 6. Cada bloco depende do anterior.
 7. O final integra e completa a promessa do título, que já começou a ser paga antes do meio.
 8. Postos lado a lado, os blocos não fazem todos o mesmo caminho por dentro.

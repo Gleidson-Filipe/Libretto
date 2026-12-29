@@ -6,7 +6,7 @@ import { AiError } from "../../components/AiError";
 import { Editor, reviewers, useEditor, type EditorState } from "./Editor";
 import { Choice, type Option } from "../../components/Choice";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
-import { clearJob, startWriting, useJob } from "./jobs";
+import { clearJob, startWriting, useJob, type Job } from "./jobs";
 import type { Saved } from "./Editor";
 import { doneSteps, type DurationMode } from "./data";
 import "./script.css";
@@ -20,6 +20,9 @@ export type Setup = {
 
 const kindLabel = { long: "Long-form", short: "Short", guia: "Guia" } as const;
 
+/** Só para o exemplo do pen: a barra parada no meio. */
+const DEMO: Pick<Job, "stage" | "stageAt" | "usual"> = { stage: "rascunho", stageAt: 0, usual: { estudo: 0, forma: 1, rascunho: 1, revisao: 1, acabamento: 0, fala: 0 } };
+
 /** Etapa Roteiro: "Antes de escrever" → Editor (com o loading dentro do editor). */
 export default function Script(props: ScreenProps) {
   const { panelOpen, project, go, ver } = props;
@@ -29,7 +32,7 @@ export default function Script(props: ScreenProps) {
   const [demo, setDemo] = useState<number | null>(null);
   const job = useJob(project.id);
   const error = job?.state === "falhou" ? (job.error ?? "") : null;
-  const writing = job?.state === "escrevendo" ? { stage: job.stage, startedAt: job.startedAt } : demo ? { stage: "rascunho" as const, startedAt: demo } : null;
+  const writing = job?.state === "escrevendo" ? job : demo ? DEMO : null;
   const [setup, setSetup] = useState<Setup>({ mode: "tempo", target: startEditor ? 9 : 3, kept: [] });
   const [saved, setSaved] = useState<ProjectDoc | null>(null);
   const editor = useEditor();
@@ -164,7 +167,8 @@ export default function Script(props: ScreenProps) {
           error={error}
           title={project.title}
           onCancel={cancel}
-          onRewrite={() => setView("antes")}
+          onRewrite={() => void write()}
+          onDuration={() => setView("antes")}
           onSwap={swap}
           onExport={() => saved && void patchProject(saved.id, { done: true })}
           target={setup.mode === "tempo" ? `alvo ${setup.target} min` : "livre"}
@@ -199,22 +203,23 @@ function EditorPanel({ s }: { s: EditorState }) {
       </div>
 
       <div className="sc-group">
-        <p className="sc-group-head">Pendências dos revisores</p>
-        <button type="button" className="sc-row rev" onClick={() => s.scrollTo("anti-ia")}>
+        {/* Cada linha só existe quando há o que ver: sem pendência, o clique não levava a nada. */}
+        <p className="sc-group-head">{s.antiAiCount || s.openComments.length || !s.doc.real ? "Pendências dos revisores" : "Revisores"}</p>
+        {(s.antiAiCount > 0 || !s.doc.real) && <button type="button" className="sc-row rev" onClick={() => s.scrollTo("anti-ia")}>
           <Sparkles />
           <span className="label">Revisor anti-IA</span>
           {s.antiAiCount > 0 && <span className="mono c caution">{s.antiAiCount}</span>}
-        </button>
-        <button type="button" className="sc-row rev" onClick={() => s.goToSection(1)}>
+        </button>}
+        {!s.doc.real && <button type="button" className="sc-row rev" onClick={() => s.goToSection(1)}>
           <Anchor />
           <span className="label">Revisor de hooks</span>
-          {!s.doc.real && <span className="mono c">1</span>}
-        </button>
-        <button type="button" className="sc-row rev" onClick={() => s.scrollTo("comentarios")}>
+          <span className="mono c">1</span>
+        </button>}
+        {(s.openComments.length > 0 || !s.doc.real) && <button type="button" className="sc-row rev" onClick={() => s.scrollTo("comentarios")}>
           <MessageSquare />
           <span className="label">Seus comentários</span>
           <span className="mono c">{s.openComments.length}</span>
-        </button>
+        </button>}
         <Choice
           className="sc-row run"
           label="Rodar um revisor"

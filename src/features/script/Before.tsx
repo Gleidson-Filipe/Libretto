@@ -5,7 +5,7 @@ import { Pill } from "../../components/Pill";
 import { baseItems, minCoherent, targets, type DurationMode } from "./data";
 import type { Setup } from "./Script";
 import type { ProjectDoc } from "../../lib/projectDoc";
-import { briefingForAi, type BriefingDoc } from "../briefing/api";
+import { visionSummary, type BriefingDoc } from "../briefing/api";
 import { studyGroup, type GroupStudy } from "./reference";
 
 type Props = {
@@ -22,11 +22,10 @@ type Props = {
 /** "O que o roteirista vai usar", a partir do que está gravado no projeto. */
 function realItems(p: ProjectDoc) {
   const b = p.briefing as BriefingDoc | undefined;
-  const lived = briefingForAi(b).experiences?.length ?? 0;
   const research = p.research as { findings?: unknown[] } | undefined;
   return [
     { label: "Briefing", value: b ? `${b.ideia.synth} ${b.argumentos.length} argumentos.` : "ainda não escrito" },
-    { label: "Sua visão", value: b && (b.opinion || lived) ? `${b.opinion ? "Opinião" : "Sem opinião"} + ${lived} experiências` : "sem opinião: narração de documentário" },
+    { label: "Sua visão", value: visionSummary(b).text || "sem opinião: narração de documentário" },
     { label: "Achados", value: research?.findings ? `${research.findings.length} achados` : "sem pesquisa" },
     { label: "Modo de escrita", value: b?.mode === "documental" ? "Documental (do briefing)" : "Falado, para voz de IA (do briefing)" },
     { label: "Estrutura", value: "Criada para este vídeo, diferente da dos seus últimos roteiros" },

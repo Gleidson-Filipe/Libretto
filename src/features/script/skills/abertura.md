@@ -20,7 +20,7 @@ Confirmar o clique que o título prometeu, abrir uma pergunta que o espectador n
 ## Escreva cinco aberturas por caminhos diferentes e fique com as duas melhores (yt-script)
 Decisão do Libretto (2026-12-23): a lista é repertório, não molde. Parta do que só este material tem; se a abertura couber em outro vídeo trocando duas palavras, descarte. Não repita o caminho dos últimos roteiros.
 Cada caminho: forma → quando falha.
-1. **Estatística:** número que o espectador não sabia, dito seco, depois a consequência. → Morre se o número for vago ou sem fonte (só use número da pesquisa).
+1. **Estatística:** número que o espectador não sabia, dito seco, depois a consequência. → Morre se o número for vago ou sem fonte (só use número da pesquisa), ou se depois dele vierem ressalvas e outro estudo antes de a pessoa se ver na história.
 2. **Resultado de outro:** o resultado de alguém nomeado, depois o mecanismo. → Não invente o número; sem nome, use outra fórmula.
 3. **O erro:** nomeie o erro que o espectador provavelmente comete agora. → Só funciona se o erro for comum e verificável em um segundo.
 4. **Inversão:** a dica aceita, depois rejeitada. → Precisa de evidência nos 15 s seguintes, senão é contrário por esporte.
@@ -42,14 +42,29 @@ Cada caminho: forma → quando falha.
 20. **O prazo:** algo muda numa data. → Só com data real e verificável.
 21. **Fala direta:** nomeie o espectador exato nas seis primeiras palavras. → Estreito vence amplo.
 
+**Teste do ouvido** (Libretto, 2026-12-28; vale para qualquer caminho). Diga a abertura em voz alta para um amigo que só leu o título:
+- Ele entende na primeira vez, sem perguntar "quem?" ou "do que você está falando?". Nada de pronome ou "those men" / "esses homens" sem a pessoa ter aparecido antes.
+- Soa como começo. Tape o resto do roteiro: se a frase parece continuação de algo dito antes ("So…", "And…", "Então…", "those", "that study"), foi puxada do meio.
+- Ele se vê ali, ou vê algo acontecendo. Resultado de estudo com método, grupo e percentual é prova, e prova vem depois que ele já se importa. Número abre só se for sobre a vida dele e couber numa frase simples.
+- É uma frase que alguém diria. "There's one number that changes how you see…" / "existe um número que muda como você vê…" anuncia que algo interessante vem aí, em vez de dizer a coisa.
+- Tem a ver com o motivo do clique: quem clicou para parar de perder tempo não clicou por estatística de salário.
+Reprovou em um, troque a abertura inteira.
+
+**Sem encenação** (Libretto, 2026-12-28, correção do criador). A abertura é o criador falando com a pessoa sobre o problema dela, e a ideia do vídeo é dita com as palavras que ele usaria. Reprova:
+- personagem inventado que observa, julga ou comenta a vida de quem assiste;
+- o assunto ou a profissão do título transformados em pessoa, objeto, compra, conta a pagar, loja ou máquina. Se o título fala em pensar como alguém, a abertura diz o que essa pessoa pensa de diferente, sem pôr essa pessoa em cena;
+- metáfora que a pessoa precisa traduzir para saber do que o vídeo trata;
+- horário, quarto e cenário arrumados como cena de filme.
+Uma situação que a pessoa vive pode abrir, dita de forma direta e em poucas palavras. O que prende é a ideia: algo em que ela acredita e que o vídeo contraria, ou o motivo, que ela não conhecia, de uma coisa que vive acontecendo com ela. Também sem gaguejo nem palavra repetida: é a primeira frase que ela ouve.
+
 Filtre: corte o hook genérico (serviria para qualquer vídeo), o que promete mais do que o roteiro entrega e o que demora a chegar à tensão. Pontuar hooks separa os claramente fracos, mas quase não distingue sucesso de fracasso: use como filtro, não como previsão.
 
 ## Quatro movimentos do gancho (roteiro-youtube; não é fórmula)
 1. Estado que já aconteceu: algo em andamento que não dá para ignorar.
 2. A inversão: quem perde é quem achava que estava fazendo certo.
-3. O mecanismo como imagem: uma figura concreta de como a coisa funciona.
-4. A promessa finita, herdando a imagem: quantas etapas, quanto tempo, onde termina.
-Nunca funciona: cena inventada apresentada como real, ou primeira pessoa que não aconteceu. A cena hipotética declarada ("imagine que…") é outra coisa e pode abrir o vídeo.
+3. O mecanismo concreto: como a coisa funciona, dito com algo do dia a dia (no Libretto, sem metáfora; ver "Sem encenação").
+4. A promessa finita: quantas etapas, quanto tempo, onde termina.
+Nunca funciona: cena inventada apresentada como real, ou primeira pessoa que não aconteceu. A cena hipotética declarada ("imagine que…") é outra coisa, mas para abrir tem de passar em "Sem encenação".
 
 ## Quatro tempos do primeiro minuto (referência de ritmo, não roteiro fixo)
 1. 0–5 s: mostre antes de narrar. Nada de vinheta ou "e aí, pessoal".

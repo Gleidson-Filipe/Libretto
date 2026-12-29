@@ -22,20 +22,37 @@ export function applyRevision(blocks: Block[], seen: Block[], id: string, before
   });
 }
 
-/** Mudanças de um pedido sobre o roteiro todo: a primeira é a principal, e as outras se ligam a ela. */
-export function applyWhole(blocks: Block[], seen: Block[], changes: { id: string; text: string }[], note: string): { blocks: Block[]; main?: string } {
+/** Mudanças de um pedido sobre o roteiro todo: a primeira é a principal, e as outras se ligam a ela. `part`: parágrafos que o criador marcou; neles, uma mudança que já esperava decisão é trocada pela nova, e tudo vira um bloco só, com o pedido guardado para "Outra versão". */
+export function applyWhole(blocks: Block[], seen: Block[], changes: { id: string; text: string }[], note: string, part: string[] = [], request?: string): { blocks: Block[]; main?: string } {
   const read = new Map(seen.map((b) => [b.id, spoken(b)]));
   const wanted = new Map(changes.map((c) => [c.id, c.text.trim()]));
-  let main: string | undefined;
+  const changed = (b: Block) => {
+    const text = wanted.get(b.id);
+    return text !== undefined && text !== spoken(b) && read.get(b.id) === spoken(b) && (b.kind === "p" || part.includes(b.id));
+  };
+  // Na parte marcada, o principal é o primeiro parágrafo dela, mesmo que algo antes também mude.
+  let main = blocks.find((b) => part.includes(b.id) && changed(b))?.id;
+  if (main) main = blocks.find((b) => part.includes(b.id) && (b.kind === "diff" || changed(b)))!.id;
   const next = blocks.map((b): Block => {
     const text = wanted.get(b.id);
+    if (main && part.includes(b.id) && (b.kind === "diff" || changed(b))) {
+      const added = changed(b) ? text! : b.kind === "diff" ? b.added : "";
+      return { id: b.id, kind: "diff", removed: b.kind === "diff" ? b.removed : b.kind === "p" ? b.text : "", added, note, source: b.kind === "section" ? undefined : b.source, part, request, with: b.id === main ? undefined : main };
+    }
     // Parágrafo com mudança esperando decisão, ou mexido pelo criador enquanto isso, fica como está.
     if (b.kind !== "p" || text === undefined || text === b.text || read.get(b.id) !== b.text) return b;
     const link = main;
     main ??= b.id;
-    return { id: b.id, kind: "diff", removed: b.text, added: text, note, source: b.source, with: link, whole: true };
+    return { id: b.id, kind: "diff", removed: b.text, added: text, note: part.length ? "Ajustado para encaixar" : note, source: b.source, with: link, whole: !part.length };
   });
   return { blocks: next, main };
+}
+
+/** Os parágrafos do bloco a que este pertence (marcados juntos no mesmo pedido), na ordem do texto. */
+export function partOf(blocks: Block[], id: string): string[] {
+  const b = blocks.find((x) => x.id === id);
+  const part = b?.kind === "diff" ? b.part : blocks.find((x): x is Extract<Block, { kind: "diff" }> => x.kind === "diff" && !!x.part?.includes(id))?.part;
+  return part ? blocks.filter((x) => part.includes(x.id)).map((x) => x.id) : [];
 }
 
 /** Até aqui, mudança no roteiro todo se decide trecho a trecho; acima disso, é uma versão inteira (uma decisão só). */

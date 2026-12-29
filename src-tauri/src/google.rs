@@ -39,6 +39,17 @@ pub fn open_video(id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Abre um link da web no navegador padrão (só http e https).
+#[tauri::command]
+pub fn open_link(url: String) -> Result<(), String> {
+    let url = reqwest::Url::parse(&url).map_err(|_| "link inválido".to_string())?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("só links da web".into());
+    }
+    open_browser(url.as_str());
+    Ok(())
+}
+
 pub(crate) fn open_browser(url: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();

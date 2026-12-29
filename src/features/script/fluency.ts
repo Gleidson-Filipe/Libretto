@@ -19,6 +19,14 @@ const NAMED = /\b(?:19|20)\d\d\b|\band colleagues\b|\be colegas\b|\bJournal\b|\b
  */
 const ANNOUNCED =
   /(?<!["“][^"”]{0,80})(?:hold on, let me|let me (?:back up|rephrase|start over|rewind)|(?:getting )?ahead of myself|(?:i['’]ll|we['’]ll|i['’]m gonna|let me) (?:come|get|go|circle) back to (?:it|that|this)|(?:almost|nearly) forgot|(?:gonna|going to) need (?:it|that|this) later|left hanging|where was i|i digress|before i forget|deixa eu voltar|me adiantando|me adiantei|(?:já|depois eu|a gente) volt[oa] (?:nisso|a isso)|quase esqueci|ia esquecendo|onde eu estava|peraí, deixa)/giu;
+/**
+ * Nota de rodapé lida em voz alta ("this next part is me reading those studies, they don't say it, I do"): a pessoa
+ * sai da conversa para explicar o próprio texto (reprovado pelo usuário, 2026-12-28).
+ */
+const FOOTNOTE =
+  /(?:this|the|that)(?: next| last)? (?:part|bit)(?: is|['’]s) (?:just |all )?(?:me|my)(?![\w'’])|(?:they|it|(?:the|that|this) (?:study|studies|paper|research|model)|those studies) (?:do|does|did)(?:n['’]t| not) (?:say|claim|test) (?:it|that|this|so|the)|(?<![\w'’])my (?:own )?read(?:ing)? (?:is|of (?:it|this|that|those))|put (?:a (?:couple(?: of)?|few) |some )?limits on (?:it|that|this)|(?:wanna|want to|have to|gotta|need to) be (?:really |super )?(?:careful|honest|clear|precise) (?:here|about (?:this|that))|it['’]s (?:just |only )?a working paper|(?:do|does|did)(?:n['’]t| not) (?:prove|promise)|(?:not|isn['’]t) (?:a )?proof|(?:just|only) an association|it['’]s an association|that['’]s (?:just |only )?one (?:specific |particular )?(?:group|study)|(?:these|those|the) numbers (?:i['’]ve got (?:here )?)?are (?:only |just )?about|(?:take|treat|read) (?:them|it|this|that) (?:as|like) (?:a|some)(?![\w'’])[^.!?]{0,40}(?:forecast|law|rule|promise)|(?<![\w'’])to be fair(?![\w'’])|not a forecast|(?:essa|esta)(?: próxima)? parte (?:agora )?(?:é|sou) (?:só )?(?:eu|minha)|(?:o estudo|os estudos|a pesquisa|as pesquisas|eles) não (?:diz|dizem|fala|falam) isso|minha leitura (?:é|d)|(?:isso )?não (?:prova|garante) (?:que|nada|qual)|é só uma associação|é (?:só )?um grupo específico|sendo justo|não é prova|(?:é|isso é) leitura minha|(?:preciso|tenho que|quero) ser (?:cuidados[oa]|honest[oa]|clar[oa]) aqui/giu;
+/** Trechos em que o texto comenta a si mesmo. */
+export const footnotes = (text: string): string[] => [...text.matchAll(FOOTNOTE)].map((m) => m[0]);
 const IMAGINE = /(?<!\p{L})(?:imagine|picture (?:this|someone)|imagina)(?!\p{L})/giu;
 
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
@@ -50,7 +58,7 @@ function variety(text: string): number {
   return n ? sum / n : 0;
 }
 
-export type Fluency = { words: number; /** Por 100 palavras. */ hesitation: number; repeat: number; stance: number; ornate: number; /** Palavra cortada, fala encenada e reticências, por 100 palavras. */ cut: number; quote: number; pause: number; /** Total de estudos com nome, ano ou revista, de "imagine" e de interrupções anunciadas. */ named: number; imagine: number; announced: number; /** Intensificadores por 100 palavras e palavras diferentes a cada 100; nulos sem gente medida no idioma. */ strong: number | null; variety: number | null; /** % das frases com mais de 35 palavras. */ long: number; punctuated: boolean };
+export type Fluency = { words: number; /** Por 100 palavras. */ hesitation: number; repeat: number; stance: number; ornate: number; /** Palavra cortada, fala encenada e reticências, por 100 palavras. */ cut: number; quote: number; pause: number; /** Total de estudos com nome, ano ou revista, de "imagine" e de interrupções anunciadas. */ named: number; imagine: number; announced: number; /** Notas de rodapé faladas. */ footnote: number; /** Intensificadores por 100 palavras e palavras diferentes a cada 100; nulos sem gente medida no idioma. */ strong: number | null; variety: number | null; /** % das frases com mais de 35 palavras. */ long: number; punctuated: boolean };
 
 export function fluency(text: string, language: string): Fluency | null {
   const l = LISTS[language];
@@ -58,53 +66,121 @@ export function fluency(text: string, language: string): Fluency | null {
   if (!l || !n) return null;
   const per = (re: RegExp) => ((text.match(re)?.length ?? 0) / n) * 100;
   const sizes = sentences(text).map(words);
-  return { words: n, hesitation: per(l.hesitation), repeat: per(REPEAT), stance: per(l.stance), ornate: per(l.ornate), cut: per(CUT), quote: per(QUOTE), pause: per(PAUSE), named: sentences(text).filter((s) => NAMED.test(s)).length, imagine: text.match(IMAGINE)?.length ?? 0, announced: text.match(ANNOUNCED)?.length ?? 0, strong: l.strong ? per(l.strong) : null, variety: l.variety ? variety(text) : null, long: (sizes.filter((s) => s > 35).length / Math.max(sizes.length, 1)) * 100, punctuated: sizes.length >= n / 45 };
+  return { words: n, hesitation: per(l.hesitation), repeat: per(REPEAT), stance: per(l.stance), ornate: per(l.ornate), cut: per(CUT), quote: per(QUOTE), pause: per(PAUSE), named: sentences(text).filter((s) => NAMED.test(s)).length, imagine: text.match(IMAGINE)?.length ?? 0, announced: text.match(ANNOUNCED)?.length ?? 0, footnote: footnotes(text).length, strong: l.strong ? per(l.strong) : null, variety: l.variety ? variety(text) : null, long: (sizes.filter((s) => s > 35).length / Math.max(sizes.length, 1)) * 100, punctuated: sizes.length >= n / 45 };
 }
 
 /** Texto sem nenhum sinal de quem pensa enquanto fala: lido, ou editado depois. */
 export const tooClean = (f: Fluency) => f.words >= 300 && f.hesitation + f.repeat < 0.1;
 
-/** Teto ou piso de cada tipo, por 100 palavras (`long`: % das frases). */
-const LIMIT = { hesitation: 0.25, stance: 0.55, ornate: 0.05, pause: 0.25, repeat: 0.6, cut: 0.12, quote: 0.15, long: 3.5, /** Cinco pessoas: de 0,52 a 1,38 e de 62 a 71; os roteiros da IA, até 0,35 e 74 (2026-12-26). */ strong: 0.5, variety: 72 };
-/** No roteiro inteiro, qualquer que seja o tamanho. */
-const MOST = { named: 4, imagine: 2, announced: 0 };
+/** "dull, well, boring": conserto sempre anunciado do mesmo jeito. Ouvido três vezes, já é cacoete do texto. */
+const FIXED = /[^\s.,]+(?:,|…|\.\.\.|\.) (?:well|quer dizer|ou melhor|or rather), [^\s.,]+(?: [^\s.,]+)?/gi;
 
-/** Quanto falta para ficar na faixa das pessoas medidas (0 = dentro). Texto curto demais não é cobrado. */
-export function fluencyGap(f: Fluency | null): number {
-  if (!f || f.words < 500) return 0;
-  const over = (v: number, max: number) => Math.max(0, v / max - 1);
-  const under = (v: number, min: number) => Math.max(0, 1 - v / min);
-  return over(f.hesitation, LIMIT.hesitation) + over(f.stance, LIMIT.stance) + over(f.ornate, LIMIT.ornate) + over(f.pause, LIMIT.pause) + over(f.named, MOST.named) + over(f.imagine, MOST.imagine) + Math.min(f.announced, 4) / 4 + under(f.repeat, LIMIT.repeat) + (f.strong === null ? 0 : under(f.strong, LIMIT.strong)) + (f.variety === null ? 0 : Math.min(over(f.variety, LIMIT.variety) * 10, 1)) + under(f.cut, LIMIT.cut) + under(f.quote, LIMIT.quote) + under(f.long, LIMIT.long);
-}
+/**
+ * "the reading or the email or the project, whatever it is": a IA cobre todas as opções porque não sabe quem ouve. O
+ * usuário notou (2026-12-28); nas duas falas reais que ele trouxe há uma só, e cada roteiro tinha de 3 a 6.
+ */
+const W = "[\\p{L}\\p{N}'’-]+";
+const CHUNK = `${W}(?: ${W}){0,6}`;
+const OPTIONS = new RegExp(
+  `(?<![\\p{L}'’])(?:${W}(?: ${W}){0,4}(?:,? (?:or|ou) |, )${CHUNK},? (?:or|ou) ${CHUNK}|${W}(?: ${W}){0,3}, ${CHUNK}, (?:(?:or|ou) )?(?:whatever|seja (?:o que|qual) for|sei lá)(?: (?:it|that) (?:is|was|means))?)`,
+  "giu",
+);
+export const optionLists = (text: string): string[] => [...text.matchAll(OPTIONS)].map((m) => m[0]);
 
-/** Etiquetas que voltam demais, com a contagem ("honestly" 6 vezes). */
-function overused(text: string, l: Lists): string[] {
-  const count = new Map<string, number>();
-  for (const m of text.matchAll(l.stance)) count.set(m[0].toLowerCase(), (count.get(m[0].toLowerCase()) ?? 0) + 1);
-  const cap = Math.max(2, Math.round(words(text) / 900));
-  return [...count].filter(([, n]) => n > cap).sort((a, b) => b[1] - a[1]).map(([w, n]) => `"${w}" ${n} vezes`);
-}
+/**
+ * "you never see it go, so it feels free": raciocínio sempre no encaixe "isto, so aquilo" (usuário, 2026-12-29: "muito so").
+ * Gente também diz muito "so", mas para seguir contando ("So, I did…"): no meio da frase, quase nunca.
+ */
+const DEDUCES = /[^\s.,…]+(?: [^\s.,…]+){0,3}(?:,|…) (?:so|então)…? (?!much|many|far|that's it)[^\s.,…]+(?: [^\s.,…]+){0,3}/giu;
+export const deductions = (text: string): string[] => [...text.matchAll(DEDUCES)].map((m) => m[0]);
 
-/** O que está fora da faixa, em pedidos concretos (quantos tirar, quantos pôr). Vazio = nada a fazer. */
-export function fluencyAlerts(text: string, language: string): string[] {
-  const f = fluency(text, language);
-  if (!f || f.words < 500) return [];
-  const count = (rate: number) => Math.round((rate * f.words) / 100);
+/**
+ * Uma palavra só carregando o texto. O usuário (2026-12-29): "tem que ter variedade mesmo, mas 22 ocorrências disso é
+ * demais". Vale a preferência dele, e não a fala real: há gente que diz "so" tanto quanto isso.
+ */
+const OPEN = "(?:^|[.!?…]\\s+)";
+const CARRY: Record<string, [string, RegExp][]> = {
+  en: [
+    ["so", /(?<![\w'])so(?![\w']| (?:much|many|far|good|that\b))/gi],
+    ["And (abrindo frase)", new RegExp(`${OPEN}And\\b`, "gm")],
+    ["But (abrindo frase)", new RegExp(`${OPEN}But\\b`, "gm")],
+    ["because", /\bbecause\b/gi],
+    ["um / uh (repare nos que abrem frase)", /\b(?:um|uh)\b/gi],
+    ["you know", /\byou know\b/gi],
+    ["I think", /\bI think\b/gi],
+    ["just", /\bjust\b/gi],
+    ["actually", /\bactually\b/gi],
+    ["kind of / sort of", /\b(?:kind|sort) of\b/gi],
+    ["right?", /\bright\?/gi],
+  ],
+  pt: [
+    ["então", /(?<!\p{L})então(?!\p{L})/giu],
+    ["aí", /(?<!\p{L})aí(?!\p{L})/giu],
+    ["E (abrindo frase)", new RegExp(`${OPEN}E `, "gm")],
+    ["Mas (abrindo frase)", new RegExp(`${OPEN}Mas `, "gm")],
+    ["hum / é… (repare nos que abrem frase)", /(?<!\p{L})(?:hum+|é…)/giu],
+    ["porque", /(?<!\p{L})porque(?!\p{L})/giu],
+    ["sabe", /(?<!\p{L})sabe(?=[,.?])/giu],
+    ["tipo", /(?<!\p{L})tipo(?!\p{L})/giu],
+    ["né", /(?<!\p{L})né(?!\p{L})/giu],
+    ["eu acho", /(?<!\p{L})(?:eu )?acho(?!\p{L})/giu],
+    ["na verdade", /na verdade/giu],
+  ],
+};
+/** Aviso, e não alvo: acima disto por 100 palavras a palavra é ouvida como repetição. Não entra em pedido de escrita. */
+const HEARD = 0.6;
+export const carried = (text: string, language: string): [string, number][] =>
+  (CARRY[language] ?? []).map(([w, re]): [string, number] => [w, text.match(re)?.length ?? 0]).filter(([, n]) => n > 4 && (n / words(text)) * 100 > HEARD);
+
+/** Cena ou frase contada duas vezes com as mesmas palavras. */
+const SAME = 8;
+export function toldTwice(text: string): string[] {
+  const w = text.split(/\s+/).filter(Boolean);
+  const key = w.map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}'’]/gu, ""));
+  const seen = new Map<string, number>();
   const out: string[] = [];
-  if (f.hesitation > LIMIT.hesitation) out.push(`Hesitação ("um", "uh", "hum", "é…") aparece ${count(f.hesitation)} vezes; gente falando neste tipo de vídeo quase não faz isso. Deixe no máximo ${count(0.15)} e apague as outras; no lugar de algumas, use outro jeito de tropeçar (gaguejo, recomeço, correção, frase largada).`);
-  if (f.pause > LIMIT.pause) out.push(`Reticências aparecem ${count(f.pause)} vezes, como pausa de ator. Deixe no máximo ${count(0.15)}; nas outras, a frase segue direto ou acaba no ponto.`);
-  if (f.stance > LIMIT.stance) out.push(`Etiqueta de opinião ("I'd say", "to me", "honestly", "I think" / "eu diria", "pra mim") aparece ${count(f.stance)} vezes; o normal é até ${count(0.4)}. Tire a etiqueta e deixe a afirmação sozinha; mantenha só onde a opinião é mesmo do criador e pode ser contestada.`);
-  const same = overused(text, LISTS[language]);
-  if (same.length) out.push(`Expressões que voltam demais: ${same.join(", ")}.`);
-  if (f.ornate > LIMIT.ornate) out.push("Há conectivo de texto escrito (\"therefore\", \"moreover\" / \"portanto\", \"além disso\"): troque por emenda de conversa.");
-  if (f.repeat < LIMIT.repeat) out.push(`Palavra repetida no arranque aparece ${count(f.repeat)} vezes; quem improvisa faz isso umas ${count(0.9)}. Acrescente cerca de ${Math.max(1, count(0.9) - count(f.repeat))}, ao começar uma frase ou um pedaço dela, com palavras diferentes, quase sempre pequenas ("the, the", "your, your", "I, I", "if, if" / "o, o", "que, que", "eu, eu").`);
-  if (f.cut < LIMIT.cut) out.push(`Gaguejo (palavra cortada e recomeçada: "y- you", "w- we're", "th- that" / "v- você", "a- a gente") aparece ${count(f.cut)} vezes. Ponha umas ${Math.max(2, count(0.25))}, longe umas das outras, em palavra pequena.`);
-  if (f.quote < LIMIT.quote) out.push(`Fala encenada entre aspas aparece ${count(f.quote)} vezes. Ponha umas ${Math.max(3, count(0.3))}: onde o texto descreve o que alguém pensa ou diria, faça a pessoa falar ("and you go, \"Okay, five minutes.\"" / "aí você pensa: \"Só cinco minutos.\""). Comece com maiúscula dentro das aspas.`);
-  if (f.named > MOST.named) out.push(`${f.named} frases citam estudo com nome, ano, revista ou universidade: soa a artigo. Escolha os ${MOST.named - 1} ou ${MOST.named} que mais importam e, nos outros, tire autor, ano e revista ("there's a study where…" / "tem um estudo em que…"), sem mexer no resultado nem no grau de certeza.`);
-  if (f.imagine > MOST.imagine) out.push(`"Imagine" aparece ${f.imagine} vezes. Fique com até ${MOST.imagine}; nas outras, entre direto na situação falando com quem ouve ("say you're three years into a job…" / "digamos que você está há três anos…").`);
-  if (f.strong !== null && f.strong < LIMIT.strong) out.push(`Quase não há intensidade ("really", "so much", "way too", "every single", "huge"): ${count(f.strong)} vezes. Quem fala põe umas ${count(0.7)}. Acrescente na reação e na opinião, nunca no resultado de um estudo.`);
-  if (f.variety !== null && f.variety > LIMIT.variety) out.push("Vocabulário variado demais para fala: a mesma coisa ganha um nome novo a cada frase. Chame cada coisa sempre pelo mesmo nome, repita a palavra na frase seguinte e troque palavra rara por uma comum.");
-  if (f.announced > MOST.announced) out.push(`Interrupção anunciada (${[...text.matchAll(ANNOUNCED)].map((m) => `"${m[0]}"`).join(", ")}): soa encenado. Tire todo aviso de que a pessoa se adiantou, esqueceu, voltou atrás ou vai voltar. No lugar, a frase quebra cedo, em ponto banal, e a seguinte já entra, sem comentário; ou o trecho segue reto. Ao retomar um assunto, cite-o pelo nome.`);
-  if (f.long < LIMIT.long) out.push("Faltam frases compridas de verdade: em umas três partes de raciocínio, deixe a pessoa emendar uma frase só de 40 a 70 palavras, com \"and\", \"so\", \"because\", \"but then\", mudando de ideia no caminho.");
+  for (let i = 0; i + SAME <= w.length; i++) {
+    const gram = key.slice(i, i + SAME).join(" ");
+    const first = seen.get(gram);
+    if (first === undefined) {
+      seen.set(gram, i);
+      continue;
+    }
+    let end = SAME;
+    while (i + end < w.length && key[first + end] === key[i + end]) end++;
+    out.push(w.slice(i, i + end).join(" "));
+    i += end - 1;
+  }
+  return out;
+}
+
+export const footnoteAlert = (text: string) =>
+  `O texto para a conversa para explicar a si mesmo (${footnotes(text).map((t) => `"${t}"`).join(", ")}). Tire essas frases inteiras. Se a conclusão é do criador, ele só conclui ("so I think…" / "então eu acho que…"); quem foi estudado entra em poucas palavras na frase que conta o resultado. Não ponha outra ressalva no lugar.`;
+
+/**
+ * Defeitos que se ouvem, em pedidos concretos. Não há faixa, mínimo nem alvo de nenhum recurso: cobrar quantidade
+ * deixava todos os roteiros iguais (usuário, 2026-12-28). Repetir uma palavra às vezes é de gente; o defeito é
+ * uma só carregar o texto (`carried`). Vazio = nada a fazer.
+ */
+export function speechFlaws(text: string, language: string): string[] {
+  const l = LISTS[language];
+  if (!l) return [];
+  const out: string[] = [];
+  const mended = [...text.matchAll(FIXED)].map((m) => `"${m[0]}"`);
+  if (mended.length > 2) out.push(`Conserto encenado, sempre com a mesma forma: ${mended.join(", ")}. Diga direto a palavra certa em todos, menos onde o conserto muda mesmo o sentido.`);
+  const options = optionLists(text);
+  // Uma ou outra é de gente; o defeito é voltar o vídeo inteiro.
+  if (options.length > 2) out.push(`Lista de opções para servir a qualquer um: ${options.map((t) => `"${t}"`).join(", ")}. Quem fala dá um exemplo só, o que veio à cabeça, e segue. Fique com um (diferente em cada lugar) e tire os outros e o "whatever"; não ponha outra lista no lugar. Se cada item é uma informação de verdade, separe em frases.`);
+  const heavy = carried(text, language);
+  if (heavy.length) out.push(`Falta equilíbrio: ${heavy.map(([w, n]) => `"${w}" aparece ${n} vezes`).join("; ")}. Quem ouve percebe a palavra. Tire o excesso, começando pelas que estão perto umas das outras, sem zerar: todas continuam existindo na fala, espalhadas aqui e ali, e o texto corre como antes, sem virar fila de frases secas. No lugar das que saem, varie de verdade: às vezes nada, ponto e a frase seguinte; em outras, a ordem muda, duas frases viram uma, ou entra outra palavra comum. Não eleja outra palavra para carregar o texto no lugar desta.`);
+  const deduced = deductions(text);
+  if (deduced.length > 3) out.push(`Raciocínio sempre no mesmo encaixe, "isto, so aquilo": ${deduced.map((t) => `"${t}"`).join(", ")}. Quem ouve escuta "so" o vídeo inteiro. Deixe só onde a consequência surpreende. Nos outros a consequência já se entende sozinha: ponto e a frase seguinte sem emenda, ou a consequência antes e a causa depois. Não troque "so" por outra palavra de ligação igual em todos, e olhe também os "So" e "And so" que abrem frase: a maioria sai sem fazer falta.`);
+  const twice = toldTwice(text);
+  if (twice.length) out.push(`Dito duas vezes com as mesmas palavras: ${twice.map((t) => `"${t}"`).join(", ")}. Na segunda vez, conte outra parte ou só toque no assunto.`);
+  const ornate = [...new Set([...text.matchAll(l.ornate)].map((m) => `"${m[0]}"`))];
+  if (ornate.length) out.push(`Conectivo de texto escrito: ${ornate.join(", ")}. Troque por emenda de conversa.`);
+  const announced = [...text.matchAll(ANNOUNCED)].map((m) => `"${m[0]}"`);
+  if (announced.length) out.push(`Interrupção anunciada (${announced.join(", ")}): soa encenado. Tire o aviso; a frase muda de rumo sem comentário, ou o trecho segue reto.`);
+  if (footnotes(text).length) out.push(footnoteAlert(text));
   return out;
 }

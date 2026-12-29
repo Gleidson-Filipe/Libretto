@@ -27,21 +27,14 @@ export function rhythm(text: string): Rhythm {
   return { count, mean: sizes.reduce((a, b) => a + b, 0) / count, long: (sizes.filter((n) => n > 20).length / count) * 100, inRow: (inRow / count) * 100, row };
 }
 
-/** 1 = dentro da faixa humana; cai conforme se afasta. Texto curto demais para medir vale 1. */
-export function rhythmScore(text: string): number {
-  const r = rhythm(text);
-  if (r.count < 12) return 1;
-  return (Math.min(r.mean / 11, 1) + Math.min(r.long / 10, 1) + Math.min(30 / Math.max(r.inRow, 1), 1)) / 3;
-}
+/** Vai em todo pedido de escrita. Sem média nem proporção: alvo igual deixava todo roteiro com a mesma cara (usuário, 2026-12-28). */
+export const RHYTHM =
+  "O tamanho de cada frase sai do que ela diz: raciocínio, cena e lista da vida correm emendados; frase curta aparece quando a ideia é curta, e não como arremate. Não siga média, proporção nem alternância.";
 
-export const RHYTHM_TARGET =
-  "Tamanho das frases como em gente falando: média de 12 a 16 palavras; de cada dez, duas ou três passam de 20 (algumas de 30 ou mais, emendadas) e duas ou três têm até 6; o resto varia no meio. " +
-  "Nunca três seguidas de tamanho parecido, e sem padrão fixo de alternância (longa-curta-longa-curta também é molde).";
-
-/** O que está fora da faixa, para o reparo e para a segunda tentativa. */
+/** Fila comprida de frases do mesmo tamanho: defeito que se ouve. É alarme, e não medida a atingir. */
+const ROW = 6;
 export function rhythmAlert(text: string): string | null {
-  const r = rhythm(text);
-  if (r.count < 12 || rhythmScore(text) > 0.97) return null;
-  const quote = r.row.length ? ` Maior fila: “${r.row.slice(0, 4).join(" ").slice(0, 220)}”.` : "";
-  return `Ritmo de máquina: média de ${r.mean.toFixed(1)} palavras por frase, ${Math.round(r.long)}% acima de 20 e ${Math.round(r.inRow)}% em fila do mesmo tamanho.${quote} ${RHYTHM_TARGET}`;
+  const { row } = rhythm(text);
+  if (row.length < ROW) return null;
+  return `Fila de frases do mesmo tamanho, que soa a máquina: “${row.slice(0, 4).join(" ").slice(0, 260)}”. Emende ou parta ali conforme o sentido.`;
 }

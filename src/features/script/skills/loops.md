@@ -54,7 +54,7 @@ Quatro limites:
 ## Preparar e pagar
 - **A resposta certa dita cedo e recusada** (Tchekhov): ponha a resposta certa no começo e repita em cada bloco; o drama está em por que ninguém a ouve. Em vídeo: a solução simples que todos ignoram, e o preço de ignorá-la.
 - **O anunciado que não acontece** (Tchekhov): tudo prepara um fato que, no fim, não vem. Em não ficção só vale se foi isso o que aconteceu de verdade (a reforma prometida que nunca saiu).
-- **Objeto ou frase que volta três vezes** (Ozu): cada volta muda o sentido (brincadeira → ferida → reconciliação; inveja → ironia → autoironia).
+- **Objeto ou frase que volta** (Ozu): cada volta muda o sentido (brincadeira → ferida → reconciliação; inveja → ironia → autoironia).
 - **O mesmo texto no começo e no fim** (Tchekhov): a mesma frase ou lugar abre e fecha, e no meio está tudo o que mudou.
 
 ## Fechar

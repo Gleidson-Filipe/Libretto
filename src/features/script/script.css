@@ -221,7 +221,8 @@
 
 /* Largura fixa: "Copiar" vira "Copiado" sem empurrar o Exportar */
 .groove .btn.sc-copy {
-  min-width: 116px;
+  min-width: 108px;
+  padding: 0 14px;
   height: 42px;
   justify-content: center;
 }
@@ -439,6 +440,31 @@
   background: var(--sunken);
 }
 
+/* Confirmação de "Escrever de novo": o mesmo cartão flutuante do menu */
+.sc-confirm {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 300px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--relief-4);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.sc-confirm-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* "Base": w 320, $sunken, r 18, rebaixo, gap 14, padding 18 */
 .sc-base {
   width: 320px;
@@ -482,7 +508,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
 }
 
 .sc-spacer {
@@ -525,6 +551,7 @@
 
 /* "Documento": $sunken, r 20, rebaixo, gap 14, padding [26,40] */
 .sc-doc {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -542,6 +569,46 @@
   flex-shrink: 0;
 }
 
+/* Vários parágrafos sendo marcados: a marcação é a do app, e não a do navegador */
+.sc-doc.picking,
+.sc-doc.picking * {
+  user-select: none;
+  cursor: text;
+}
+
+/* Seção escolhida no painel: acende e some */
+.sc-glow {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  border-radius: 12px;
+  background: var(--evidence-tint);
+  pointer-events: none;
+  animation: sc-glow 1.6s ease-out both;
+}
+
+/* É só um acender e apagar, sem movimento: vale também com as animações do Windows desligadas */
+@media (prefers-reduced-motion: reduce) {
+  .sc-doc > .sc-glow {
+    animation-duration: 1.6s !important;
+  }
+}
+
+@keyframes sc-glow {
+  0% {
+    opacity: 0;
+  }
+
+  12%,
+  45% {
+    opacity: 0.75;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 /* "Seção / X": padding-top 6, gap 8 */
 .sc-sec {
   align-self: stretch;
@@ -550,6 +617,7 @@
   gap: 8px;
   padding-top: 6px;
   scroll-margin-top: 20px;
+  text-align: left;
   font-size: 11.5px;
   color: var(--text-3);
 }
@@ -557,6 +625,10 @@
 .sc-sec .title {
   font-size: 12px;
   font-weight: 600;
+}
+
+.sc-sec .title:hover {
+  color: var(--text-1);
 }
 
 .sc-sec .line {
@@ -595,6 +667,12 @@
   box-shadow: 0 0 0 2px var(--evidence-tint);
 }
 
+/* Vários parágrafos marcados: nenhum está em edição, mesmo que a janela devolva o cursor a um deles */
+.sc-doc.several .sc-p {
+  box-shadow: none;
+  caret-color: transparent;
+}
+
 /* "Trecho marcado": barra âmbar de 2 px à esquerda, padding [2,0,2,12] */
 .sc-flagged {
   align-self: stretch;
@@ -614,12 +692,116 @@
   color: var(--text-2);
 }
 
+.sc-source-head {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-source-id {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+button.sc-source-name {
+  text-align: left;
+}
+
+button.sc-source-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sc-source-part {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-source-label {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.sc-source-said {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+  user-select: text;
+}
+
+.sc-source-use {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 -12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.sc-source-use:hover {
+  background: var(--menu-hover);
+}
+
+.sc-source-use .where {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.sc-source-use .where .mono {
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.sc-source-use .text {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-1);
+}
+
+.sc-source-rest {
+  margin-top: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.sc-source-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sc-source-site {
+  font-size: 11.5px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.sc-source-item + .sc-source-item {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
 .sc-source-item {
   align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 12px;
 }
 
 /* "Barra do trecho": $bg, r 12, relevo 4, gap 2, padding 4 */
@@ -731,6 +913,12 @@
   border-radius: 10px;
 }
 
+.sc-part-text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .sc-removed {
   background: var(--diff-removed);
 }
@@ -809,6 +997,37 @@
   align-items: center;
   gap: 16px;
   text-align: center;
+}
+
+.sc-target {
+  color: inherit;
+  cursor: pointer;
+}
+
+.sc-target:hover,
+.sc-target:focus-visible {
+  color: var(--text-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sc-progress {
+  display: block;
+  width: min(320px, 100%);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--inset-3);
+  overflow: hidden;
+}
+
+.sc-progress i {
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: inherit;
+  background: var(--evidence);
+  transition: width 1s linear;
 }
 
 .sc-writing-text {
@@ -1012,6 +1231,12 @@
 .sc-float.whole {
   position: sticky;
   top: 0;
+}
+
+/* Vários parágrafos: a barra fica à vista enquanto o texto rola */
+.sc-float.part {
+  position: sticky;
+  top: 30px; /* soma com a folga do alto do documento: a barra cabe acima do 1º parágrafo */
 }
 
 .sc-float.whole .sc-composer {

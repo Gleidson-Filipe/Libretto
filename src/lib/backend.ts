@@ -12,6 +12,13 @@ export function openVideo(id: string) {
   else window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(id)}`, "_blank");
 }
 
+/** Abre um link da web no navegador padrão. */
+export function openLink(url: string) {
+  if (!/^https?:\/\//i.test(url)) return;
+  if (inTauri) void invoke("open_link", { url });
+  else window.open(url, "_blank", "noopener");
+}
+
 /* ───── Banco: documentos JSON por coleção ───── */
 
 const lsKey = (collection: string, id: string) => `libretto.db.${collection}.${id}`;
