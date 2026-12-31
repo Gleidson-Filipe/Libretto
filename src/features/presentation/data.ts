@@ -15,7 +15,7 @@ export const chapters: Chapter[] = [
 ];
 
 export type ToolId =
-  | "selecionar" | "mao" | "texto" | "forma" | "nota" | "conector" | "caneta"
+  | "selecionar" | "mao" | "texto" | "forma" | "nota" | "conector" | "caneta" | "borracha"
   | "imagem" | "video" | "icone" | "template" | "cena" | "comentario";
 
 /** Trilho de ferramentas (E6n59U): grupos separados por divisor. Os nomes viram a dica de cada ícone. */

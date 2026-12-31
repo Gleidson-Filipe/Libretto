@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
-import { chapters } from "./data";
+import { chapters, type Chapter } from "./data";
 
 /** Faixa de capítulos do modo Apresentar (jvfDN › u9Pblj): nome + barra de progresso. */
-export function ChapterBand({ chapter, step }: { chapter: number; step: number }) {
+export function ChapterBand({ list = chapters, chapter, step }: { list?: Chapter[]; chapter: number; step: number }) {
   return (
     <div className="ap-band">
-      {chapters.map((c, i) => {
+      {list.map((c, i) => {
         const state = i < chapter ? "done" : i === chapter ? "now" : "next";
         const fill = i < chapter ? 1 : i === chapter ? step / c.steps : 0;
         return (

@@ -1,7 +1,7 @@
 import { CircleCheck, CircleDashed, Loader, RectangleHorizontal, type LucideIcon } from "lucide-react";
 import type { OpenProject, ProjectKind } from "../../app/route";
 
-const kindLabel: Record<ProjectKind, string> = { long: "Long-form", short: "Short", guia: "Guia" };
+const kindLabel: Record<ProjectKind, string> = { long: "Long-form", short: "Short", guia: "Apresentação" };
 
 type Step = { name: string; detail: string; done: boolean; current?: boolean; onClick?: () => void };
 
@@ -18,7 +18,7 @@ type Props = {
 export function ResearchPanel({ project, researchDetail, researchDone, onBriefing, onNext }: Props) {
   const guide = project.kind === "guia";
   const steps: Step[] = [
-    { name: "Briefing", detail: `revisado · ${kindLabel[project.kind]} · modo falado`, done: true, onClick: onBriefing },
+    { name: "Briefing", detail: `revisado · ${kindLabel[project.kind]}`, done: true, onClick: onBriefing },
     { name: "Pesquisa", detail: researchDetail, done: researchDone, current: true },
     { name: guide ? "Tópicos" : "Roteiro", detail: "aguardando a pesquisa", done: false, onClick: onNext },
   ];
@@ -29,7 +29,7 @@ export function ResearchPanel({ project, researchDetail, researchDone, onBriefin
         <h2 className="rs-project-title">{project.title}</h2>
         <span className="rs-project-meta">
           <RectangleHorizontal />
-          {kindLabel[project.kind]}  ·  {guide ? "duração nos Tópicos" : "duração no Roteiro"}
+          {kindLabel[project.kind]}  ·  {guide ? "por tópicos" : "duração no Roteiro"}
         </span>
         <span className="rs-project-status">
           <CircleDashed />

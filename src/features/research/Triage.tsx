@@ -177,7 +177,7 @@ export function Triage({ level, onLevel, requests, onAddRequest, onRemoveRequest
         {planned.length > 0 && <section className="rs-card rs-planned">
           <div className="rs-planned-head">
             <h2 className="rs-h15">Fontes previstas</h2>
-            <span className="rs-quota">{real ? `${real.calls} ${real.calls === 1 ? "chamada" : "chamadas"}` : "16 chamadas · dentro da cota gratuita"}</span>
+            <span className="rs-quota">{real ? `${real.calls} ${real.calls === 1 ? "busca" : "buscas"}` : "16 chamadas · dentro da cota gratuita"}</span>
           </div>
           {planned.map((s) => {
             const on = !sourcesOff.has(s.id);

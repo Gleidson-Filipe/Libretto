@@ -33,7 +33,7 @@ export function ProjectsPanel({ situation, onSituation, format, onFormat }: Filt
   const formats: { id: Format; label: string; icon: LucideIcon; n: number }[] = [
     { id: "long", label: "Long-form", icon: RectangleHorizontal, n: counts.long },
     { id: "short", label: "Short", icon: RectangleVertical, n: counts.short },
-    { id: "guia", label: "Guia em tópicos", icon: Presentation, n: counts.guia },
+    { id: "guia", label: "Apresentação", icon: Presentation, n: counts.guia },
   ];
 
   return (

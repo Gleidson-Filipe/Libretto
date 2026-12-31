@@ -53,7 +53,7 @@ export function Ficha({ title, onRename, onBack, onRedo, onCreateProject, data, 
         <div className="title">
           <span className="eyebrow">Título vencedor</span>
           {editing ? (
-            <input
+            <input spellCheck={false}
               className="edit big"
               autoFocus
               defaultValue={title}
@@ -149,7 +149,7 @@ export function Ficha({ title, onRename, onBack, onRedo, onCreateProject, data, 
           <section className="video-type">
             <div className="col-head start">
               <h2>Tipo de vídeo</h2>
-              <span>muda as etapas do projeto</span>
+              <span>muda o tamanho e o jeito do vídeo</span>
             </div>
             <Pill
               label="Tipo de vídeo"

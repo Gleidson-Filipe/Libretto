@@ -5,27 +5,31 @@ import { Before } from "./Before";
 import { AiError } from "../../components/AiError";
 import { Editor, reviewers, useEditor, type EditorState } from "./Editor";
 import { Choice, type Option } from "../../components/Choice";
+import { deckIdOf, loadDeck, onDecksChanged } from "../../lib/presentations";
 import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
 import { clearJob, startWriting, useJob, type Job } from "./jobs";
 import type { Saved } from "./Editor";
 import { doneSteps, type DurationMode } from "./data";
+import { writingOf, type WritingMode } from "./mode";
 import "./script.css";
 
 export type Setup = {
+  /** Modo de escrita; sem ele, vale o do projeto (`writingOf`). */
+  writing?: WritingMode;
   mode: DurationMode;
   target: number;
   /** Alvos em que o criador escolheu manter o tempo mesmo com o aviso do agente. */
   kept: number[];
 };
 
-const kindLabel = { long: "Long-form", short: "Short", guia: "Guia" } as const;
+const kindLabel = { long: "Long-form", short: "Short", guia: "Apresentação" } as const;
 
 /** Só para o exemplo do pen: a barra parada no meio. */
 const DEMO: Pick<Job, "stage" | "stageAt" | "usual"> = { stage: "rascunho", stageAt: 0, usual: { estudo: 0, forma: 1, rascunho: 1, revisao: 1, acabamento: 0, fala: 0 } };
 
 /** Etapa Roteiro: "Antes de escrever" → Editor (com o loading dentro do editor). */
 export default function Script(props: ScreenProps) {
-  const { panelOpen, project, go, ver } = props;
+  const { panelOpen, project, go, follow, ver } = props;
   const startEditor = ver.includes("editor");
   const [view, setView] = useState<"antes" | "editor">(startEditor ? "editor" : "antes");
   /** Só o exemplo do pen (sem projeto real); a escrita de verdade vive em `jobs.ts`. */
@@ -75,6 +79,14 @@ export default function Script(props: ScreenProps) {
     if (saved && editor.doc.real) void patchProject(saved.id, { script: { doc: editor.doc, comments: editor.comments, setup, other: editor.other } });
   }, [editor.doc, editor.comments, editor.other]);
 
+  /** O Long-form também vira apresentação; o roteiro fica como está. */
+  const [hasDeck, setHasDeck] = useState(false);
+  useEffect(() => {
+    const look = () => void loadDeck(deckIdOf(project.id)).then((d) => setHasDeck(!!d));
+    look();
+    return onDecksChanged(look);
+  }, [project.id]);
+
   async function write() {
     setView("editor");
     // Relê o projeto: o Briefing e a Pesquisa podem ter mudado depois que esta etapa abriu.
@@ -117,7 +129,7 @@ export default function Script(props: ScreenProps) {
             <p className="sc-project-title">{project.title}</p>
             <p className="sc-project-line meta">
               <RectangleHorizontal />
-              <span>{view === "antes" ? `${kind}  ·  duração no Roteiro` : `${kind}  ·  ${targetLabel}  ·  falado`}</span>
+              <span>{view === "antes" ? `${kind}  ·  duração no Roteiro` : `${kind}  ·  ${targetLabel}  ·  ${setup.writing ?? writingOf(saved)}`}</span>
             </p>
             <p className="sc-project-line state">
               <CircleDashed />
@@ -156,6 +168,7 @@ export default function Script(props: ScreenProps) {
           setup={setup}
           setSetup={setSetup}
           onWrite={() => void write()}
+          onPresent={project.kind === "short" ? undefined : () => follow("topicos")}
           onBack={written && cancel}
           project={saved}
           error={error && <AiError message={error} what="A escrita" onRetry={() => void write()} onSettings={() => go({ area: "ajustes", section: "ia" })} />}
@@ -170,6 +183,7 @@ export default function Script(props: ScreenProps) {
           onRewrite={() => void write()}
           onDuration={() => setView("antes")}
           onSwap={swap}
+          present={saved && editor.doc.real && project.kind === "long" ? { label: hasDeck || props.presenting ? "Abrir apresentação" : "Gerar apresentação", open: props.present } : undefined}
           onExport={() => saved && void patchProject(saved.id, { done: true })}
           target={setup.mode === "tempo" ? `alvo ${setup.target} min` : "livre"}
         />

@@ -265,15 +265,14 @@
   padding: 10px;
 }
 
-/* "Colunas": gap 20 */
-.sc-cols {
+/* "Conteúdo": escolhas à esquerda e o resumo à direita, para nada atravessar a tela cheia (usuário, 2026-12-30) */
+.sc-before {
   display: flex;
   align-items: flex-start;
   gap: 20px;
 }
 
-/* "Escolhas": gap 18 */
-.sc-choices {
+.sc-before-main {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -293,46 +292,169 @@
   box-shadow: var(--relief-4);
 }
 
-.sc-card-head {
+/* "Barra de escolhas": padding [20,24], gap 16. Em cima, a escolha principal; embaixo, os detalhes do roteiro */
+.sc-pick {
+  align-items: stretch;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+/* Tamanho das teclas conforme a largura da tela: as medidas do Pill vêm no style, daí o !important */
+.sc-create .pill {
+  --r: 12px !important;
+  --pv: 11px !important;
+  --ph: 18px !important;
+  --fs: 13.5px !important;
+}
+
+.sc-pick-group .pill {
+  --r: 11px !important;
+  --pv: 8px !important;
+  --ph: 15px !important;
+}
+
+.sc-pick-main {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.sc-create {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sc-create .key .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sc-create .key svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.sc-pick-label,
+.sc-pick-note {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* No meio da altura da pílula ao lado */
+.sc-pick-note {
+  padding-bottom: 13px;
+}
+
+.sc-pick-details {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sc-pick-group:first-child {
+  margin-right: 20px;
+}
+
+/* Os tempos têm linha própria e só sobem para o lado da Duração quando cabem com "Outro" aberto: Livre | Com tempo nunca muda de lugar */
+.sc-pick-details .sc-target {
+  flex-basis: 100%;
+}
+
+.sc-pick-main + .sc-pick-details {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* Nome em cima da pílula, como em "O que criar" */
+.sc-pick-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* "O que acontece": os três passos depois de Apresentação */
+.sc-steps {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  align-self: center;
+  margin: 0 0 0 14px;
+  padding: 10px 0 10px 28px;
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+
+.sc-steps li {
+  display: flex;
+  gap: 9px;
+}
+
+.sc-steps li > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--text-2);
+}
+
+.sc-steps li > span {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
-.sc-card-head h2 {
-  font-size: 15px;
-  font-weight: 600;
+.sc-steps .title {
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.sc-card-head p {
-  font-size: 12.5px;
+.sc-steps .sub {
+  font-size: 12px;
   color: var(--text-3);
 }
 
-/* "Alvo": gap 8; rótulo w 40 */
+.sc-steps-next {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+/* Alvos do tempo */
 .sc-target {
+  --chip: 36px;
+  min-height: var(--chip);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sc-target-label {
-  width: 40px;
-  font-size: 12.5px;
-  color: var(--text-3);
+  gap: 8px 4px;
 }
 
 /* "Alvo / X": $sunken, r 9, padding [6,12]; escolhido $primary */
 .sc-chip {
   display: inline-flex;
   align-items: center;
-  padding: 6px 12px;
+  height: var(--chip);
+  padding: 0 12px;
   border-radius: 9px;
   background: var(--sunken);
   font-size: 12.5px;
   font-weight: 500;
   color: var(--text-2);
+}
+
+.sc-chip:not(.on):hover {
+  color: var(--text-1);
 }
 
 .sc-chip.on {
@@ -341,36 +463,115 @@
   font-weight: 600;
 }
 
-.sc-chip.custom {
+.sc-chip svg {
+  width: 13px;
+  height: 13px;
+  margin-right: 6px;
+}
+
+/* "Outro" aberto: pílula − número + do app, com o número na tecla apertada */
+.sc-stepper {
+  --r: 11px;
+  --fs: 13px;
+  --pv: 8px;
+  --ph: 8px;
+  --tone: var(--text-2);
+}
+
+.sc-stepper .pill-aro {
+  box-shadow: 0 -5px 16px var(--aro-halo), var(--drop-up);
+}
+
+.sc-stepper button.key {
+  width: 28px;
+}
+
+.sc-stepper button.key .face {
+  justify-content: center;
+  padding: 0;
+}
+
+.sc-stepper button.key svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sc-stepper button.key:hover:not(:disabled) {
+  color: var(--signal);
+}
+
+/* Entre duas teclas apertadas não há parede: a face cobre a divisa e sobra um vão só, de 2 px (inteiro: 1,5 arredondava diferente de cada lado) */
+.sc-stepper .divider.gap {
+  background: var(--vao);
+  box-shadow: none;
+}
+
+.sc-stepper button.key.on .face {
+  position: relative;
+  z-index: 1;
+}
+
+.sc-stepper button.key.on.first {
+  padding-right: 0;
+}
+
+.sc-stepper button.key.on.first .face {
+  margin-right: -1px;
+}
+
+.sc-stepper button.key.on.last {
+  padding-left: 0;
+}
+
+.sc-stepper button.key.on.last .face {
+  margin-left: -1px;
+}
+
+.sc-stepper label.key {
+  cursor: text;
+}
+
+.sc-stepper label .face {
+  align-items: baseline;
+  justify-content: center;
+  min-width: 62px;
   gap: 4px;
 }
 
-.sc-chip.custom input {
-  width: 3ch;
+.sc-stepper input {
   padding: 0;
   border: 0;
+  outline: 0;
   background: none;
-  font-weight: 600;
-  text-align: right;
-  -moz-appearance: textfield;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: inherit;
 }
 
-.sc-chip.custom input::-webkit-inner-spin-button,
-.sc-chip.custom input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+.sc-stepper input::selection {
+  background: color-mix(in srgb, var(--signal) 28%, transparent);
 }
 
-/* "Aviso do agente": $sunken, r 14, rebaixo 3/3 b7, gap 10, padding 14 */
+/* "Aviso de tempo curto": bloco próprio, r 18, rebaixo 3/3 b7, padding [16,24] */
 .sc-warn {
-  align-self: stretch;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 16px 24px;
+  border-radius: 18px;
   background: var(--sunken);
   box-shadow: var(--inset-3);
+}
+
+.sc-warn-body {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .sc-warn-title {
@@ -423,6 +624,8 @@
   box-shadow: var(--relief-4);
 }
 
+/* Junto à borda direita da janela: abre para a esquerda. */
+.sc-menu.end { left: auto; right: 0; }
 .sc-menu button {
   padding: 8px 10px;
   border-radius: 9px;
@@ -465,17 +668,23 @@
   gap: 8px;
 }
 
-/* "Base": w 320, $sunken, r 18, rebaixo, gap 14, padding 18 */
+/* "Base": coluna de 320 a 420, $sunken, r 18, rebaixo, gap 16 */
 .sc-base {
-  width: 320px;
+  width: clamp(320px, 28%, 420px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px;
+  gap: 16px;
+  padding: 20px;
   border-radius: 18px;
   background: var(--sunken);
   box-shadow: var(--inset-3);
+}
+
+.sc-base-items {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .sc-base h2 {
@@ -495,7 +704,7 @@
 }
 
 .sc-base-item .value {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--text-1);
 }
@@ -999,13 +1208,13 @@ button.sc-source-name:hover {
   text-align: center;
 }
 
-.sc-target {
+.sc-duration-link {
   color: inherit;
   cursor: pointer;
 }
 
-.sc-target:hover,
-.sc-target:focus-visible {
+.sc-duration-link:hover,
+.sc-duration-link:focus-visible {
   color: var(--text-1);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1367,21 +1576,126 @@ button.sc-source-name:hover {
 /* ---------- Responsividade ---------- */
 
 @container (max-width: 900px) {
-  .sc-cols {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .sc-base {
-    width: auto;
-  }
-
   .sc-margin {
     width: 260px;
   }
 
   .sc-doc {
     padding: 22px 26px;
+  }
+}
+
+/* Janela larga: teclas, tempos e textos um pouco maiores */
+@container (min-width: 1200px) {
+  .sc-pick {
+    gap: 20px;
+    padding: 24px;
+  }
+
+  .sc-pick-main + .sc-pick-details {
+    padding-top: 20px;
+  }
+
+  .sc-create .pill {
+    --r: 14px !important;
+    --pv: 14px !important;
+    --ph: 26px !important;
+    --fs: 15px !important;
+  }
+
+  .sc-create .key svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .sc-pick-group .pill {
+    --r: 12px !important;
+    --pv: 11px !important;
+    --ph: 20px !important;
+    --fs: 14px !important;
+  }
+
+  .sc-pick-label,
+  .sc-pick-note {
+    font-size: 13px;
+  }
+
+  .sc-pick-note {
+    padding-bottom: 17px;
+  }
+
+  .sc-pick .sc-target {
+    --chip: 43px;
+  }
+
+  .sc-pick .sc-chip {
+    padding: 0 13px;
+    border-radius: 11px;
+    font-size: 13.5px;
+  }
+
+  .sc-pick .sc-stepper {
+    --r: 12px;
+    --pv: 11px;
+    --fs: 14px;
+  }
+
+  .sc-pick .sc-stepper button.key {
+    width: 32px;
+  }
+
+  .sc-steps .title {
+    font-size: 14px;
+  }
+
+  .sc-steps .sub {
+    font-size: 12.5px;
+  }
+
+  .sc-steps li > svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+@container (min-width: 1400px) {
+  .sc-pick-details .sc-target {
+    flex-basis: auto;
+  }
+
+  .sc-base {
+    padding: 24px;
+  }
+}
+
+/* Os passos descem para baixo do botão quando a coluna das escolhas fica estreita */
+@container (max-width: 1080px) {
+  .sc-pick-main {
+    flex-wrap: wrap;
+  }
+
+  .sc-steps {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 16px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@container (max-width: 820px) {
+  .sc-before {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sc-before-main {
+    flex: none;
+  }
+
+  .sc-base {
+    width: auto;
   }
 }
 

@@ -235,6 +235,37 @@
   opacity: 0.5;
 }
 
+.gd-cut {
+  flex-shrink: 0;
+  padding: 4px 10px;
+}
+
+/* Arrastando: a linha mostra onde o tópico vai cair */
+.gd-topic.drop-before,
+.gd-topic.drop-after {
+  position: relative;
+}
+
+.gd-topic.drop-before::before,
+.gd-topic.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--evidence);
+  pointer-events: none;
+}
+
+.gd-topic.drop-before::before {
+  top: -3px;
+}
+
+.gd-topic.drop-after::after {
+  bottom: -3px;
+}
+
 /* "Cabeçalho": gap 9, padding [2,0,4,0] */
 .gd-topic-head {
   display: flex;
@@ -246,8 +277,24 @@
 .gd-grip {
   display: grid;
   place-items: center;
+  padding: 4px;
+  margin: -4px;
   color: var(--text-3);
   cursor: grab;
+  touch-action: none;
+}
+
+.gd-grip:hover {
+  color: var(--text-1);
+}
+
+.gd-columns:has(.gd-topic.dragging) {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.gd-columns:has(.gd-topic.dragging) * {
+  cursor: grabbing;
 }
 
 .gd-grip svg {
@@ -303,8 +350,7 @@
   color: var(--text-3);
 }
 
-.gd-marker.evidence,
-.gd-legend .evidence {
+.gd-marker.evidence {
   color: var(--evidence);
 }
 
@@ -370,33 +416,101 @@
   height: 13px;
 }
 
-/* Guia Fontes (o pen não desenha): as mesmas peças dos itens */
+/* Guia Fontes: uma fonte por bloco */
 .gd-sources {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   padding: 0 10px;
 }
 
-.gd-item.gd-source {
-  align-items: flex-start;
-  padding-left: 0;
+.gd-source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+}
+
+.gd-source + .gd-source {
+  border-top: 1px solid var(--line);
+}
+
+.gd-source-at {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
 .gd-where {
-  flex-shrink: 0;
-  font-size: 11.5px;
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: left;
+}
+
+.gd-where:hover {
+  color: var(--evidence);
+}
+
+/* Uma fonte: etiqueta, nome com link, site e o que a pesquisa achou nela */
+.gd-src {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gd-src-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.gd-src-name {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--text-1);
+}
+
+.gd-src-end {
+  white-space: nowrap;
+}
+
+.gd-src-name svg {
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  vertical-align: -1px;
   color: var(--text-3);
 }
 
-/* ---------- Margem (lB4QN): w 300, gap 14 ---------- */
+button.gd-src-name:hover,
+button.gd-src-name:hover svg {
+  color: var(--evidence);
+}
+
+.gd-src-site {
+  font-size: 12px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.gd-src-said {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* ---------- Coluna do tópico: w 300 a 400, gap 16 ---------- */
 
 .gd-margin {
-  width: 300px;
+  width: clamp(300px, 27%, 400px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-height: 0;
   overflow: hidden auto;
   /* espaço para o relevo dos cartões não ser cortado pela rolagem */
@@ -475,30 +589,91 @@
   gap: 6px;
 }
 
-/* "Legenda": $sunken, r 14, rebaixada 3/3 b7, gap 7, padding 12 */
-.gd-legend {
+/* "Fontes do tópico": $sunken, r 16, rebaixo, gap 12, padding 18 */
+.gd-block {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 12px;
-  border-radius: 14px;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 16px;
   background: var(--sunken);
   box-shadow: var(--inset-3);
 }
 
-.gd-legend-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-2);
+.gd-block h2 {
+  font-size: 13.5px;
+  font-weight: 600;
 }
 
-.gd-legend-row svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
+.gd-block .gd-src + .gd-src {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.gd-note,
+.gd-busy,
+.gd-error {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.gd-busy {
+  color: var(--text-2);
+  animation: gd-breathe 1.6s ease-in-out infinite;
+}
+
+.gd-error {
+  color: var(--caution);
+}
+
+.gd-busy.in-topic,
+.gd-note.in-topic,
+.gd-error.in-topic {
+  padding: 3px 0 3px 59px;
+}
+
+@keyframes gd-breathe {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-busy { animation: none; }
+}
+
+.gd-x {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+.gd-x:hover {
+  color: var(--text-1);
+}
+
+.gd-field {
+  field-sizing: content;
+  min-height: 60px;
+  max-height: 200px;
+  resize: none;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: var(--sunken);
+  box-shadow: var(--inset-3);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+
+.gd-field:focus {
+  box-shadow: var(--inset-3), 0 0 0 1.5px var(--evidence);
+}
+
+.gd-field::placeholder {
   color: var(--text-3);
 }
 
@@ -513,6 +688,15 @@
 
 /* Abaixo disso, documento e margem empilham e a coluna inteira rola */
 @container (max-width: 820px) {
+  .gd-top,
+  .gd-history {
+    gap: 6px;
+  }
+
+  .btn.md.gd-present {
+    padding: 0 12px;
+  }
+
   .gd-columns {
     flex-direction: column;
     overflow: hidden auto;
@@ -536,12 +720,8 @@
   }
 
   .gd-margin .gd-card,
-  .gd-margin .gd-legend {
+  .gd-margin .gd-block {
     flex: 1 1 240px;
-  }
-
-  .gd-margin > .spacer {
-    display: none;
   }
 
   /* Topo numa linha só: a contagem cede espaço antes dos botões */
@@ -554,4 +734,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* Janela estreita: os botões do meio ficam só com o ícone (o nome segue na dica) */
+@container (max-width: 982px) {
+  .btn.md.gd-all,
+  .btn.md.gd-back {
+    padding: 0 11px;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+.gd-add[hidden] {
+  display: none;
 }

@@ -2,6 +2,7 @@
  * Documento de cada projeto no SQLite (coleção "projects"). Cada etapa grava só a sua parte
  * com `patchProject`, e lê o que as etapas anteriores deixaram com `loadProject`.
  */
+import { deckIdOf, deleteDeck, loadDeck } from "./presentations";
 import { db } from "./backend";
 
 export type ProjectDoc = {
@@ -40,6 +41,9 @@ export async function deleteProject(id: string): Promise<void> {
   deleted.add(id);
   try {
     await db.delete(COLLECTION, id);
+    // A apresentação só se abre pelo projeto: vai junto.
+    const deck = await loadDeck(deckIdOf(id));
+    if (deck) await deleteDeck(deck);
   } catch (e) {
     deleted.delete(id);
     throw e;

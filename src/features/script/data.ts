@@ -12,7 +12,7 @@ export const minCoherent = 9;
 
 /** "Até aqui" (painel do Antes de escrever). */
 export const doneSteps = [
-  { step: "briefing" as const, name: "Briefing", detail: "revisado · Long-form · modo falado" },
+  { step: "briefing" as const, name: "Briefing", detail: "revisado · Long-form" },
   { step: "pesquisa" as const, name: "Pesquisa", detail: "profunda · 6 fontes · 7 evidências mantidas" },
 ];
 
@@ -23,7 +23,6 @@ export const baseItems = [
   { label: "Sua visão", value: "Opinião sobre o status verde + 2 experiências" },
   { label: "Achados", value: "7 evidências mantidas · 2 destacadas · 6 fontes" },
   { label: "Grupo", value: "3 vídeos · 2.140 comentários · 3 transcrições" },
-  { label: "Modo de escrita", value: "Falado, para voz de IA (do briefing)" },
 ];
 
 /** Seções do roteiro, com o tempo de início. */

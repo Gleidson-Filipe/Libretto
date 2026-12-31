@@ -7,6 +7,7 @@ import { listProjects, loadProject, patchProject, type ProjectDoc } from "../../
 import { writeScript, type Took, type WriteStage } from "./api";
 import type { Saved } from "./Editor";
 import type { Setup } from "./Script";
+import { writingOf, type WritingMode } from "./mode";
 
 /** `stageAt`: quando a etapa atual começou; `usual`: quanto cada etapa costuma levar, em segundos (a barra de progresso). */
 export type Job = { stage: WriteStage; startedAt: number; stageAt: number; usual: Usual; state: "escrevendo" | "pronto" | "falhou"; error?: string };
@@ -14,17 +15,16 @@ export type Job = { stage: WriteStage; startedAt: number; stageAt: number; usual
 export type Usual = Required<Took>;
 /** Medido num Long-form falado de 13 min (2026-12-28); vale até este computador ter os próprios tempos. */
 const USUAL: Usual = { estudo: 15, forma: 119, rascunho: 102, revisao: 62, acabamento: 16, fala: 59 };
-const isSpoken = (p: ProjectDoc) => (p.briefing as { mode?: string } | undefined)?.mode !== "documental";
 
 /** Os tempos do último roteiro do mesmo tipo e modo, já que a IA e o computador mudam de pessoa para pessoa. */
-async function usualTimes(project: ProjectDoc): Promise<Usual> {
+async function usualTimes(project: ProjectDoc, writing: WritingMode): Promise<Usual> {
   const took = (p: ProjectDoc) => (p.script as Saved | undefined)?.doc.took;
   const last = (await listProjects().catch(() => []))
-    .filter((p) => p.kind === project.kind && isSpoken(p) === isSpoken(project) && took(p)?.rascunho)
+    .filter((p) => p.kind === project.kind && writingOf(p) === writing && took(p)?.rascunho)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const usual = { ...USUAL, ...(last && took(last)) };
   // O estudo dos vídeos costuma já estar pronto (0 s), mas às vezes roda aqui.
-  return { ...usual, estudo: Math.max(usual.estudo, USUAL.estudo), fala: isSpoken(project) ? Math.max(usual.fala, 1) : 0 };
+  return { ...usual, estudo: Math.max(usual.estudo, USUAL.estudo), fala: writing === "falado" ? Math.max(usual.fala, 1) : 0 };
 }
 
 type Store = { jobs: Map<string, Job>; cancels: Map<string, () => void>; listeners: Set<() => void> };
@@ -48,6 +48,7 @@ export function useJob(id: string): Job | undefined {
 
 export function startWriting(project: ProjectDoc, setup: Setup) {
   const { id } = project;
+  const writing = setup.writing ?? writingOf(project);
   cancels.get(id)?.();
   const task = writeScript(project, setup, (stage) => {
     const job = jobs.get(id);
@@ -55,8 +56,8 @@ export function startWriting(project: ProjectDoc, setup: Setup) {
   });
   cancels.set(id, task.cancel);
   const now = Date.now();
-  set(id, { stage: "estudo", startedAt: now, stageAt: now, usual: { ...USUAL, fala: isSpoken(project) ? USUAL.fala : 0 }, state: "escrevendo" });
-  void usualTimes(project).then((usual) => {
+  set(id, { stage: "estudo", startedAt: now, stageAt: now, usual: { ...USUAL, fala: writing === "falado" ? USUAL.fala : 0 }, state: "escrevendo" });
+  void usualTimes(project, writing).then((usual) => {
     const job = jobs.get(id);
     if (cancels.get(id) === task.cancel && job) set(id, { ...job, usual });
   });

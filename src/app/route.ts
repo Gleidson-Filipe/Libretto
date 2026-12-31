@@ -15,7 +15,7 @@ export type Route =
   | { area: "projeto"; step: ProjectStep }
   | { area: "ajustes"; section: SettingsSection };
 
-/** Tipo de vídeo do projeto aberto: o Guia troca a etapa Roteiro por Tópicos. */
+/** Tipo do projeto aberto. "guia" = Apresentação: escolhida em "Antes de escrever", troca a etapa Roteiro por Tópicos. */
 export type ProjectKind = "long" | "short" | "guia";
 
 export type OpenProject = {
@@ -28,6 +28,12 @@ export type OpenProject = {
 export type ScreenProps = {
   route: Route;
   go: (r: Route) => void;
+  /** Abre o Roteiro ou os Tópicos (Apresentação) e grava esse caminho como o tipo do projeto. */
+  follow: (to: "roteiro" | "topicos") => void;
+  /** Abre a apresentação deste projeto por cima do app, na mesma janela (SPEC §4.11). */
+  present: () => void;
+  /** Há uma apresentação deste projeto aberta ou sendo montada. */
+  presenting: boolean;
   /** Painel recolhível (Ctrl+B). Quando falso, a feature não desenha o aside. */
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;

@@ -9,6 +9,7 @@ import { channelOf, useProfiles } from "./lib/profile";
 import { Projects, ProjectsPanel, type Situation } from "./features/projects/Projects";
 import type { Format } from "./features/projects/data";
 import { appWindow, inTauri } from "./lib/window";
+import { deckIdOf } from "./lib/presentations";
 import { applyReadingPrefs } from "./features/settings/prefs";
 import { loadProject, patchProject, type ProjectDoc } from "./lib/projectDoc";
 import { startRoute, ver, type OpenProject, type ProjectStep, type Route, type ScreenProps, type Theme } from "./app/route";
@@ -19,6 +20,7 @@ const Research = lazy(() => import("./features/research/Research"));
 const Script = lazy(() => import("./features/script/Script"));
 const Topics = lazy(() => import("./features/guide/Topics"));
 const Settings = lazy(() => import("./features/settings/Settings"));
+const Live = lazy(() => import("./features/presentation/Live"));
 const AiSetup = lazy(() => import("./features/settings/AiSetup"));
 
 const stepScreens: Record<ProjectStep, ComponentType<ScreenProps>> = {
@@ -106,6 +108,19 @@ export function App() {
     lockTimer.current = window.setTimeout(() => setLocked(null), 5000);
   }
 
+  /** Apresentações abertas. Quem volta durante a montagem deixa a dela seguindo, escondida; `showing` é a que está na tela. */
+  const [decks, setDecks] = useState<string[]>([]);
+  const [showing, setShowing] = useState<string | null>(null);
+  const present = () => {
+    const { id } = project;
+    setDecks((d) => (d.includes(id) ? d : [...d, id]));
+    setShowing(id);
+  };
+  const dropDeck = (id: string) => {
+    setDecks((d) => d.filter((x) => x !== id));
+    setShowing((s) => (s === id ? null : s));
+  };
+
   function openProject(next: OpenProject, step: ProjectStep) {
     setProject(next);
     setProjectKey((k) => k + 1);
@@ -137,7 +152,7 @@ export function App() {
   /* Atalhos gerais (Ajustes › Atalhos). A ref guarda o estado atual para o ouvinte único. */
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keysRef.current = (e: KeyboardEvent) => {
-    if (aiSetup) return;
+    if (aiSetup || showing) return;
     if (route.area === "ajustes" && route.section === "atalhos") return; // capturando combinações
     const typing = isTyping(e);
     if (!typing && hit(e, "painel")) {
@@ -189,6 +204,19 @@ export function App() {
     }
     setRoute(r);
   };
+  /** Roteiro ou Apresentação (escolha de "Antes de escrever"). A troca não apaga nada: roteiro e tópicos ficam em campos separados. */
+  const follow = (to: "roteiro" | "topicos") => {
+    const { id } = project;
+    const kind = to === "topicos" ? "guia" : project.kind === "guia" ? "long" : project.kind;
+    void loadProject(id)
+      .then((p) => p && patchProject(id, { kind, stage: stepToStage[to] }))
+      .then(() => {
+        setProject((p) => (p.id === id ? { ...p, kind } : p));
+        setReached(2);
+        setVisited((v) => new Set(v).add(to));
+        setRoute({ area: "projeto", step: to });
+      });
+  };
   /** Até que etapa o projeto aberto chegou (0 Briefing, 1 Pesquisa, 2 Roteiro/Tópicos). */
   const [reached, setReached] = useState(2);
   useEffect(() => {
@@ -209,10 +237,12 @@ export function App() {
     guide ? { id: "topicos", label: "Tópicos", icon: ListTree } : { id: "roteiro", label: "Roteiro", icon: PenLine },
   ];
 
-  const props: ScreenProps = { route, go, panelOpen, setPanelOpen, theme, setTheme, project, ver };
+  const props: ScreenProps = { route, go, follow, panelOpen, setPanelOpen, theme, setTheme, project, ver, present, presenting: decks.includes(project.id) };
 
   return (
-    <div className="app">
+    <>
+    {/* Escondido, e não desmontado: as telas voltam como estavam, na mesma posição. */}
+    <div className="app" inert={!!showing} style={showing ? { visibility: "hidden" } : undefined}>
       {/* Mexer na janela (minimizar, arrastar) não é clicar fora do texto: a seleção fica. */}
       <header className="titlebar" data-tauri-drag-region onMouseDown={(e) => e.preventDefault()}>
         <span className="brand" data-tauri-drag-region>
@@ -380,6 +410,7 @@ export function App() {
                 onDeleted={(id) => {
                   // Roteiro ainda sendo escrito para ele: cancela.
                   void import("./features/script/jobs").then((m) => m.clearJob(id));
+                  dropDeck(id);
                   if (id !== project.id) return;
                   setProjectOpen(false);
                   setVisited(new Set());
@@ -406,5 +437,13 @@ export function App() {
         </Suspense>
       </div>
     </div>
+    {decks.map((id) => (
+      <div key={id} className="over-app" style={showing === id ? undefined : { display: "none" }}>
+        <Suspense fallback={null}>
+          <Live id={deckIdOf(id)} projectId={id} hidden={showing !== id} onHide={() => setShowing(null)} onLeave={() => dropDeck(id)} />
+        </Suspense>
+      </div>
+    ))}
+    </>
   );
 }

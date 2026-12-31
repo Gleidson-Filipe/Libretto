@@ -198,6 +198,10 @@
   border-radius: 14px 0 0 14px;
 }
 
+.ap-k.chev:last-child {
+  border-radius: 0 14px 14px 0;
+}
+
 .ap-k.chev:disabled {
   opacity: 0.55;
   color: var(--text-3);
@@ -223,10 +227,6 @@
   font-family: var(--font-num);
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-3);
-}
-
-.ap-k.num.past {
   color: var(--text-2);
 }
 
@@ -2080,7 +2080,7 @@
   background: #16181c;
 }
 
-.ap-designer .actions button {
+.ap-designer .actions button:not(.btn) {
   padding: 5px 10px;
   border-radius: 8px;
   background: #ffffff;
@@ -2494,7 +2494,12 @@
   }
 
   .ap-k.chname {
-    max-width: 120px;
+    max-width: 150px;
+  }
+
+  /* Sem espaço: só o capítulo atual e os vizinhos. */
+  .ap-chpill .far {
+    display: none;
   }
 
   .ap-top-right {

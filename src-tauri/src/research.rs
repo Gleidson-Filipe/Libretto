@@ -872,7 +872,7 @@ pub async fn source_check(id: String, custom: Option<Connector>) -> Result<usize
 
 /// `sources`: ids da tabela de Ajustes › Fontes de pesquisa. `lang`: idioma do canal.
 #[tauri::command]
-pub async fn research_search(query: String, sources: Vec<String>, lang: Option<String>, custom: Option<Vec<Connector>>) -> SearchResult {
+pub async fn research_search(query: String, sources: Vec<String>, lang: Option<String>, custom: Option<Vec<Connector>>, cloud: Option<bool>) -> SearchResult {
     let lang = lang.unwrap_or_else(|| "pt".into());
     let custom = custom.unwrap_or_default();
     // A busca do Firecrawl gasta crédito: só entra se as outras fontes não trouxerem nada.
@@ -895,7 +895,7 @@ pub async fn research_search(query: String, sources: Vec<String>, lang: Option<S
             Err(message) => errors.push(SourceError { source, message }),
         }
     }
-    if last && findings.is_empty() && secrets::get("firecrawl").is_some() {
+    if last && cloud != Some(false) && findings.is_empty() && secrets::get("firecrawl").is_some() {
         match firecrawl(&query).await {
             Ok(mut f) => {
                 crate::usage::spend("firecrawl");

@@ -345,7 +345,7 @@ function ProfileForm({ initial, editing, onCancel, onSave }: { initial: Draft; e
                   block
                 />
               </div>
-              <p className="st-hint">No YouTube: Long-form, Short e Guia em tópicos. Nas outras redes, só Short.</p>
+              <p className="st-hint">No YouTube: Long-form, Short e Apresentação. Nas outras redes, só Short.</p>
             </Field>
             <div className="st-row">
               <Field label="Nome do perfil">

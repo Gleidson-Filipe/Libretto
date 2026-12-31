@@ -11,9 +11,6 @@ export type Topic = { id: string; title: string; items: Item[] };
 
 export const intro = "Tópicos para você conduzir de improviso. Cada item é um lembrete, não uma fala pronta.";
 
-/** "5 tópicos · 14 itens · 6 fontes": o número de fontes vem da Pesquisa. */
-export const sourceCount = 6;
-
 export const seedTopics: Topic[] = [
   {
     id: "t1",
@@ -64,18 +61,3 @@ export const seedComment = {
   /** "Aplicar": o item da sua história sobe para o começo do tópico. */
   moveItemId: "i8",
 };
-
-/** Margem: aviso do agente. */
-export const seedSuggestion = {
-  title: "Ficou de fora",
-  text: "O contraponto (call center rendeu 13% mais em casa) não entrou em nenhum tópico. Vale um item no tópico 2?",
-  topicId: "t2",
-  /** "Incluir": o item que entra no tópico 2 (texto tirado do próprio aviso). */
-  item: { kind: "dado" as ItemKind, text: "Call center rendeu 13% mais em casa" },
-};
-
-export const legend = [
-  { kind: "dado" as const, text: "dado dos achados, com fonte" },
-  { kind: "voce" as const, text: "sua experiência, do briefing" },
-  { kind: "grip" as const, text: "arraste para reordenar" },
-];

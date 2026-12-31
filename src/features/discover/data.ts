@@ -319,10 +319,10 @@ export const candidates: Candidate[] = [
   },
 ];
 
+/** Roteiro ou Apresentação não se escolhe aqui: é em "Antes de escrever" (usuário, 2026-12-30). */
 export const videoTypes = [
   { id: "short", label: "Short", hint: "até 60 s · gancho e um ponto" },
   { id: "long", label: "Long-form", hint: "roteiro corrido · com duração" },
-  { id: "guia", label: "Guia em tópicos", hint: "tópicos + apresentação" },
 ] as const;
 
 export type VideoType = (typeof videoTypes)[number]["id"];

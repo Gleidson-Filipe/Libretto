@@ -4,7 +4,7 @@ import { ver } from "../../app/route";
 import { listProjects, onProjectDeleted, type ProjectDoc } from "../../lib/projectDoc";
 import { active, counts, months, type Active, type Done, type Format } from "./data";
 
-const labels: Record<Format, string> = { long: "Long-form", short: "Short", guia: "Guia em tópicos" };
+const labels: Record<Format, string> = { long: "Long-form", short: "Short", guia: "Apresentação" };
 
 function when(ts: number) {
   const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 86_400_000);

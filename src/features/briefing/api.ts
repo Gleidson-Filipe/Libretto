@@ -1,7 +1,7 @@
 /** Briefing gerado e reescrito pela IA (SPEC §4.6, §4.9). */
 import { parseJson, runAi } from "../../lib/ai";
 import { activeProfile } from "../../lib/profile";
-import { argumentos, assuntos, footer, ideia, initialNotes, mensagem, oportunidade, problema, vision, type Note, type SectionId, type WritingMode } from "./data";
+import { argumentos, assuntos, footer, ideia, initialNotes, mensagem, oportunidade, problema, vision, type Note, type SectionId } from "./data";
 import perguntas from "./skills/perguntas.md?raw";
 
 /** Pergunta do agente ao criador, sempre opcional; vazia enquanto ele não responde. */
@@ -20,7 +20,8 @@ export type BriefingDoc = {
   notes: Record<SectionId, Note[]>;
   opinion: string;
   experiences: string[];
-  mode: WritingMode;
+  /** Só em projetos antigos: o modo de escrita agora fica em `script.setup.writing` (`script/mode.ts`). */
+  mode?: string;
   questions?: Question[];
   /** O que já foi perguntado: a frase não se repete, mas o assunto pode voltar mais bem perguntado. */
   asked?: string[];
@@ -44,7 +45,7 @@ type ForAi = Partial<BriefingDoc> & { answers?: { note: string; list: string[] }
 
 /** O briefing que as outras etapas mandam à IA: as respostas vão à parte das experiências, e pergunta sem resposta fica de fora. */
 export function briefingForAi(briefing: unknown): ForAi {
-  const { questions, asked: _asked, refused: _refused, settled: _settled, ...rest } = (briefing ?? {}) as Partial<BriefingDoc>;
+  const { questions, asked: _asked, refused: _refused, settled: _settled, mode: _mode, ...rest } = (briefing ?? {}) as Partial<BriefingDoc>;
   const told = answers({ questions });
   return told.length ? { ...rest, answers: { note: ANSWERS_NOTE, list: told } } : rest;
 }
@@ -82,7 +83,6 @@ export const exampleBriefing: BriefingDoc = {
   notes: initialNotes,
   opinion: vision.opinion,
   experiences: vision.experiences,
-  mode: "falado",
   kept: [],
 };
 
@@ -122,7 +122,6 @@ export function generateBriefing(title: string, kind: string, ficha: unknown) {
       notes: { ideia: [], problema: [], assuntos: [], argumentos: [], mensagem: [], oportunidade: [] },
       opinion: "",
       experiences: [],
-      mode: "falado",
       kept: [],
     })),
   };

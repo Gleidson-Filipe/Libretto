@@ -200,7 +200,8 @@ export type Connector = {
 };
 
 export const research = {
-  search: (query: string, sources: string[], lang?: string, custom?: Connector[]): Promise<SearchResult> =>
-    inTauri ? invoke("research_search", { query, sources, lang, custom }) : needsApp(),
+  /** `cloud: false`: o Firecrawl só lê as páginas aqui, sem gastar crédito numa busca dele. */
+  search: (query: string, sources: string[], lang?: string, custom?: Connector[], cloud?: boolean): Promise<SearchResult> =>
+    inTauri ? invoke("research_search", { query, sources, lang, custom, cloud }) : needsApp(),
   testConnector: (connector: Connector, query: string): Promise<Finding[]> =>
     inTauri ? invoke("connector_test", { connector, query }) : needsApp(),};

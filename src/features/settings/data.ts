@@ -9,9 +9,9 @@ export const networkName: Record<Network, string> = {
   facebook: "Facebook",
 };
 
-/** SPEC §4.1: Long-form e Guia só no YouTube; nas outras redes, só Short. */
+/** SPEC §4.1: Long-form e Apresentação só no YouTube; nas outras redes, só Short. */
 export function formatsOf(n: Network): string[] {
-  return n === "youtube" ? ["Long-form", "Short", "Guia"] : ["Short"];
+  return n === "youtube" ? ["Long-form", "Short", "Apresentação"] : ["Short"];
 }
 
 export type Profile = {
@@ -229,9 +229,9 @@ export const shortcutGroups: { name: string; column: "left" | "right"; items: Sh
     name: "Canvas",
     column: "right",
     items: [
-      { id: "selecionar", label: "Selecionar · Mão", combos: [["V"], ["H"]] },
+      { id: "selecionar", label: "Selecionar", combos: [["V"]] },
       { id: "texto", label: "Texto · Forma · Nota", combos: [["T"], ["R"], ["N"]] },
-      { id: "conector", label: "Conector · Desenho", combos: [["C"], ["P"]] },
+      { id: "conector", label: "Conector · Desenho · Borracha", combos: [["C"], ["P"], ["E"]] },
       { id: "biblioteca", label: "Biblioteca", combos: [["L"]] },
       { id: "enquadrar", label: "Enquadrar tudo", combos: [["Shift", "1"]] },
     ],

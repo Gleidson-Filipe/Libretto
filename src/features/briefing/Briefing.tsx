@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
-  ArrowRight, ArrowUp, Check, ChevronUp, Circle, CircleDashed, CircleDot, GitMerge, Layers, Loader, MessageSquarePlus, Pencil, Plus, Presentation,
+  ArrowRight, ArrowUp, Check, ChevronUp, CircleDashed, GitMerge, Layers, Loader, MessageSquarePlus, Pencil, Plus, Presentation,
   RectangleHorizontal, RectangleVertical, ScanText, Sparkles, TriangleAlert, Undo2, UserRound, X,
 } from "lucide-react";
 import type { ProjectKind, ScreenProps } from "../../app/route";
@@ -8,17 +8,18 @@ import { useReached } from "../../lib/useReached";
 import { Button } from "../../components/Button";
 import { AiError } from "../../components/AiError";
 import { Loading } from "../../components/Loading";
+import { UndoNote } from "../../components/UndoNote";
 import { findPattern } from "../../lib/aiPatterns";
 import { loadProject, patchProject, reachStage } from "../../lib/projectDoc";
 import { askCreator, dropUnanswered, exampleBriefing, generateBriefing, isOpen, mergeVision, rewriteSentence, visionSignature, visionSummary, type BriefingDoc } from "./api";
-import { header, labels, modes, panel, vision, type Note, type SectionId } from "./data";
+import { header, labels, panel, vision, type Note, type SectionId } from "./data";
 import "./briefing.css";
 
 const WRITING = "Escrevendo o briefing…";
 const MERGING = "Unindo sua visão…";
 const ASKING = "Pensando nas perguntas…";
 const REVIEWING = "Repensando as perguntas…";
-const kindLabel: Record<ProjectKind, string> = { long: "Long-form", short: "Short", guia: "Guia em tópicos" };
+const kindLabel: Record<ProjectKind, string> = { long: "Long-form", short: "Short", guia: "Apresentação" };
 const kindIcon = { long: RectangleHorizontal, short: RectangleVertical, guia: Presentation };
 
 /** Pen: "Projeto / Briefing" (N7ZVQK) e "Projeto / Briefing — escuro" (JXBPm). */
@@ -54,7 +55,7 @@ export default function Briefing(props: ScreenProps) {
   const job = useRef<{ cancel: () => void } | null>(null);
   /** Só projetos que existem no banco são gravados (o de exemplo não). */
   const real = useRef(false);
-  const { notes, opinion, experiences, mode } = doc;
+  const { notes, opinion, experiences } = doc;
   while (expKeys.current.length < experiences.length) expKeys.current.push(nextId.current++);
 
   function change(fn: (d: BriefingDoc) => BriefingDoc) {
@@ -528,7 +529,7 @@ export default function Briefing(props: ScreenProps) {
                 <div className="br-field-group">
                   <span className="br-field-label">{vision.questionsLabel}</span>
                   {questions.filter((q) => (q.dismissed ? q.dismissed === true && undoable.includes(q.id) : !(thinking && isOpen(q)))).map((q) => q.dismissed ? (
-                    <Dismissed key={q.id} text={q.text} onUndo={() => dismiss(q.id, false)} onGone={() => forget(q.id)} />
+                    <UndoNote key={q.id} onUndo={() => dismiss(q.id, false)} onGone={() => forget(q.id)}>{`Dispensada: ${q.text}`}</UndoNote>
                   ) : (
                     <ConfirmField
                       key={`${opened}-${q.id}`}
@@ -542,7 +543,7 @@ export default function Briefing(props: ScreenProps) {
                     />
                   ))}
                   {!thinking && removed.length > 0 && (
-                    <p className="br-dismissed">
+                    <p className="undo-note">
                       <span title={removed.map((q) => q.text).join("\n")}>O agente tirou {removed.length === 1 ? "1 pergunta" : `${removed.length} perguntas`}</span>
                       <button type="button" onClick={() => change((d) => ({ ...d, questions: d.questions?.map((q) => (q.dismissed === "agente" ? { ...q, dismissed: false } : q)) }))}>
                         <Undo2 />
@@ -579,27 +580,6 @@ export default function Briefing(props: ScreenProps) {
                 )}
 
                 <span className="br-fill" />
-
-                <div className="br-field-group">
-                  <span className="br-field-label" id="br-mode-label">
-                    {vision.modeLabel}
-                  </span>
-                  <div className="br-modes" role="radiogroup" aria-labelledby="br-mode-label">
-                    {modes.map((m) => {
-                      const on = mode === m.id;
-                      return (
-                        <button key={m.id} type="button" role="radio" aria-checked={on} className={on ? "br-mode br-on" : "br-mode"} onClick={() => change((d) => ({ ...d, mode: m.id }))}>
-                          {on ? <CircleDot /> : <Circle />}
-                          <span className="br-mode-text">
-                            <span className="br-lbl">{m.label}</span>
-                            <span className="br-detail">{m.detail}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="br-note-small">{vision.modeNote}</p>
-                </div>
 
                 <span className="groove br-merge">
                   <button
@@ -661,25 +641,6 @@ type FieldProps = {
   /** Saiu do campo sem texto. */
   onEmpty?: () => void;
 };
-
-/** Tempo do "Desfazer" depois do ×. */
-const UNDO_MS = 6000;
-
-/** Pergunta recém-dispensada. A barra encolhe e a linha some; com o foco do teclado nela, a barra para (o mouse não conta: depois do × ele já está em cima). */
-function Dismissed({ text, onUndo, onGone }: { text: string; onUndo: () => void; onGone: () => void }) {
-  const [held, setHeld] = useState(false);
-  return (
-    <p className={held ? "br-dismissed br-timed br-held" : "br-dismissed br-timed"} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-      <span title={text}>Dispensada: {text}</span>
-      <button type="button" onClick={onUndo}>
-        <Undo2 />
-        Desfazer
-      </button>
-      {/* O tempo que falta: a própria barra decide a hora de sumir. */}
-      <i aria-hidden="true" style={{ animationDuration: `${UNDO_MS}ms` }} onAnimationEnd={onGone} />
-    </p>
-  );
-}
 
 /**
  * Campo com a seta de confirmar dentro (pedido do usuário, 2026-12-28). Confirmado, encolhe para uma linha, e o clique abre de novo.

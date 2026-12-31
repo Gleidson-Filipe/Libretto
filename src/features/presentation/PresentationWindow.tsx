@@ -1,8 +1,9 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, LibraryBig, Minus, Palette, Play, Plus, Redo2, Scan, Sparkles, Square, Undo2, Wallpaper, X } from "lucide-react";
+import { ArrowLeft, LibraryBig, Minus, Palette, Play, Redo2, Sparkles, Square, Undo2, Wallpaper, X } from "lucide-react";
 import { appWindow } from "../../lib/window";
 import { Icon } from "./icons";
 import { hit } from "../../lib/shortcuts";
+import { ChapterPill, IconButton, ZOOMS, ZoomPill } from "./bars";
 import { ShaderBg, shaderCompiles } from "./ShaderBg";
 import { chapters, projectTitle, toolGroups, type BackgroundId, type StyleId, type ToolId } from "./data";
 import { Background, Cap1, Cap2, Cap3, Cap3Flow, Cap4, Cap5 } from "./canvases";
@@ -12,7 +13,7 @@ import { ChapterBand, FocusCap3Dado, PresentHint } from "./present";
 import "./presentation.css";
 
 /*
- * Janela de apresentação do modo Guia (SPEC §4.11): janela própria, sem a moldura do app.
+ * Exemplo do pen da apresentação (SPEC §4.11), aberto por `?janela=apresentacao`.
  * Barras: versão C aprovada (qMEZQ claro, umjQs escuro). Com "Acompanhar o conteúdo"
  * (localStorage libretto.presentationBars = "conteudo"), as barras usam as cores do estilo
  * do vídeo (EYZeA); se o estilo não tiver paleta para as barras ou faltar contraste, voltam ao tema do app.
@@ -70,8 +71,7 @@ function start() {
   return s;
 }
 
-const ZOOMS = [50, 65, 80, 100, 125, 150];
-
+/** Telas de exemplo do pen (`?ver=`), para revisar no navegador. A de verdade é `Live.tsx`, dentro do app. */
 export default function PresentationWindow() {
   const init = useRef(start()).current;
   const [theme] = useState<Theme>(initialTheme);
@@ -189,7 +189,7 @@ export default function PresentationWindow() {
     [step, steps, chapter],
   );
 
-  const goChapter = (dir: 1 | -1) => {
+  const goChapter = (dir: number) => {
     const next = chapter + dir;
     if (next < 0 || next >= chapters.length) return;
     setChapter(next);
@@ -297,11 +297,10 @@ export default function PresentationWindow() {
         <div className="ap-top-center" data-tauri-drag-region>
           <ChapterPill
             chapter={chapter}
-            step={step}
             content={contentBars}
             onPrev={() => goChapter(-1)}
             onNext={() => goChapter(1)}
-            onStep={setStep}
+            onGo={(i) => goChapter(i - chapter)}
           />
         </div>
         <div className="ap-top-right">
@@ -389,113 +388,6 @@ export default function PresentationWindow() {
             {!anyPanel && <Minimap pan={pan} zoom={zoom} />}
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Botão de ícone com sulco (Sulco / X: r12, padding 2; face 32×30, r10) ---------- */
-
-function IconButton({ label, on, onClick, disabled, children }: { label: string; on?: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return (
-    <span className={on ? "groove ap-g is-on" : "groove ap-g"}>
-      <button type="button" className="btn secondary ap-ib" aria-label={label} title={label} aria-pressed={on} onClick={onClick} disabled={disabled}>
-        {children}
-      </button>
-    </span>
-  );
-}
-
-/* ---------- Capítulos e etapas (pílula com sombra por tecla, i7z4A) ---------- */
-
-function ChapterPill({ chapter, step, content, onPrev, onNext, onStep }: {
-  chapter: number; step: number; content: boolean; onPrev: () => void; onNext: () => void; onStep: (s: number) => void;
-}) {
-  const ch = chapters[chapter];
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [rects, setRects] = useState<{ left: number; width: number; down: boolean }[]>([]);
-  const nums = Array.from({ length: ch.steps }, (_, i) => i + 1);
-
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const measure = () => {
-      const keys = Array.from(track.querySelectorAll<HTMLElement>(":scope > .ap-k"));
-      const total = track.offsetWidth + 3;
-      setRects(
-        keys.map((k, i) => {
-          const start = i === 0 ? 0 : keys[i - 1].offsetLeft + keys[i - 1].offsetWidth + 1.5;
-          const end = i === keys.length - 1 ? total : k.offsetLeft + k.offsetWidth + 1.5;
-          return { left: start, width: end - start, down: k.classList.contains("on") };
-        }),
-      );
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(track);
-    return () => ro.disconnect();
-  }, [chapter, step, ch.steps]);
-
-  const last = rects.length - 1;
-  return (
-    <div className="pill ap-chpill" style={{ "--r": "14px" } as CSSProperties} role="group" aria-label="Capítulos e etapas">
-      {!content && (
-        <div className="pill-shadows" aria-hidden="true">
-          {rects.map((r, i) => (
-            <span key={i} className={[r.down && "down", i === 0 && "first", i === last && "last"].filter(Boolean).join(" ")} style={{ left: r.left, width: r.width }} />
-          ))}
-        </div>
-      )}
-      <div className="pill-aro">
-        <div className="pill-track" ref={trackRef}>
-          <button type="button" className="ap-k chev" aria-label="Capítulo anterior" disabled={chapter === 0} onClick={onPrev}>
-            <ChevronLeft size={15} />
-          </button>
-          <span className="divider" />
-          <span className="ap-k chname" title={`Cap. ${ch.n} · ${ch.title}`}>
-            <span>Cap. {ch.n} · {ch.title}</span>
-          </span>
-          <span className="divider" />
-          <button type="button" className="ap-k chev" aria-label="Próximo capítulo" disabled={chapter === chapters.length - 1} onClick={onNext}>
-            <ChevronRight size={15} />
-          </button>
-          {nums.map((n) => {
-            const on = n === step;
-            const wall = !content && (n === step || n - 1 === step);
-            return (
-              <Fragment key={n}>
-                <span className={wall ? "divider wall" : "divider"} />
-                <button
-                  type="button"
-                  className={["ap-k", "num", on && "on", n < step && "past"].filter(Boolean).join(" ")}
-                  aria-label={`Etapa ${n}`}
-                  aria-pressed={on}
-                  onClick={() => onStep(n)}
-                >
-                  <span className="face">{n}</span>
-                </button>
-              </Fragment>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Zoom (AHJeE) e minimapa (zhMOS) ---------- */
-
-function ZoomPill({ zoom, content, onOut, onIn, onFit }: { zoom: number; content: boolean; onOut: () => void; onIn: () => void; onFit: () => void }) {
-  return (
-    <div className={content ? "ap-zoom content" : "ap-zoom"} role="group" aria-label="Zoom">
-      <div className="pill-track">
-        <button type="button" className="ap-zk" aria-label="Diminuir o zoom" disabled={zoom === ZOOMS[0]} onClick={onOut}><Minus size={15} /></button>
-        <span className="divider" />
-        <button type="button" className="ap-zk" aria-label="Aumentar o zoom" disabled={zoom === ZOOMS[ZOOMS.length - 1]} onClick={onIn}><Plus size={15} /></button>
-        <span className="divider" />
-        <span className="ap-zpct mono">{zoom}%</span>
-        <span className="divider" />
-        <button type="button" className="ap-zk" aria-label="Enquadrar tudo" onClick={onFit}><Scan size={15} /></button>
       </div>
     </div>
   );

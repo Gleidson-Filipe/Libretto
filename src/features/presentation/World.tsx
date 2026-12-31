@@ -1,0 +1,216 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { CardBody } from "./cards";
+import { CardShape } from "./CardShape";
+import { formOf, lookClass, lookVars, paint, samePair, place, stepsOf, widthOf, type Card, type Crop, type DeckChapter, type Rect, type Size, type Words } from "./deck";
+import { dents, forms } from "./shapes";
+
+/** Mede os cartões de verdade: a disposição usa o tamanho real, com qualquer texto e qualquer fonte. */
+export function useLayout(ch: DeckChapter) {
+  const [sizes, setSizes] = useState<Record<string, Size>>({});
+  const seen = useRef(new Map<string, HTMLElement>());
+  const ro = useRef<ResizeObserver | null>(null);
+  ro.current ??= new ResizeObserver((entries) => {
+    setSizes((old) => {
+      let next = old;
+      for (const e of entries) {
+        const el = e.target as HTMLElement;
+        const id = el.dataset.card!;
+        const s = { w: el.offsetWidth, h: el.offsetHeight };
+        if (s.w && (old[id]?.w !== s.w || old[id]?.h !== s.h)) next = { ...next, [id]: s };
+      }
+      return next;
+    });
+  });
+  const refs = useRef(new Map<string, (el: HTMLElement | null) => void>());
+  const measure = useCallback((id: string) => {
+    let fn = refs.current.get(id);
+    if (!fn) {
+      fn = (el) => {
+        const old = seen.current.get(id);
+        if (old) ro.current?.unobserve(old);
+        seen.current.delete(id);
+        if (el) {
+          seen.current.set(id, el);
+          ro.current?.observe(el);
+        }
+      };
+      refs.current.set(id, fn);
+    }
+    return fn;
+  }, []);
+  const ready = ch.cards.every((c) => sizes[c.id]);
+  const placed = useMemo(() => place(ch, sizes), [ch, sizes]);
+  return { ...placed, ready, measure };
+}
+
+type Props = {
+  ch: DeckChapter;
+  n: number;
+  words: Words;
+  layout: ReturnType<typeof useLayout>;
+  step: number;
+  sceneStep: number;
+  onSceneStep: (s: number) => void;
+  /** Gravando: só aparece o que já foi revelado, com a etapa atual em foco. */
+  presenting?: boolean;
+  /** Mostra em cada cartão o número da etapa em que ele aparece. */
+  order?: boolean;
+  selected?: string | null;
+  editing?: string | null;
+  linking?: string | null;
+  /** Cartão sendo arrastado ou esticado agora. */
+  moving?: { id: string; rect: Partial<Rect> } | null;
+  onCardDown?: (e: RPointerEvent, c: Card) => void;
+  onEdit?: (id: string) => void;
+  /** O texto perdeu o foco para fora do cartão. */
+  onEditEnd?: (id: string) => void;
+  onChange?: (id: string, patch: Partial<Card>) => void;
+  onResize?: (e: RPointerEvent, c: Card) => void;
+  /** Linha selecionada, e o clique nela. */
+  picked?: { a: string; b: string } | null;
+  onEdge?: (e: RPointerEvent, l: { a: string; b: string }) => void;
+  /** Imagem sendo recortada. */
+  cropping?: { id: string; crop: Crop } | null;
+  onCrop?: (r: Crop) => void;
+  onCropStart?: (id: string) => void;
+};
+
+export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, presenting, order, selected, editing, linking, moving, onCardDown, onEdit, onEditEnd, onChange, onResize, picked, onEdge, cropping, onCrop, onCropStart }: Props) {
+  // Ao abrir a edição, o cursor já entra no texto, com ele marcado: é só digitar.
+  useEffect(() => {
+    if (!editing || !layout.ready) return; // cartão novo ainda sem medida está escondido e não recebe o cursor
+    const t = setTimeout(() => {
+      const texts = [...document.querySelectorAll<HTMLElement>(`[data-card="${editing}"] [contenteditable]`)];
+      const el = texts.find((t) => t.textContent) ?? texts[0];
+      if (!el || el.closest("[data-card]")!.contains(document.activeElement)) return;
+      el.focus();
+      document.getSelection()?.selectAllChildren(el);
+    });
+    return () => clearTimeout(t);
+  }, [editing, layout.ready]);
+  const groups = stepsOf(ch);
+  const stepOf = new Map(groups.flatMap((g, i) => g.map((c) => [c.id, i + 1] as const)));
+  const rectOf = (id: string): Rect => ({ ...layout.rects[id], ...(moving?.id === id ? moving.rect : {}) });
+  const dent = (id: string) => {
+    const form = formOf(ch.cards.find((c) => c.id === id)!);
+    const r = rectOf(id);
+    return form && r.w && r.h ? dents(form, r.w, r.h) : undefined;
+  };
+  const hidden = (id: string) => presenting && (stepOf.get(id) ?? 0) > step;
+  return (
+    <>
+      <svg className="pv-links" aria-hidden="true">
+        {layout.edges.map((e, i) => {
+          if (presenting && (hidden(e.a) || hidden(e.b))) return null;
+          const { d, p, q, dir } = curve(rectOf(e.a), rectOf(e.b), e.look?.route, dent(e.a), dent(e.b));
+          const on = stepOf.get(e.b) === step;
+          const tint = paint(e.look?.color)?.css;
+          const size = e.look?.size ?? 2;
+          const dot = Math.max(4, size * 1.4);
+          const tip = 9 + size * 2.4;
+          // Para onde a ponta olha: a reta segue a própria inclinação; as outras chegam de frente no cartão.
+          const turn = e.look?.route === "reta" ? Math.atan2(q[1] - p[1], q[0] - p[0]) : dir === "x" ? (q[0] < p[0] ? Math.PI : 0) : q[1] < p[1] ? -Math.PI / 2 : Math.PI / 2;
+          const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
+          const [bx, by] = [q[0] - ux * tip, q[1] - uy * tip];
+          return (
+            <g key={`${e.a}-${e.b}-${i}`} className={[on && "on", picked && samePair(picked, e) && "picked"].filter(Boolean).join(" ")}>
+              {onEdge && <path className="hit" d={d} onPointerDown={(ev) => onEdge(ev, e)} />}
+              <path d={d} style={{ stroke: tint, strokeWidth: size, strokeDasharray: e.look?.dash ? `${size * 2 + 4} ${size * 2 + 5}` : undefined }} />
+              <circle cx={p[0]} cy={p[1]} r={dot} style={{ fill: tint }} />
+              {e.look?.arrow
+                ? <polygon points={`${q[0]},${q[1]} ${bx - uy * tip * 0.6},${by + ux * tip * 0.6} ${bx + uy * tip * 0.6},${by - ux * tip * 0.6}`} style={{ fill: tint }} />
+                : <circle cx={q[0]} cy={q[1]} r={dot} style={{ fill: tint }} />}
+            </g>
+          );
+        })}
+      </svg>
+      {ch.cards.map((c) => {
+        if (presenting && c.kind === "anotacao") return null;
+        const r = rectOf(c.id);
+        const s = stepOf.get(c.id);
+        const cls = ["pv-card", `k-${c.kind}`, s === step && "now", hidden(c.id) && "off", presenting && s !== undefined && s < step && "past", selected === c.id && "sel", linking === c.id && "link", editing === c.id && "edit", cropping?.id === c.id && "cropping", lookClass(c)];
+        const form = c.kind !== "forma" && formOf(c);
+        const inner = form && forms[form].inner;
+        const w = moving?.id === c.id && moving.rect.w ? moving.rect.w : widthOf(c);
+        return (
+          <div
+            key={c.id}
+            ref={layout.measure(c.id)}
+            data-card={c.id}
+            className={cls.filter(Boolean).join(" ")}
+            style={{ ...lookVars(c), ...(form && inner ? { "--rows": `${inner[0]}fr ${100 - inner[0] - inner[2]}fr ${inner[2]}fr`, "--cols": `${inner[3]}fr ${100 - inner[1] - inner[3]}fr ${inner[1]}fr`, "--ratio": forms[form].ratio ?? "auto" } : {}), left: r.x, top: r.y, width: c.kind === "solto" && !c.w && !(moving?.id === c.id && moving.rect.w) ? "max-content" : w, maxWidth: c.kind === "solto" && !c.w && moving?.id !== c.id ? w : undefined, visibility: layout.ready ? undefined : "hidden" } as CSSProperties}
+            onPointerDown={onCardDown && ((e) => onCardDown(e, c))}
+            onBlur={editing === c.id ? (e) => {
+              const card = e.currentTarget;
+              setTimeout(() => document.hasFocus() && !card.contains(document.activeElement) && onEditEnd?.(c.id));
+            } : undefined}
+            onDoubleClick={onEdit && (() => onEdit(c.id))}
+          >
+            <CardShape card={c} w={r.w} h={r.h} />
+            <CardBody card={c} n={n} words={words} editing={editing === c.id} onChange={(p) => onChange?.(c.id, p)} sceneStep={sceneStep} onSceneStep={onSceneStep} live={presenting}
+              draft={cropping?.id === c.id ? cropping.crop : undefined} onCrop={onCrop} onCropStart={c.kind === "imagem" && onCropStart ? () => onCropStart(c.id) : undefined} />
+            {order && !presenting && s !== undefined && !c.with && <span className="ap-badge">{s}</span>}
+            {selected === c.id && c.kind !== "desenho" && cropping?.id !== c.id && <span className="pv-resize" onPointerDown={(e) => onResize?.(e, c)} />}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+type Dents = { l: number; r: number; t: number; b: number };
+const flush: Dents = { l: 0, r: 0, t: 0, b: 0 };
+
+/** Linha entre as bordas que se olham: curva, reta ou em degraus. */
+export function curve(a: Rect, b: Rect, route?: "reta" | "degraus", da: Dents = flush, db: Dents = flush) {
+  const ca = [a.x + a.w / 2, a.y + a.h / 2];
+  const cb = [b.x + b.w / 2, b.y + b.h / 2];
+  const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  // Havendo corredor entre as colunas, a linha passa por ele, e não por trás dos cartões.
+  if (gapX >= gapY || gapX >= 40) {
+    const right = cb[0] >= ca[0];
+    const p = [right ? a.x + a.w - da.r : a.x + da.l, ca[1]];
+    const q = [right ? b.x + db.l : b.x + b.w - db.r, cb[1]];
+    const m = (p[0] + q[0]) / 2;
+    return { p, q, dir: "x" as const, d: route === "reta" ? `M${p} L${q}` : route === "degraus" ? `M${p} L${m} ${p[1]} L${m} ${q[1]} L${q}` : `M${p} C${m} ${p[1]} ${m} ${q[1]} ${q}` };
+  }
+  const down = cb[1] >= ca[1];
+  const p = [ca[0], down ? a.y + a.h - da.b : a.y + da.t];
+  const q = [cb[0], down ? b.y + db.t : b.y + b.h - db.b];
+  const m = (p[1] + q[1]) / 2;
+  return { p, q, dir: "y" as const, d: route === "reta" ? `M${p} L${q}` : route === "degraus" ? `M${p} L${p[0]} ${m} L${q[0]} ${m} L${q}` : `M${p} C${p[0]} ${m} ${q[0]} ${m} ${q}` };
+}
+
+/** Tamanho atual de um elemento. Editar e apresentar têm canvas diferentes: a medida segue o que está na tela. */
+export function useBox<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [el, setEl] = useState<T | null>(null);
+  const [box, setBox] = useState<Size>({ w: 0, h: 0 });
+  useLayoutEffect(() => setEl(ref.current));
+  useLayoutEffect(() => {
+    if (!el) return;
+    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const o = new ResizeObserver(read);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [el]);
+  return { ref, box };
+}
+
+export type Cam = { x: number; y: number; k: number };
+
+/** Limite do canvas: os cartões nunca ficam a mais de meia tela da borda. */
+export function leash(c: Cam, r: Rect, box: Size): Cam {
+  const hold = (v: number, start: number, len: number, size: number) => Math.min(size * 1.5 - start * c.k, Math.max(-size * 0.5 - (start + len) * c.k, v));
+  return { k: c.k, x: hold(c.x, r.x, r.w, box.w), y: hold(c.y, r.y, r.h, box.h) };
+}
+
+/** Enquadra `r` dentro da área, com respiro e os painéis descontados. */
+export function frame(r: Rect, box: Size, inset: { l: number; r: number; t: number; b: number }, max: number): Cam {
+  const w = Math.max(100, box.w - inset.l - inset.r);
+  const h = Math.max(100, box.h - inset.t - inset.b);
+  const k = Math.min(max, w / Math.max(1, r.w), h / Math.max(1, r.h));
+  return { k, x: inset.l + (w - r.w * k) / 2 - r.x * k, y: inset.t + (h - r.h * k) / 2 - r.y * k };
+}

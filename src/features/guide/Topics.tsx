@@ -1,23 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  AppWindow, ChartNoAxesColumn, CircleDashed, CornerDownRight, Dot, GripVertical, LayersPlus, MessageSquarePlus, Plus,
-  RectangleHorizontal, Redo2, Scissors, Search, TriangleAlert, Undo2, UserRound,
+  ArrowLeft,
+  AppWindow, ChartNoAxesColumn, CircleDashed, Dot, GripVertical, LayersPlus, MessageSquarePlus, Plus,
+  PenLine, RectangleHorizontal, Redo2, Search, Trash2, Undo2, UserRound,
 } from "lucide-react";
 import type { ScreenProps } from "../../app/route";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { Loading } from "../../components/Loading";
-import { openPresentation } from "../../lib/window";
-import {
-  intro, legend, seedComment, seedSuggestion, seedTopics, sourceCount, type Item, type ItemKind, type Topic,
-} from "./data";
+import { ConfirmBox } from "../../components/ConfirmBox";
+import { UndoNote } from "../../components/UndoNote";
+import { deckIdOf, loadDeck, onDecksChanged } from "../../lib/presentations";
+import { intro, seedComment, seedTopics, type Item, type ItemKind, type Topic } from "./data";
+import { baseOf, citedIn, seedBase, type Base } from "./sources";
+import { ALL, SourcesTab, TopicSide, type Comment } from "./TopicSide";
 import { loadProject, patchProject } from "../../lib/projectDoc";
-import { generateTopics, reviseTopic } from "./api";
+import { applyChange, generateTopics, researchTopic, reviseTopic, reviseTopics } from "./api";
 import "./topics.css";
 
 type Tab = "topicos" | "fontes";
-
-type Comment = { id: string; topicId: string; text: string; reply?: string; moveItemId?: string };
 
 let seq = 100;
 const newId = (p: string) => `${p}${++seq}`;
@@ -63,7 +64,7 @@ function Editable({ value, onCommit, className, label, focus, onFocused, onKeyDo
       suppressContentEditableWarning
       role="textbox"
       aria-label={label}
-      spellCheck
+      spellCheck={false}
       onBlur={(e) => {
         const text = (e.currentTarget.textContent ?? "").replace(/\s+/g, " ").trim();
         if (text !== value) onCommit(text);
@@ -89,16 +90,55 @@ function IconBtn({ label, onClick, children, disabled }: { label: string; onClic
 
 /* ---------- Tela ---------- */
 
+/** A lista sem itens em branco nem tópicos vazios (sem título e sem itens), menos onde o cursor está. */
+function tidy(list: Topic[], item?: string, topic?: string): Topic[] {
+  const out = list.flatMap((t) => {
+    // Com o cursor numa linha em branco, as outras em branco do tópico também ficam: ele está abrindo espaço com o Enter.
+    const writing = t.items.some((i) => i.id === item && !i.text.trim());
+    const items = writing ? t.items : t.items.filter((i) => i.text.trim());
+    if (!items.length && !t.title.trim() && t.id !== topic) return [];
+    return items.length === t.items.length ? t : { ...t, items };
+  });
+  return out.length === list.length && out.every((t, i) => t === list[i]) ? list : out;
+}
+
+const BUILDING = "Montando os tópicos…";
+
+const same = (a: Topic[], b: Topic[]) => JSON.stringify(tidy(a)) === JSON.stringify(tidy(b));
+
+/** Guarda no histórico sem os campos em branco e sem repetir o último passo. */
+function remember(past: Topic[][], list: Topic[]): Topic[][] {
+  const last = past[past.length - 1];
+  return last && same(last, list) ? past : [...past, tidy(list)];
+}
+
+/** Tópico apagado há pouco e quem vinha depois dele. */
+type Cut = { topic: Topic; before: string | null };
+
 export default function Topics(props: ScreenProps) {
   const [tab, setTab] = useState<Tab>(() => (props.ver.includes("fontes") ? "fontes" : "topicos"));
   const [topics, setTopicsState] = useState<Topic[]>(seedTopics);
   const [past, setPast] = useState<Topic[][]>([]);
   const [future, setFuture] = useState<Topic[][]>([]);
   const [selected, setSelected] = useState("t3");
-  const [comments, setComments] = useState<Comment[]>([{ id: "c1", ...seedComment }]);
-  const [suggestion, setSuggestion] = useState(true);
+  const [comments, setComments] = useState<Comment[]>(() => {
+    const { moveItemId, ...c } = seedComment;
+    const topic = seedTopics.find((t) => t.id === c.topicId)!;
+    const item = topic.items.find((i) => i.id === moveItemId)!;
+    return [{ id: "c1", ...c, next: { ...topic, items: [item, ...topic.items.filter((i) => i !== item)] } }];
+  });
+  const [base, setBase] = useState<Base>(seedBase);
+  /** Tópico que "Aprofundar" está reescrevendo, ou o motivo da falha. */
+  const [working, setWorking] = useState<{ id: string; error?: string } | null>(null);
+  const [searches, setSearches] = useState<Record<string, { text: string; busy: boolean }>>({});
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  /** Tópico esperando a confirmação de apagar, e os que acabaram de sair. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [cut, setCut] = useState<Cut[]>([]);
+  /** Onde o tópico arrastado cairia: antes deste, no fim (`null`) ou no mesmo lugar (`undefined`). */
+  const [dropAt, setDropAt] = useState<string | null | undefined>(undefined);
   const topicRefs = useRef(new Map<string, HTMLElement>());
   const clearFocus = useRef(() => setFocusKey(null)).current;
   const [real, setReal] = useState(false);
@@ -110,12 +150,12 @@ export default function Topics(props: ScreenProps) {
       if (!p) return;
       setReal(true);
       setComments([]);
-      setSuggestion(false);
+      setBase(baseOf(p.research));
       const stored = p.topics as Topic[] | undefined;
-      setTopicsState(stored ?? []);
+      setTopicsState(tidy(stored ?? []));
       setSelected(stored?.[0]?.id ?? "");
       if (stored) return;
-      setStatus("Montando os tópicos…");
+      setStatus(BUILDING);
       const task = generateTopics(p);
       job = task;
       try {
@@ -130,50 +170,121 @@ export default function Topics(props: ScreenProps) {
     return () => job?.cancel();
   }, [props.project.id]);
 
+  /** Já existe apresentação deste projeto: o botão abre, em vez de gerar. */
+  const [hasDeck, setHasDeck] = useState(false);
   useEffect(() => {
-    if (real && topics.length && topics !== seedTopics) void patchProject(props.project.id, { topics });
+    const look = () => void loadDeck(deckIdOf(props.project.id)).then((d) => setHasDeck(!!d));
+    look();
+    return onDecksChanged(look);
+  }, [props.project.id]);
+
+  /** Os tópicos são gravados antes, para a apresentação ler o que está na tela. */
+  async function present() {
+    if (!real) return void window.open("/?janela=apresentacao", "_blank");
+    await patchProject(props.project.id, { topics: tidy(topics) });
+    props.present();
+  }
+
+  useEffect(() => {
+    if (real && topics.length && topics !== seedTopics) void patchProject(props.project.id, { topics: tidy(topics) });
   }, [topics, real]);
 
-  /** "Aprofundar" e comentários: a IA reescreve o tópico (dá para desfazer). */
-  async function revise(id: string, request: string) {
+  const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+  /** Troca um tópico pelo que a IA devolveu, sobre a lista de agora (dá para desfazer). */
+  function swap(next: Topic) {
+    setTopicsState((list) => {
+      if (!list.some((t) => t.id === next.id)) return list;
+      setPast((p) => remember(p, list));
+      setFuture([]);
+      return list.map((t) => (t.id === next.id ? next : t));
+    });
+  }
+
+  async function deepen(id: string) {
     const topic = topics.find((t) => t.id === id);
-    if (!topic) return;
-    setStatus("Reescrevendo o tópico…");
+    if (!topic || (working && !working.error)) return;
+    setWorking({ id });
     try {
-      const next = await reviseTopic(topic, request);
-      setTopicsState((list) => {
-        setPast((p) => [...p, list]);
-        return list.map((t) => (t.id === id ? next : t));
-      });
-      setStatus(null);
+      swap((await reviseTopic(topic, "Aprofunde o tópico com o que falta para o criador conduzir bem esta parte.", base)).topic);
+      setWorking(null);
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      setWorking({ id, error: reason(e) });
     }
   }
 
-  /** Toda mudança nos tópicos passa por aqui, para desfazer e refazer. */
+  /** "Pesquisar mais": busca sobre este tópico e encaixa nele o que servir. O que não serve não fica guardado. */
+  const latest = useRef(topics);
+  latest.current = topics;
+  async function search(topic: Topic) {
+    if (searches[topic.id]?.busy) return;
+    const mark = (text: string, busy = true) => setSearches((s) => ({ ...s, [topic.id]: { text, busy } }));
+    try {
+      const out = await researchTopic(props.project.id, topic, () => latest.current.find((t) => t.id === topic.id), mark);
+      if (!out) return mark("Nada do que apareceu melhoraria este tópico.", false);
+      setBase(baseOf((await loadProject(props.project.id))?.research));
+      swap(out.topic);
+      mark(out.reply, false);
+    } catch (e) {
+      mark(reason(e), false);
+    }
+  }
+
+  const building = status === BUILDING;
+
   function commit(next: Topic[]) {
-    setPast((p) => [...p, topics]);
+    setPast((p) => remember(p, topics));
     setFuture([]);
     setTopicsState(next);
   }
 
+  const canUndo = !building && past.some((p) => !same(p, topics));
+
   function undo() {
-    if (!past.length) return;
-    setFuture((f) => [topics, ...f]);
-    setTopicsState(past[past.length - 1]);
-    setPast((p) => p.slice(0, -1));
+    // Pula o que não mudaria nada na tela (ex.: item aberto e deixado em branco).
+    let i = past.length - 1;
+    while (i >= 0 && same(past[i], topics)) i--;
+    if (i < 0) return;
+    setFuture((f) => [tidy(topics), ...f]);
+    setTopicsState(past[i]);
+    setPast(past.slice(0, i));
   }
 
   function redo() {
     if (!future.length) return;
-    setPast((p) => [...p, topics]);
+    setPast((p) => remember(p, topics));
     setTopicsState(future[0]);
     setFuture((f) => f.slice(1));
   }
 
+  /** O que ficou em branco sai sozinho, menos onde o cursor está. */
+  function sweep() {
+    const at = document.activeElement;
+    const item = at?.closest<HTMLElement>("[data-item]")?.dataset.item;
+    const topic = at?.closest<HTMLElement>("[data-topic]")?.dataset.topic;
+    setTopicsState((list) => tidy(list, item, topic));
+  }
+
+  /** Ao sair de um campo. Com o botão do mouse apertado, espera soltar: a lista não pode mexer debaixo do clique. */
+  const pressed = useRef(false);
+  useEffect(() => {
+    const down = () => (pressed.current = true);
+    const up = () => (pressed.current = false);
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
+  function leave() {
+    if (!pressed.current) return void setTimeout(sweep);
+    window.addEventListener("pointerup", () => setTimeout(sweep), { once: true });
+  }
+
   const mapTopic = (id: string, fn: (t: Topic) => Topic) => topics.map((t) => (t.id === id ? fn(t) : t));
-  const numberOf = (id: string) => topics.findIndex((t) => t.id === id) + 1;
 
   function setTitle(id: string, title: string) {
     commit(mapTopic(id, (t) => ({ ...t, title })));
@@ -211,12 +322,60 @@ export default function Topics(props: ScreenProps) {
     setFocusKey(`title:${topic.id}`);
   }
 
+  /** "Montar de novo": outros tópicos, com o mesmo briefing e a mesma pesquisa. Os de agora voltam no Desfazer. */
+  const again = useRef<{ cancel: () => void } | null>(null);
+  useEffect(() => () => again.current?.cancel(), [props.project.id]);
+  async function rebuild() {
+    setRebuilding(false);
+    const p = await loadProject(props.project.id);
+    if (!p) return;
+    const before = tidy(topics);
+    setStatus(BUILDING);
+    const task = generateTopics(p, before);
+    again.current = task;
+    try {
+      const list = await task.done;
+      if (again.current !== task) return;
+      commit(list);
+      setComments([]);
+      setCut([]);
+      setSearches({});
+      setSelected(list[0]?.id ?? "");
+      setStatus(null);
+    } catch (e) {
+      setStatus(`Não deu para montar de novo; os tópicos continuam como estavam. ${reason(e)}`);
+    }
+  }
+
+  /** Só depois da confirmação. O lugar fica guardado, para o "Desfazer" devolver o tópico onde estava. */
   function cutTopic(id: string) {
     const idx = topics.findIndex((t) => t.id === id);
+    const before = topics[idx + 1]?.id ?? null;
     const next = topics.filter((t) => t.id !== id);
+    setConfirming(null);
+    setCut((cs) => [...cs.filter((c) => c.topic.id !== id).map((c) => (c.before === id ? { ...c, before } : c)), { topic: topics[idx], before }]);
     commit(next);
     setSelected(next[Math.min(idx, next.length - 1)]?.id ?? "");
   }
+
+  const forgetCut = (id: string) => setCut((cs) => cs.filter((c) => c.topic.id !== id));
+
+  function restoreTopic({ topic, before }: Cut) {
+    forgetCut(topic.id);
+    const at = topics.findIndex((t) => t.id === before);
+    commit(at < 0 ? [...topics, topic] : [...topics.slice(0, at), topic, ...topics.slice(at)]);
+    setSelected(topic.id);
+  }
+
+  /** Linhas de "Tópico apagado" no lugar de onde ele saiu. */
+  const cutNotes = (before: string | null) =>
+    cut
+      .filter((c) => !topics.some((t) => t.id === c.topic.id) && (c.before === before || (before === null && !topics.some((t) => t.id === c.before))))
+      .map((c) => (
+        <div key={c.topic.id} className="gd-cut">
+          <UndoNote onUndo={() => restoreTopic(c)} onGone={() => forgetCut(c.topic.id)}>{`Tópico apagado: ${c.topic.title || "sem título"}`}</UndoNote>
+        </div>
+      ));
 
   function moveTopic(id: string, to: number) {
     const from = topics.findIndex((t) => t.id === id);
@@ -233,27 +392,51 @@ export default function Topics(props: ScreenProps) {
     requestAnimationFrame(() => topicRefs.current.get(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   }
 
+  const patchComment = (id: string, patch: Partial<Comment>) => setComments((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+
+  /** Abre a caixa; nada é enviado antes de "Enviar". */
   function comment(topicId: string) {
-    const c: Comment = { id: newId("c"), topicId, text: "" };
-    setComments((cs) => [c, ...cs]);
-    setFocusKey(`comment:${c.id}`);
+    setComments((cs) => {
+      const open = cs.find((c) => c.draft && c.topicId === topicId) ?? { id: newId("c"), topicId, text: "", draft: true };
+      return [{ ...open, focus: (open.focus ?? 0) + 1 }, ...cs.filter((c) => c.id !== open.id && (!c.draft || c.text.trim()))];
+    });
   }
 
-  function applyComment(c: Comment) {
-    if (c.moveItemId) {
-      commit(
-        mapTopic(c.topicId, (t) => {
-          const item = t.items.find((i) => i.id === c.moveItemId);
-          return item ? { ...t, items: [item, ...t.items.filter((i) => i !== item)] } : t;
-        }),
-      );
+  /** A IA lê o comentário e propõe a mudança; o tópico só muda em "Aplicar". */
+  async function sendComment(id: string) {
+    const c = comments.find((x) => x.id === id);
+    const topic = topics.find((t) => t.id === c?.topicId);
+    if (!c?.text.trim() || (!topic && c.topicId !== ALL)) return;
+    patchComment(id, { draft: false, busy: true, error: undefined });
+    try {
+      if (!topic) {
+        const { change, reply } = await reviseTopics(topics, c.text.trim(), base);
+        patchComment(id, { busy: false, reply, change });
+        return;
+      }
+      const { topic: next, reply } = await reviseTopic(topic, c.text.trim(), base);
+      patchComment(id, { busy: false, reply, next });
+    } catch (e) {
+      patchComment(id, { busy: false, error: reason(e) });
     }
-    setComments((cs) => cs.filter((x) => x.id !== c.id));
   }
 
-  function includeSuggestion() {
-    commit(mapTopic(seedSuggestion.topicId, (t) => ({ ...t, items: [...t.items, { id: newId("i"), ...seedSuggestion.item }] })));
-    setSuggestion(false);
+  /** Caixa vazia não fica para trás ao mudar de tópico; a que tem texto fica. */
+  useEffect(() => {
+    setComments((cs) => cs.filter((c) => !c.draft || c.topicId === selected || c.text.trim()));
+  }, [selected]);
+
+  const removeComment = (id: string) => setComments((cs) => cs.filter((c) => c.id !== id));
+
+  function applyComment(id: string) {
+    const c = comments.find((x) => x.id === id);
+    if (c?.next) swap(c.next);
+    if (c?.change) {
+      const list = applyChange(topics, c.change);
+      commit(list);
+      if (!list.some((t) => t.id === selected)) setSelected(list[0]?.id ?? "");
+    }
+    removeComment(id);
   }
 
   const itemCount = topics.reduce((n, t) => n + t.items.length, 0);
@@ -284,20 +467,90 @@ export default function Topics(props: ScreenProps) {
     };
   }
 
-  function onDrop(targetId: string, after: boolean) {
-    if (!dragId || dragId === targetId) return;
-    const without = topics.filter((t) => t.id !== dragId);
-    const moving = topics.find((t) => t.id === dragId)!;
-    const at = without.findIndex((t) => t.id === targetId) + (after ? 1 : 0);
-    without.splice(at, 0, moving);
-    commit(without);
-    setDragId(null);
+  /**
+   * Arrastar pela alça, com eventos de ponteiro: no Windows, a janela do app fica com o "arrastar e soltar" do
+   * navegador, e a lista nunca recebia o movimento. Esc desiste; perto das bordas a lista rola sozinha.
+   */
+  function startDrag(e: ReactPointerEvent<HTMLButtonElement>, id: string) {
+    if (e.button !== 0) return;
+    const startY = e.clientY;
+    let y = startY;
+    let to: string | null | undefined;
+    let frame = 0;
+    const others = topics.filter((t) => t.id !== id).map((t) => t.id);
+    const at = topics.findIndex((t) => t.id === id);
+    let scroller = topicRefs.current.get(id)?.parentElement ?? null;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+
+    const place = () => {
+      const under = others.find((o) => {
+        const r = topicRefs.current.get(o)?.getBoundingClientRect();
+        if (!r) return false;
+        // Troca assim que o mouse entra no vizinho, e não só depois da metade: tópico alto pedia arrastar demais.
+        const enter = Math.min(24, r.height / 3);
+        return y < (topics.findIndex((t) => t.id === o) > at ? r.top + enter : r.bottom - enter);
+      });
+      to = under ?? null;
+      // Solto aqui, nada muda: sem linha.
+      setDropAt(to === (topics[at + 1]?.id ?? null) ? undefined : to);
+    };
+    const roll = () => {
+      if (scroller) {
+        const r = scroller.getBoundingClientRect();
+        const speed = y < r.top + 48 ? y - r.top - 48 : y > r.bottom - 48 ? y - r.bottom + 48 : 0;
+        if (speed) {
+          scroller.scrollTop += Math.max(-14, Math.min(14, speed / 3));
+          place();
+        }
+      }
+      frame = requestAnimationFrame(roll);
+    };
+    const move = (ev: PointerEvent) => {
+      y = ev.clientY;
+      if (!frame) {
+        if (Math.abs(y - startY) < 4) return;
+        setDragId(id);
+        frame = requestAnimationFrame(roll);
+      }
+      place();
+    };
+    const stop = (save: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      cancelAnimationFrame(frame);
+      setDragId(null);
+      setDropAt(undefined);
+      if (save && to !== undefined) placeTopic(id, to);
+    };
+    const up = () => stop(true);
+    const cancel = () => stop(false);
+    const key = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.stopPropagation();
+      stop(false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
   }
 
-  /* Guia Fontes: os itens com fonte, agrupados pela etiqueta. */
-  const sourceRows = topics
-    .flatMap((t) => t.items.filter((i) => i.tag?.tone === "fonte").map((i) => ({ topicId: t.id, item: i })))
-    .sort((a, b) => a.item.tag!.label.localeCompare(b.item.tag!.label, "pt-BR", { numeric: true }));
+  /** Põe o tópico antes de `before` (`null` = no fim), sobre a lista de agora. */
+  function placeTopic(id: string, before: string | null) {
+    setTopicsState((list) => {
+      const moving = list.find((t) => t.id === id);
+      if (!moving) return list;
+      const next = list.filter((t) => t.id !== id);
+      const at = before ? next.findIndex((t) => t.id === before) : -1;
+      next.splice(at < 0 ? next.length : at, 0, moving);
+      if (next.every((t, i) => t === list[i])) return list;
+      setPast((p) => remember(p, list));
+      setFuture([]);
+      return next;
+    });
+  }
 
   return (
     <>
@@ -307,7 +560,7 @@ export default function Topics(props: ScreenProps) {
             <p className="gd-project-title">{props.project.title}</p>
             <div className="gd-project-meta">
               <RectangleHorizontal />
-              <span>Guia em tópicos  ·  com apresentação</span>
+              <span>Apresentação  ·  por tópicos</span>
             </div>
             <div className="gd-project-state">
               <CircleDashed />
@@ -352,26 +605,58 @@ export default function Topics(props: ScreenProps) {
               { id: "fontes", label: "Fontes" },
             ]}
           />
+          <Button size="md" className="gd-back" icon={<ArrowLeft />} title="Antes de escrever: voltar à escolha entre roteiro e apresentação" onClick={() => props.follow("roteiro")}>
+            Antes de escrever
+          </Button>
           <span className="spacer" />
-          <span className="gd-duration">
-            {topics.length} tópicos · {itemCount} itens · {real ? new Set(topics.flatMap((t) => t.items.flatMap((i) => (i.tag ? [i.tag.label] : [])))).size : sourceCount} fontes
-          </span>
+          {/* O painel já diz quantos tópicos e itens há */}
+          {!props.panelOpen && (
+            <span className="gd-duration">
+              {topics.length} tópicos · {itemCount} itens · {new Set(topics.flatMap(citedIn)).size} fontes
+            </span>
+          )}
           <div className="gd-history">
-            <IconBtn label="Desfazer" onClick={undo} disabled={!past.length}>
+            <IconBtn label="Desfazer" onClick={undo} disabled={!canUndo}>
               <Undo2 />
             </IconBtn>
-            <IconBtn label="Refazer" onClick={redo} disabled={!future.length}>
+            <IconBtn label="Refazer" onClick={redo} disabled={building || !future.length}>
               <Redo2 />
             </IconBtn>
           </div>
+          <Button
+            size="md"
+            className="gd-all"
+            icon={<MessageSquarePlus />}
+            disabled={!topics.length || !!status?.endsWith("…")}
+            title="Comentar: diga o que mudar nos tópicos como um todo, e a IA propõe a mudança"
+            onClick={() => {
+              setTab("topicos");
+              comment(ALL);
+            }}
+          >
+            Comentar
+          </Button>
+          {real && (
+            <span className="confirm-at">
+              <Button size="md" className="gd-all" icon={<PenLine />} disabled={!topics.length || building} aria-expanded={rebuilding} title="Montar de novo: outros tópicos, com o mesmo briefing e a mesma pesquisa" onClick={() => setRebuilding(!rebuilding)}>
+                Montar de novo
+              </Button>
+              {rebuilding && (
+                <ConfirmBox action="Montar de novo" onCancel={() => setRebuilding(false)} onConfirm={() => void rebuild()}>
+                  Saem outros tópicos do zero, com o mesmo briefing e a mesma pesquisa. Se preferir os de agora, use Desfazer antes de sair desta tela.
+                </ConfirmBox>
+              )}
+            </span>
+          )}
           <Button
             variant="primary"
             size="md"
             className="gd-present"
             iconEnd={<AppWindow />}
-            onClick={() => openPresentation(props.theme)}
+            disabled={real && (!topics.length || !!status?.endsWith("…"))}
+            onClick={() => void present()}
           >
-            Gerar apresentação
+            {hasDeck || props.presenting ? "Abrir apresentação" : "Gerar apresentação"}
           </Button>
         </div>
 
@@ -384,43 +669,30 @@ export default function Topics(props: ScreenProps) {
 
             {tab === "topicos" ? (
               <>
-                {status === "Montando os tópicos…" && <Loading title="Montando os tópicos">Os tópicos saem do briefing e dos achados da pesquisa.</Loading>}
-                {status === "Reescrevendo o tópico…" && <Loading title="Reescrevendo o tópico">O tópico muda aqui; dá para desfazer.</Loading>}
-                {topics.map((t, ti) => {
+                {building && <Loading title="Montando os tópicos">Os tópicos saem do briefing e dos achados da pesquisa.</Loading>}
+                {!building && topics.map((t, ti) => {
                   const on = t.id === selected;
                   return (
+                    <Fragment key={t.id}>
+                    {cutNotes(t.id)}
                     <article
-                      key={t.id}
+                      data-topic={t.id}
+                      onBlur={leave}
                       ref={(el) => {
                         if (el) topicRefs.current.set(t.id, el);
                         else topicRefs.current.delete(t.id);
                       }}
-                      className={`gd-topic${on ? " on" : ""}${dragId === t.id ? " dragging" : ""}`}
+                      className={`gd-topic${on ? " on" : ""}${dragId === t.id ? " dragging" : ""}${dropAt === t.id ? " drop-before" : dropAt === null && ti === topics.length - 1 ? " drop-after" : ""}`}
                       onClick={() => setSelected(t.id)}
                       onFocus={() => setSelected(t.id)}
-                      onDragOver={(e) => {
-                        if (dragId) e.preventDefault();
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const r = e.currentTarget.getBoundingClientRect();
-                        onDrop(t.id, e.clientY > r.top + r.height / 2);
-                      }}
                     >
                       <div className="gd-topic-head">
                         <button
                           type="button"
                           className="gd-grip"
-                          draggable
                           aria-label={`Reordenar tópico ${ti + 1} (setas para cima e para baixo)`}
                           title="Arraste para reordenar"
-                          onDragStart={(e) => {
-                            setDragId(t.id);
-                            e.dataTransfer.effectAllowed = "move";
-                            const el = topicRefs.current.get(t.id);
-                            if (el) e.dataTransfer.setDragImage(el, 20, 20);
-                          }}
-                          onDragEnd={() => setDragId(null)}
+                          onPointerDown={(e) => startDrag(e, t.id)}
                           onKeyDown={(e) => {
                             if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                               e.preventDefault();
@@ -442,23 +714,45 @@ export default function Topics(props: ScreenProps) {
                         />
                         {on && (
                           <div className="gd-actions">
-                            <button type="button" className="gd-action" aria-label="Aprofundar" title="Aprofundar" onClick={() => void revise(t.id, "Aprofunde com mais um ou dois lembretes.")}>
+                            <button type="button" className="gd-action" aria-label="Aprofundar" title="Aprofundar" onClick={() => void deepen(t.id)}>
                               <LayersPlus />
                             </button>
-                            <button type="button" className="gd-action" aria-label="Pesquisar mais" title="Pesquisar mais" onClick={() => props.go({ area: "projeto", step: "pesquisa" })}>
+                            <button type="button" className="gd-action" aria-label="Pesquisar mais" title="Pesquisar mais" onClick={() => void search(t)}>
                               <Search />
                             </button>
                             <button type="button" className="gd-action" aria-label="Comentar" title="Comentar" onClick={() => comment(t.id)}>
                               <MessageSquarePlus />
                             </button>
-                            <button type="button" className="gd-action" aria-label="Cortar" title="Cortar" onClick={() => cutTopic(t.id)}>
-                              <Scissors />
-                            </button>
+                            <span className="confirm-at">
+                              <button type="button" className="gd-action" aria-label="Apagar tópico" title="Apagar tópico" aria-expanded={confirming === t.id} onClick={() => setConfirming(confirming === t.id ? null : t.id)}>
+                                <Trash2 />
+                              </button>
+                              {confirming === t.id && (
+                                <ConfirmBox action="Apagar" onCancel={() => setConfirming(null)} onConfirm={() => cutTopic(t.id)}>
+                                  {t.items.length ? `Apagar este tópico e ${t.items.length === 1 ? "o item" : `os ${t.items.length} itens`} dele?` : "Apagar este tópico?"}
+                                </ConfirmBox>
+                              )}
+                            </span>
                           </div>
                         )}
                       </div>
+                      {searches[t.id] && (
+                        <p className={searches[t.id].busy ? "gd-busy in-topic" : "gd-note in-topic"} role="status">
+                          {searches[t.id].text}
+                        </p>
+                      )}
+                      {working?.id === t.id &&
+                        (working.error ? (
+                          <p className="gd-error in-topic" role="alert">
+                            {working.error}
+                          </p>
+                        ) : (
+                          <p className="gd-busy in-topic" role="status">
+                            Aprofundando o tópico…
+                          </p>
+                        ))}
                       {t.items.map((item, ii) => (
-                        <div key={item.id} className="gd-item">
+                        <div key={item.id} className="gd-item" data-item={item.id}>
                           <Marker kind={item.kind} />
                           <Editable
                             className="gd-item-text"
@@ -473,100 +767,29 @@ export default function Topics(props: ScreenProps) {
                         </div>
                       ))}
                     </article>
+                    </Fragment>
                   );
                 })}
-                <button type="button" className="gd-add" onClick={addTopic}>
+                {cutNotes(null)}
+                <button type="button" className="gd-add" hidden={building} onClick={addTopic}>
                   <Plus />
                   Adicionar tópico
                 </button>
               </>
             ) : (
-              <div className="gd-sources">
-                {sourceRows.map(({ topicId, item }) => (
-                  <div key={item.id} className="gd-item gd-source">
-                    <span className="mono gd-tag fonte">{item.tag!.label}</span>
-                    <span className="gd-item-text">{item.text}</span>
-                    <button type="button" className="gd-where" onClick={() => selectFromPanel(topicId)}>
-                      no tópico {numberOf(topicId)}
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <SourcesTab topics={topics} base={base} onTopic={selectFromPanel} />
             )}
           </section>
 
-          <aside className="gd-margin" aria-label="Comentários e avisos">
-            {comments
-              .filter((c) => numberOf(c.topicId) > 0)
-              .map((c) => (
-                <div key={c.id} className="gd-card">
-                  <div className="gd-author">
-                    <UserRound />
-                    <span className="gd-name">Você</span>
-                    <span className="gd-where-label">no tópico {numberOf(c.topicId)}</span>
-                  </div>
-                  <Editable
-                    className="gd-card-text"
-                    label="Comentário"
-                    value={c.text}
-                    onCommit={(text) => {
-                      setComments((cs) => (text ? cs.map((x) => (x.id === c.id ? { ...x, text } : x)) : cs.filter((x) => x.id !== c.id)));
-                      if (real && text) void revise(c.topicId, text);
-                    }}
-                    focus={focusKey === `comment:${c.id}`}
-                    onFocused={clearFocus}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") e.currentTarget.blur();
-                    }}
-                  />
-                  {c.reply && (
-                    <>
-                      <div className="gd-reply">
-                        <CornerDownRight />
-                        <span>{c.reply}</span>
-                      </div>
-                      <div className="gd-card-actions">
-                        <Button variant="primary" size="sm" className="gd-small" onClick={() => applyComment(c)}>
-                          Aplicar
-                        </Button>
-                        <Button size="sm" className="gd-small" onClick={() => setComments((cs) => cs.filter((x) => x.id !== c.id))}>
-                          Ignorar
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-
-            {suggestion && numberOf(seedSuggestion.topicId) > 0 && (
-              <div className="gd-card">
-                <div className="gd-author caution">
-                  <TriangleAlert />
-                  <span className="gd-name">{seedSuggestion.title}</span>
-                </div>
-                <p className="gd-card-text">{seedSuggestion.text}</p>
-                <div className="gd-card-actions">
-                  <Button variant="primary" size="sm" className="gd-small" onClick={includeSuggestion}>
-                    Incluir
-                  </Button>
-                  <Button size="sm" className="gd-small" onClick={() => setSuggestion(false)}>
-                    Deixar de fora
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <span className="spacer" />
-
-            <div className="gd-legend" aria-label="Legenda">
-              {legend.map((l) => (
-                <div key={l.kind} className="gd-legend-row">
-                  {l.kind === "dado" ? <ChartNoAxesColumn className="evidence" /> : l.kind === "voce" ? <UserRound /> : <GripVertical />}
-                  <span>{l.text}</span>
-                </div>
-              ))}
-            </div>
-          </aside>
+          {tab === "topicos" && !building && (
+            <TopicSide
+              topics={topics}
+              selected={selected}
+              base={base}
+              comments={comments}
+              on={{ write: (id, text) => patchComment(id, { text }), send: (id) => void sendComment(id), apply: applyComment, remove: removeComment }}
+            />
+          )}
         </div>
       </main>
     </>

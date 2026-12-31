@@ -99,16 +99,8 @@ export const vision = {
   askMore: "Sugerir mais perguntas",
   askAgain: "Trocar as sem resposta",
   noQuestions: "Nada neste briefing pede uma história sua. Pode seguir sem responder.",
-  modeLabel: "Modo de escrita",
-  modeNote: "A pesquisa e o roteiro já saem neste modo.",
   merge: "Unir minha visão ao briefing",
   mergeNote:
     "O agente junta sua opinião e suas experiências ao que já está aqui e ajusta os pontos para o seu lado. Você vê cada mudança antes de aceitar.",
 };
 
-export type WritingMode = "documental" | "falado";
-
-export const modes: { id: WritingMode; label: string; detail: string }[] = [
-  { id: "documental", label: "Documental", detail: "texto limpo, tom de documentário" },
-  { id: "falado", label: "Falado", detail: "voz de IA: pausas e hesitações" },
-];

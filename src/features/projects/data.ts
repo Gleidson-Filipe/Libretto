@@ -17,7 +17,7 @@ export const active: Active[] = [
   { id: "p1", title: "Por que a produtividade virou ansiedade", format: "long", meta: "Long-form  ·  ~12 min", stage: "Roteiro", step: 2, edited: "hoje, 14:20" },
   { id: "p2", title: "O mito das 5 da manhã", format: "short", meta: "Short  ·  ~45 s", stage: "Pesquisa", step: 1, edited: "ontem" },
   { id: "p3", title: "Bitcoin como disciplina pessoal", format: "long", meta: "Long-form  ·  ~18 min", stage: "Briefing", step: 0, edited: "há 3 dias" },
-  { id: "p4", title: "Descanso como estratégia", format: "guia", meta: "Guia em tópicos", stage: "Tópicos", step: 2, edited: "há 5 dias" },
+  { id: "p4", title: "Descanso como estratégia", format: "guia", meta: "Apresentação", stage: "Tópicos", step: 2, edited: "há 5 dias" },
 ];
 
 export type Done = { id: string; title: string; format: Format; label: string; length: string; date: string };

@@ -17,6 +17,12 @@ export async function deleteIdea(id: string) {
   window.dispatchEvent(new Event("libretto-ideas"));
 }
 
+/** "Desfazer" depois de apagar: volta com a mesma data, no mesmo lugar da lista. */
+export async function restoreIdea(idea: StoredIdea) {
+  await db.put(COLLECTION, idea.id, idea);
+  window.dispatchEvent(new Event("libretto-ideas"));
+}
+
 /** Ideias gravadas, mais novas primeiro; `null` enquanto carrega. */
 export function useIdeas(): StoredIdea[] | null {
   const [ideas, setIdeas] = useState<StoredIdea[] | null>(null);

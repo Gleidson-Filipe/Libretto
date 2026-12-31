@@ -1,6 +1,6 @@
 import {
   AppWindow, ArrowLeft, ArrowRight, ArrowUp, AudioWaveform, BellRing, BookmarkPlus, CalendarX2, ChartNoAxesColumn, CheckCheck,
-  CircleCheck, CircleDashed, CircleGauge, Clapperboard, ClockArrowUp, Columns2, Crop, DoorOpen, Ellipsis, ExternalLink,
+  CircleCheck, CircleDashed, CircleGauge, Clapperboard, ClockArrowUp, Columns2, Crop, DoorOpen, Ellipsis, Eraser, ExternalLink,
   Film, Hand, Hash, History, Image, LayoutTemplate, Link, ListChecks, ListTree, MessageCircle, MessageSquare,
   MessageSquarePlus, MousePointer2, Pause, PenTool, Play, Quote, Repeat, Scale, Scissors, Search, Share2, Shuffle, SmilePlus,
   Smartphone, Sparkle, Sparkles, Spline, Square, SquareCheck, StickyNote, Timer, Type, Upload, UserRound, VolumeX,
@@ -13,7 +13,7 @@ const map: Record<string, LucideIcon> = {
   "bell-ring": BellRing, "bookmark-plus": BookmarkPlus, "calendar-x-2": CalendarX2,
   "chart-no-axes-column": ChartNoAxesColumn, "check-check": CheckCheck, "circle-check": CircleCheck,
   "circle-dashed": CircleDashed, "circle-gauge": CircleGauge, clapperboard: Clapperboard, "clock-arrow-up": ClockArrowUp,
-  "columns-2": Columns2, crop: Crop, "door-open": DoorOpen, ellipsis: Ellipsis, "external-link": ExternalLink,
+  "columns-2": Columns2, crop: Crop, "door-open": DoorOpen, ellipsis: Ellipsis, eraser: Eraser, "external-link": ExternalLink,
   film: Film, hand: Hand, hash: Hash, history: History, image: Image, "layout-template": LayoutTemplate, link: Link,
   "list-checks": ListChecks, "list-tree": ListTree, "message-circle": MessageCircle, "message-square": MessageSquare,
   "message-square-plus": MessageSquarePlus, "mouse-pointer-2": MousePointer2, "pen-tool": PenTool, pause: Pause, play: Play,

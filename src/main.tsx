@@ -9,7 +9,7 @@ import "./styles/discover.css";
 import "./styles/projects.css";
 import { App } from "./App";
 
-/* ?janela=apresentacao abre a janela de apresentação (janela independente, SPEC §4.11). */
+/* ?janela=apresentacao: as telas de exemplo do pen, só para revisar. A apresentação de verdade abre dentro do App. */
 const PresentationWindow = lazy(() => import("./features/presentation/PresentationWindow"));
 const isPresentation = new URLSearchParams(location.search).get("janela") === "apresentacao";
 

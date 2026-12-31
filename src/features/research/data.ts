@@ -32,7 +32,6 @@ export const triageRead = [
   { label: "Briefing", value: "6 seções · 3 argumentos · 1 oportunidade" },
   { label: "Opinião", value: "“O problema não é a casa, é o status verde.”" },
   { label: "Experiências", value: "2 relatos seus" },
-  { label: "Modo de escrita", value: "Falado, para voz de IA" },
 ];
 
 /* ---------- Fontes ---------- */

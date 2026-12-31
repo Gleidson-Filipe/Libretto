@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { ChevronDown, FolderPlus, GitFork, Map, MessageSquareText, Search, Trash2, Lightbulb, type LucideIcon } from "lucide-react";
-import { deleteIdea, useIdeas } from "../../lib/ideas";
+import { deleteIdea, restoreIdea, useIdeas, type StoredIdea } from "../../lib/ideas";
 import { ver } from "../../app/route";
 import { EmptyState } from "../../components/EmptyState";
+import { ConfirmBox } from "../../components/ConfirmBox";
+import { UndoNote } from "../../components/UndoNote";
 import { Button } from "../../components/Button";
 import { Pill } from "../../components/Pill";
 import { Choice, type Option } from "../../components/Choice";
@@ -28,6 +30,14 @@ export function SavedIdeas({ onContinue }: { onContinue: (title: string) => void
     : ideaCounts;
   const [openId, setOpenId] = useState("s1");
   const [origin, setOrigin] = useState("todas");
+  const [confirming, setConfirming] = useState<string | null>(null);
+  /** A que acabou de ser apagada, enquanto dá para desfazer. */
+  const [gone, setGone] = useState<StoredIdea | null>(null);
+  function remove(id: string) {
+    setConfirming(null);
+    setGone(stored?.find((i) => i.id === id) ?? null);
+    void deleteIdea(id);
+  }
 
   const q = query.trim().toLowerCase();
   const rows = bank.filter(
@@ -60,6 +70,10 @@ export function SavedIdeas({ onContinue }: { onContinue: (title: string) => void
           />
         </div>
       </div>
+
+      {gone && (
+        <UndoNote key={gone.id} onUndo={() => (setGone(null), void restoreIdea(gone))} onGone={() => setGone(null)}>{`Ideia apagada: ${gone.title}`}</UndoNote>
+      )}
 
       {real && bank.length === 0 ? (
         <EmptyState icon={Lightbulb} title="Nenhuma ideia salva">
@@ -131,9 +145,16 @@ export function SavedIdeas({ onContinue }: { onContinue: (title: string) => void
                     {i.note && <span className="sp-note">{i.note}</span>}
                     <span className="sp-grow" />
                     {real && (
-                      <Button icon={<Trash2 />} onClick={() => void deleteIdea(i.id)}>
-                        Apagar
-                      </Button>
+                      <span className="confirm-at">
+                        <Button icon={<Trash2 />} aria-expanded={confirming === i.id} onClick={() => setConfirming(confirming === i.id ? null : i.id)}>
+                          Apagar
+                        </Button>
+                        {confirming === i.id && (
+                          <ConfirmBox action="Apagar" onCancel={() => setConfirming(null)} onConfirm={() => remove(i.id)}>
+                            Apagar esta ideia?
+                          </ConfirmBox>
+                        )}
+                      </span>
                     )}
                     <Button variant="primary" icon={<FolderPlus />} onClick={() => onContinue(i.title)}>
                       Continuar no título

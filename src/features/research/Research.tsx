@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { loadProject, patchProject, reachStage, type ProjectDoc } from "../../lib/projectDoc";
+import { loadProject, patchProject, type ProjectDoc } from "../../lib/projectDoc";
 import { useReached } from "../../lib/useReached";
 import { visionSummary, type BriefingDoc } from "../briefing/api";
 import { availableSources, basisOf, basisOfStored, callResult, channelLanguage, customSources, distill, mixSources, moreSearches, REQUEST, runSearches, searchesFor, sourcesFor, triage, wanted, type Raw, type ResearchDoc, type Search as Query, type SourceInfo } from "./api";
@@ -28,7 +28,7 @@ const EMPTY: ResearchDoc = { level: "leve", why: "", searches: [], requests: [],
 
 /** Etapa Pesquisa do projeto: guias Triagem › Fontes › Achados (pen lIIVs/TL8uM, OGc0X/wo1cq, D6RcA/e02vbn). */
 export default function Research(props: ScreenProps) {
-  const { ver, project, go, panelOpen } = props;
+  const { ver, project, go, follow, panelOpen } = props;
   const startTab: Tab = ver.includes("achados") ? "achados" : ver.includes("fontes") ? "fontes" : "triagem";
   const [tab, setTab] = useState<Tab>(startTab);
   const [phase, setPhase] = useState<Phase>(startTab === "achados" ? "pronta" : startTab === "fontes" ? "pesquisando" : "triagem");
@@ -192,12 +192,13 @@ export default function Research(props: ScreenProps) {
   /** Roda as buscas e guarda os resultados brutos em `pending`. */
   async function collect(queries: Query[], label: string) {
     const custom = await customSources();
-    const sources = available.map((s) => s.id).filter((id) => !sourcesOff.has(id));
+    const sources = available.filter((s) => !sourcesOff.has(s.id));
     let done = 0;
     setRun("buscando");
     setStatus(label);
     setProgress({ done: 0, total: queries.length });
     await runSearches(
+      project.title,
       queries,
       sources,
       () => stop.current,
@@ -268,11 +269,12 @@ export default function Research(props: ScreenProps) {
       mark("Montando as buscas");
       const queries = left.length ? left : await moreSearches(project.title, [p], tried, available);
       const custom = await customSources();
-      const sources = available.map((s) => s.id).filter((id) => !sourcesOff.has(id));
+      const sources = available.filter((s) => !sourcesOff.has(s.id));
       let done = 0;
       const label = () => `Busca ${Math.min(done + 1, queries.length)} de ${queries.length}: ${queries[Math.min(done, queries.length - 1)]?.question ?? ""}`;
       if (queries.length) mark(label());
       const raw = await runSearches(
+        project.title,
         queries,
         sources,
         () => gone.current,
@@ -325,10 +327,6 @@ export default function Research(props: ScreenProps) {
     if (data) void search([asQuery(r)]).then(() => setLateRequests([]));
   }
   const goNext = () => go({ area: "projeto", step: guide ? "topicos" : "roteiro" });
-  /** Avançar ("Seguir…"): grava a etapa alcançada e abre a próxima. */
-  const next = () => {
-    void reachStage(project.id, guide ? "Tópicos" : "Roteiro").then(goNext);
-  };
   const reached = useReached(project.id);
 
   function newRequest(text: string): Request {
@@ -344,13 +342,12 @@ export default function Research(props: ScreenProps) {
   const nothing = failed || (!!data?.points.length && !queue.length && !extra.length);
   const told = visionSummary(saved?.briefing);
 
-  /** Fontes que as buscas na fila vão usar; a desligada na triagem continua na lista, para religar. */
+  /** Fontes que as buscas na fila vão usar; a desligada na triagem continua na lista, para religar. Reserva conta como "se precisar". */
   const allIds = available.map((s) => s.id);
-  const uses = (id: string) => queue.filter((q) => sourcesFor(q, allIds).includes(id)).length;
+  const first = (id: string) => queue.filter((q) => sourcesFor(q, allIds)[0] === id).length;
   const planned = available
-    .filter((s) => uses(s.id) > 0)
-    .map((s) => ({ ...s, lang: "", quota: s.id === "firecrawl" ? "lê as páginas" : uses(s.id) === 1 ? "1 busca" : `${uses(s.id)} buscas` }));
-  const calls = queue.reduce((n, q) => n + sourcesFor(q, allIds.filter((id) => !sourcesOff.has(id))).filter((id) => id !== "firecrawl").length, 0);
+    .filter((s) => queue.some((q) => sourcesFor(q, allIds).includes(s.id)))
+    .map((s) => ({ ...s, lang: "", quota: !first(s.id) ? "se precisar" : first(s.id) === 1 ? "1 busca" : `${first(s.id)} buscas` }));
 
   const idle = phase !== "pesquisando" && !Object.values(pointRuns).some((r) => r.busy);
   /** O briefing mudou depois da pesquisa aberta. */
@@ -358,7 +355,6 @@ export default function Research(props: ScreenProps) {
 
   function startSearch() {
     if (data) {
-      if (nothing) return next();
       return void search(queue, extra);
     }
     setPhase("pesquisando");
@@ -386,7 +382,7 @@ export default function Research(props: ScreenProps) {
   const header = {
     triagem: { title: "Pesquisa", detail: "A triagem lê o briefing e decide quanto pesquisar. Nada é buscado sem você aceitar." },
     fontes: { title: "Pesquisa", detail: "Cada busca responde a um ponto do briefing. Veja o que cada fonte trouxe." },
-    achados: { title: "Achados", detail: "Evidências encaixadas nos pontos do briefing. Escolha o que entra no roteiro." },
+    achados: { title: "Achados", detail: "Evidências encaixadas nos pontos do briefing. Escolha o que entra no vídeo." },
   }[tab];
 
   return (
@@ -425,9 +421,9 @@ export default function Research(props: ScreenProps) {
               ]}
             />
           </div>
-          {tab === "triagem" && (
-            <Button variant="primary" size="lg" className="rs-cta" icon={nothing ? <ArrowRight /> : <Search />} disabled={data?.why === READING && !data.points.length} onClick={startSearch}>
-              {nothing ? (phase === "pronta" ? "Seguir" : "Seguir sem pesquisar") : "Pesquisar"}
+          {tab === "triagem" && !nothing && (
+            <Button variant="primary" size="lg" className="rs-cta" icon={<Search />} disabled={data?.why === READING && !data.points.length} onClick={startSearch}>
+              Pesquisar
             </Button>
           )}
           {tab === "fontes" && phase === "pesquisando" && (!data || run === "buscando" || run === "parando") && (
@@ -445,8 +441,8 @@ export default function Research(props: ScreenProps) {
               Ver os achados
             </Button>
           )}
-          {tab === "achados" && (
-            <Button variant="primary" size="lg" className="rs-cta" icon={<ArrowRight />} onClick={next}>
+          {(tab === "achados" || (tab === "triagem" && nothing)) && (
+            <Button variant="primary" size="lg" className="rs-cta" icon={<ArrowRight />} onClick={() => follow(guide ? "topicos" : "roteiro")}>
               {guide ? "Seguir para os Tópicos" : "Seguir para o Roteiro"}
             </Button>
           )}
@@ -493,7 +489,7 @@ export default function Research(props: ScreenProps) {
                     plan: (data.plan ?? []).map((p) => ({ ...p, point: data.points.find((x) => x.id === p.id)!, on: wanted(data, level, p.id) })),
                     onPoint: (id, on) => setData((d) => d && { ...d, choice: { ...d.choice, [id]: on } }),
                     sources: planned,
-                    calls,
+                    calls: queue.length,
                     why: data.why,
                     onRedo: phase === "pronta" && idle && !outdated && !redoError ? redo : undefined,
                     onBack: data.previous && idle ? goBack : undefined,

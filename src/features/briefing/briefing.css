@@ -728,66 +728,6 @@
 }
 
 /* Pergunta dispensada: uma linha no mesmo lugar, para desfazer. */
-.br-dismissed {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.br-dismissed span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.br-dismissed button {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.br-dismissed button:hover {
-  color: var(--text-1);
-}
-
-.br-dismissed svg {
-  width: 12px;
-  height: 12px;
-}
-
-/* Tempo que falta para desfazer: barra fina que encolhe sob a linha. */
-.br-timed {
-  position: relative;
-  padding-bottom: 8px;
-}
-
-.br-timed i {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--evidence);
-  transform-origin: left;
-  animation: br-undo-time linear forwards;
-}
-
-.br-held i {
-  animation-play-state: paused;
-}
-
-@keyframes br-undo-time {
-  to {
-    transform: scaleX(0);
-  }
-}
-
 /* Perguntas do agente (não desenhadas no pen): a pergunta em cima, o campo de resposta embaixo. */
 .br-question {
   display: flex;
@@ -839,65 +779,6 @@
 }
 
 /* "Opções": $bg, r 12, relevo 2/2 b5, gap 2, padding 3 */
-.br-modes {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--bg);
-  box-shadow: var(--relief-2);
-}
-
-/* "Modo / X": r 10, gap 9, padding [7,10]; o escolhido fica rebaixado */
-.br-mode {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  text-align: left;
-}
-
-.br-mode.br-on {
-  background: var(--sunken);
-  box-shadow: var(--inset-3);
-}
-
-.br-mode > svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  color: var(--text-3);
-}
-
-.br-mode.br-on > svg {
-  color: var(--text-1);
-}
-
-.br-mode-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.br-mode-text .br-lbl {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.br-mode.br-on .br-lbl {
-  font-weight: 600;
-  color: var(--text-1);
-}
-
-.br-mode-text .br-detail {
-  font-size: 11.5px;
-  color: var(--text-3);
-}
-
 .br-note-small {
   font-size: 11.5px;
   line-height: 1.4;

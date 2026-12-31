@@ -111,7 +111,7 @@ export function Outliers({ searched, onSearch, onReset, source, selected, onTogg
               </button>
             </span>
           )}
-          <input
+          <input spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && run()}

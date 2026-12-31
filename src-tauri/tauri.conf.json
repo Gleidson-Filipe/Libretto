@@ -23,6 +23,7 @@
         "fullscreen": false,
         "decorations": false,
         "visible": false,
+        "dragDropEnabled": false,
         "backgroundColor": "#242523"
       },
       {

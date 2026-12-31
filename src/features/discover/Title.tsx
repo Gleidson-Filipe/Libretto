@@ -287,7 +287,7 @@ function Main({
                 {isOn ? <CircleCheck className="pick evidence" /> : <Circle className="pick" />}
                 <span className="text">
                   {editing === c.id ? (
-                    <input
+                    <input spellCheck={false}
                       className="edit"
                       autoFocus
                       defaultValue={c.title}
@@ -343,7 +343,7 @@ function Main({
           <div className="own-row">
             <label className="own-title">
               <PenLine />
-              <input
+              <input spellCheck={false}
                 value={own}
                 onChange={(e) => setOwn(e.target.value)}
                 placeholder="Escrever o meu título…"
@@ -522,7 +522,7 @@ function Dobra({ live, adapted, onEdit, going, onGoing, onPick, onSearch }: { li
           <span className="gap6" />
           <label className="other-search">
             <Search />
-            <input placeholder="Buscar em outro nicho…" disabled={searching} onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())} />
+            <input spellCheck={false} placeholder="Buscar em outro nicho…" disabled={searching} onKeyDown={(e) => e.key === "Enter" && onSearch(e.currentTarget.value.trim())} />
           </label>
           <span className="gap6" />
           {searching && (
@@ -600,7 +600,7 @@ function Dobra({ live, adapted, onEdit, going, onGoing, onPick, onSearch }: { li
               <div key={a.id} className={listed ? "candidate on static" : "candidate static"}>
                 <span className="text">
                   {editing === a.id ? (
-                    <input
+                    <input spellCheck={false}
                       className="edit"
                       defaultValue={a.title}
                       autoFocus

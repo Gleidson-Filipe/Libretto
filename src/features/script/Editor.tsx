@@ -1,3 +1,4 @@
+import { writingOf } from "./mode";
 import type { Cited } from "../research/api";
 import type { Finding } from "../research/data";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -13,6 +14,7 @@ import { findPattern } from "../../lib/aiPatterns";
 import { channelOf, useProfiles } from "../../lib/profile";
 import { openLink } from "../../lib/backend";
 import { hit, isTyping } from "../../lib/shortcuts";
+import { covered } from "../../lib/window";
 import { humanize, reviseInScript, reviseWhole, reviseText, timed, type Section } from "./api";
 import { antiAi, estimate, firstComment, hookReview, initialBlocks, sections as exampleSections, type Block } from "./data";
 
@@ -187,7 +189,7 @@ export function useEditor() {
     mark(blockId, "");
     const here = opened.current;
     try {
-      const revision = await reviseInScript(base.blocks, base.sections, blockId, text, request, base.refused?.[blockId], (project.current?.briefing as { mode?: string } | undefined)?.mode !== "documental");
+      const revision = await reviseInScript(base.blocks, base.sections, blockId, text, request, base.refused?.[blockId], writingOf(project.current) === "falado");
       if (here !== opened.current) return null;
       const before = latest.current;
       setPast((p) => [...p, before]);
@@ -467,7 +469,9 @@ export function useEditor() {
   /** Mostra a outra versão; as duas continuam editáveis. Devolve a duração com que ela foi escrita. */
   function swap(setup: Setup): Setup | undefined {
     if (!other) return;
-    load(other.doc, other.comments, project.current, { doc, comments, setup, old: !other.old });
+    // Cada versão pode ter sido escrita num modo: as revisões seguem o da que está na tela.
+    const shown = project.current && { ...project.current, script: { ...(project.current.script as Saved), setup: other.setup } };
+    load(other.doc, other.comments, shown, { doc, comments, setup, old: !other.old });
     return other.setup;
   }
 
@@ -551,10 +555,10 @@ function glow(n: number) {
 
 export type EditorState = ReturnType<typeof useEditor>;
 
-type Props = { s: EditorState; writing: Pick<Job, "stage" | "stageAt" | "usual"> | null; onCancel: () => void; target: string; title: string; error: string | null; /** "Escrever de novo", já confirmado: começa com a duração atual. */ onRewrite: () => void; /** Abre "Antes de escrever" para trocar a duração. */ onDuration: () => void; /** Troca a versão na tela. */ onSwap: () => void; onExport: () => void };
+type Props = { s: EditorState; writing: Pick<Job, "stage" | "stageAt" | "usual"> | null; onCancel: () => void; target: string; title: string; error: string | null; /** "Escrever de novo", já confirmado: começa com a duração atual. */ onRewrite: () => void; /** Abre "Antes de escrever" para trocar a duração. */ onDuration: () => void; /** Troca a versão na tela. */ onSwap: () => void; onExport: () => void; /** Long-form gravado: abre ou gera a apresentação dele. */ present?: { label: string; open: () => void } };
 
 /** "Projeto / Editor de roteiro" (OE2FI / AahCA). */
-export function Editor({ s, writing, onCancel, target, error, onExport: exported, onRewrite, onDuration, onSwap, title }: Props) {
+export function Editor({ s, writing, onCancel, target, error, onExport: exported, onRewrite, onDuration, onSwap, title, present }: Props) {
   const onExport = (kind: ExportKind) => {
     exportDoc(kind, title, s.doc);
     exported();
@@ -715,7 +719,7 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
     };
     const copy = (e: ClipboardEvent) => {
       const { picked, doc } = sRef.current;
-      if (!picked.length || !document.getSelection()?.isCollapsed) return;
+      if (covered() || !picked.length || !document.getSelection()?.isCollapsed) return;
       e.preventDefault();
       e.clipboardData?.setData("text/plain", narration(doc.blocks.filter((b) => picked.includes(b.id))));
     };
@@ -737,6 +741,7 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
   // Atalhos do editor (Ajustes › Atalhos): comentar o trecho, aceitar/rejeitar a sugestão, desfazer/refazer.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (covered()) return;
       const st = sRef.current;
       if (e.key === "Escape" && st.picked.length) return st.setMarked([]);
       if (hit(e, "comentar") && (st.barAt || st.picked.length)) {
@@ -791,7 +796,7 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
         <span className="sc-duration">
           <Timer />
           {s.doc.real && !rewriteOff ? (
-            <button type="button" className="sc-target" title="Mudar a duração e escrever de novo" onClick={onDuration}>
+            <button type="button" className="sc-duration-link" title="Mudar a duração e escrever de novo" onClick={onDuration}>
               {target}
             </button>
           ) : (
@@ -817,7 +822,7 @@ export function Editor({ s, writing, onCancel, target, error, onExport: exported
           <RewriteButton disabled={rewriteOff} choosing={!!s.other} onRewrite={onRewrite} />
         )}
         <CopyButton blocks={blocks} disabled={!!writing} />
-        <ExportButton s={s} disabled={!!writing} onExport={onExport} />
+        <ExportButton s={s} disabled={!!writing} onExport={onExport} present={present} />
       </div>
 
       <div className="sc-editor-cols">
@@ -1432,7 +1437,7 @@ function RewriteButton({ disabled, choosing, onRewrite }: { disabled: boolean; /
   );
 }
 
-function ExportButton({ s, disabled, onExport }: { s: EditorState; disabled: boolean; onExport: (k: ExportKind) => void }) {
+function ExportButton({ s, disabled, onExport, present }: { s: EditorState; disabled: boolean; onExport: (k: ExportKind) => void; present: Props["present"] }) {
   const [open, setOpen] = useState(false);
   const options: [ExportKind, string][] = [["md", "Baixar Markdown"], ["txt", "Baixar TXT"]];
   return (
@@ -1441,7 +1446,7 @@ function ExportButton({ s, disabled, onExport }: { s: EditorState; disabled: boo
         Exportar
       </Button>
       {open && (
-        <span className="sc-menu" role="menu">
+        <span className="sc-menu end" role="menu">
           {options.map(([k, label]) => (
             <button
               key={k}
@@ -1455,6 +1460,18 @@ function ExportButton({ s, disabled, onExport }: { s: EditorState; disabled: boo
               {label}
             </button>
           ))}
+          {present && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                present.open();
+              }}
+            >
+              {present.label}
+            </button>
+          )}
         </span>
       )}
     </span>

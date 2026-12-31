@@ -1,4 +1,5 @@
 /** Escrita e reescrita do roteiro pela IA (SPEC §4.7, §4.10). */
+import { writingOf, type WritingMode } from "./mode";
 import { parseJson, runAi } from "../../lib/ai";
 import { activeProfile } from "../../lib/profile";
 import type { ProjectDoc } from "../../lib/projectDoc";
@@ -162,9 +163,8 @@ const numbered = (d: Draft) => d.sections.map((s, i) => `## ${i + 1}. ${s.title}
  * contrato, mapa de blocos) e, em paralelo, o hook (`hook.ts`: 6 aberturas → juiz às cegas) → rascunho → espectador leigo + checador de fatos + medidor (script) em paralelo →
  * até duas passadas de reparo (só os parágrafos que mudam, `repair.ts`) → revisor anti-IA em modo detectar (troca só o trecho marcado).
  */
-export function writeScript(project: ProjectDoc, setup: { mode: string; target: number }, onStage: (s: WriteStage) => void = () => {}) {
+export function writeScript(project: ProjectDoc, setup: { mode: string; target: number; writing?: WritingMode }, onStage: (s: WriteStage) => void = () => {}) {
   const p = activeProfile();
-  const mode = (project.briefing as { mode?: string } | undefined)?.mode;
   const short = project.kind === "short";
   const live = new Set<{ cancel: () => void }>();
   let cancelled = false;
@@ -181,7 +181,7 @@ export function writeScript(project: ProjectDoc, setup: { mode: string; target: 
     }
   };
 
-  const spoken = mode !== "documental";
+  const spoken = (setup.writing ?? writingOf(project)) === "falado";
   const modeLine = spoken
     ? "Modo de escrita deste roteiro: Falado (para voz de IA). Quem fala é o criador, em primeira pessoa: a opinião dele no briefing é dita como dele, e ele reage ao que conta. Experiência pessoal, só a que estiver no briefing."
     : "Modo de escrita deste roteiro: Documental.";
@@ -415,8 +415,8 @@ export async function humanize(blocks: Block[], sections: Section[], briefing: u
 }
 
 /** Comentário sobre o roteiro todo, ou sobre os parágrafos de `part`: a IA decide quais mudam (vazio corta) e responde ao criador. */
-export async function reviseWhole(blocks: Block[], sections: Section[], project: Pick<ProjectDoc, "briefing" | "research"> | undefined, request: string, part?: string[], refused: Record<string, string[]> = {}) {
-  const spoken = (project?.briefing as { mode?: string } | undefined)?.mode !== "documental";
+export async function reviseWhole(blocks: Block[], sections: Section[], project: Pick<ProjectDoc, "briefing" | "research" | "script"> | undefined, request: string, part?: string[], refused: Record<string, string[]> = {}) {
+  const spoken = writingOf(project) === "falado";
   const script = blocks.map((b) => (b.kind === "section" ? `\n## ${sections.find((s) => s.n === b.n)?.title ?? ""}` : `[${b.id}] ${b.kind === "p" ? b.text : b.added}`)).join("\n");
   const raw = await runAi("escrita", {
     system: `${SYSTEM}\n\n${roteiro}\n\n${part?.some((id) => /^p1-/.test(id)) ? `${abertura}\n\n` : ""}${voz}\n\n${antiAiSkill(activeProfile().language)}${spoken ? `\n\n${fala}` : ""}`,

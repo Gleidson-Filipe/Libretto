@@ -32,6 +32,7 @@ const IDLE: Duration = Duration::from_secs(180);
 struct Entry {
     handle: JoinHandle<()>,
     pid: Arc<AtomicU32>,
+    window: String,
 }
 
 #[derive(Default)]
@@ -46,6 +47,9 @@ pub struct AiRequest {
     pub model: Option<String>,
     pub system: Option<String>,
     pub prompt: String,
+    /// Janela que pediu: só ela recebe a resposta.
+    #[serde(skip)]
+    pub window: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -163,8 +167,10 @@ pub async fn ai_status() -> Vec<ProviderStatus> {
 }
 
 #[tauri::command]
-pub fn ai_start(app: AppHandle, running: State<'_, Running>, req: AiRequest) -> Result<(), String> {
+pub fn ai_start(app: AppHandle, window: tauri::WebviewWindow, running: State<'_, Running>, mut req: AiRequest) -> Result<(), String> {
     let id = req.id.clone();
+    req.window = window.label().to_string();
+    let label = req.window.clone();
     let pid = Arc::new(AtomicU32::new(0));
     let pid_task = pid.clone();
     let (go, wait) = tokio::sync::oneshot::channel::<()>();
@@ -184,15 +190,15 @@ pub fn ai_start(app: AppHandle, running: State<'_, Running>, req: AiRequest) -> 
         if still_ours {
             match result {
                 Ok(()) => {
-                    let _ = app2.emit_to("main", "ai-done", Done { id: req.id.clone() });
+                    let _ = app2.emit_to(req.window.as_str(), "ai-done", Done { id: req.id.clone() });
                 }
                 Err(message) => {
-                    let _ = app2.emit_to("main", "ai-error", Failure { id: req.id.clone(), message });
+                    let _ = app2.emit_to(req.window.as_str(), "ai-error", Failure { id: req.id.clone(), message });
                 }
             }
         }
     });
-    running.0.lock().map_err(|_| "ocupado")?.insert(id, Entry { handle, pid });
+    running.0.lock().map_err(|_| "ocupado")?.insert(id, Entry { handle, pid, window: label });
     let _ = go.send(());
     Ok(())
 }
@@ -203,13 +209,13 @@ pub fn ai_cancel(app: AppHandle, running: State<'_, Running>, id: String) {
     if let Some(e) = entry {
         kill_tree(e.pid.load(Ordering::SeqCst)); // com o processo vivo, para pegar os filhos
         e.handle.abort();
-        let _ = app.emit_to("main", "ai-error", Failure { id, message: "cancelado".into() });
+        let _ = app.emit_to(e.window.as_str(), "ai-error", Failure { id, message: "cancelado".into() });
     }
 }
 
-fn emit_chunk(app: &AppHandle, id: &str, text: &str) {
+fn emit_chunk(app: &AppHandle, req: &AiRequest, text: &str) {
     if !text.is_empty() {
-        let _ = app.emit_to("main", "ai-chunk", Chunk { id: id.to_string(), text: text.to_string() });
+        let _ = app.emit_to(req.window.as_str(), "ai-chunk", Chunk { id: req.id.clone(), text: text.to_string() });
     }
 }
 
@@ -289,7 +295,7 @@ async fn run_claude(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result
             match read_line(&mut out, &mut buf).await {
                 Ok(Some(line)) => {
                     if let Some(t) = claude_delta(&line) {
-                        emit_chunk(app, &req.id, &t);
+                        emit_chunk(app, req, &t);
                     } else if let Some(e) = claude_error(&line) {
                         error = Some(e);
                     }
@@ -419,7 +425,7 @@ async fn run_antigravity(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> R
             Ok(Some(line)) => match agy_event(&line) {
                 Some(AgyEvent::Text(t)) => {
                     sent = true;
-                    emit_chunk(app, &req.id, &t);
+                    emit_chunk(app, req, &t);
                 }
                 Some(AgyEvent::End(r)) => end = Some(r),
                 Some(AgyEvent::Unsafe) => {
@@ -441,7 +447,7 @@ async fn run_antigravity(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> R
         Some(Ok(text)) if !sent && text.trim().is_empty() => Err("o Antigravity devolveu uma resposta vazia".into()),
         Some(Ok(text)) => {
             if !sent {
-                emit_chunk(app, &req.id, &text);
+                emit_chunk(app, req, &text);
             }
             Ok(())
         }
@@ -498,7 +504,7 @@ async fn run_openrouter(app: &AppHandle, req: &AiRequest) -> Result<(), String> 
         while let Some(pos) = buffer.iter().position(|b| *b == b'\n') {
             let line: Vec<u8> = buffer.drain(..=pos).collect();
             match sse_delta(lossy_line(&line).trim()) {
-                Some(Ok(t)) => emit_chunk(app, &req.id, &t),
+                Some(Ok(t)) => emit_chunk(app, req, &t),
                 Some(Err(e)) => return Err(e),
                 None => {}
             }
