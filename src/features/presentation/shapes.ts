@@ -152,6 +152,14 @@ export function dashRun(id: DashId | undefined, size: number, length: number): {
   return { strokeDasharray: run.map((v) => (v * unit * k).toFixed(2)).join(" "), ...(run.includes(0) ? { strokeLinecap: "round" as const } : {}) };
 }
 
+/** Estilos da linha entre cartões. A dupla fica só na borda. */
+export const lineIds = dashIds.filter((d) => d !== "dupla");
+/** Traço de uma linha aberta; `lap` = o quanto ela anda até o desenho se repetir. */
+export function lineRun(id: DashId | undefined, size: number) {
+  const run = (id ? dashes[id].run : []).map((v) => v * Math.max(size, 2) * 1.5);
+  return { lap: run.reduce<number>((a, b) => a + b, 0), css: run.length ? { strokeDasharray: run.join(" "), strokeLinecap: run.includes(0) ? ("round" as const) : ("butt" as const) } : {} };
+}
+
 /** Quanto o contorno recua da caixa no meio de cada lado: a linha termina nele, e não no ar. */
 export function dents(id: FormId, w: number, h: number, corner = 0) {
   const pts = outline(id, w, h, corner);

@@ -4,10 +4,16 @@ import type { SavedBg } from "../../lib/presentations";
 import { Button } from "../../components/Button";
 import { ConfirmBox } from "../../components/ConfirmBox";
 import { useCarry, type Spot } from "./carry";
+import { AskField } from "./AskField";
+import type { Mark } from "./marks";
+import { leftText, readWork, usualTimes, type Work } from "./progress";
 import { Icon } from "./icons";
 import { Background } from "./canvases";
-import { LibraryIcon, libraryIcons } from "./cards";
-import { Sketch, type ReadyKind } from "./Sketch";
+import { IconFinder } from "./icones";
+import { brandOf } from "./brands";
+import { mockThemes } from "./mockups";
+import { Themed } from "./Themed";
+import { isPage, Sketch, type Drawn, type ReadyKind } from "./Sketch";
 import { shaderOf } from "./shaders";
 import { shaderShot, type Motion } from "./ShaderBg";
 import { BgShelf, useSavedBgs } from "./BgShelf";
@@ -42,28 +48,20 @@ const readyCards: Ready[] = [
   { kind: "mensagem", title: "Mensagem de celular", make: () => ({ who: "Quem mandou", label: "agora", text: "A mensagem" }) },
   { kind: "secao", title: "Seção", make: () => ({ w: 700, h: 320, look: { color: "destaque" } }) },
 ];
-const mockups: Ready[] = [
-  { kind: "janela", title: "Janela de site ou app", make: () => ({ head: "site.com", text: "O que aparece na tela" }) },
-  { kind: "celular", title: "Celular", make: () => ({ who: "Contato", items: [{ a: "A primeira mensagem" }, { a: "A resposta", b: "eu" }] }) },
-  { kind: "checkout", title: "Checkout", make: () => ({ head: "Sua compra", items: [{ a: "Produto", b: "0,00" }], label: "Total", value: "0,00", text: "Pagar" }) },
-];
 
 export type LibTab = "templates" | "icones" | "mockups";
 
 export function LiveLibrary({ tab, setTab, chapter, onLayout, onAdd, onClose }: {
   tab: LibTab; setTab: (t: LibTab) => void; chapter: DeckChapter; onLayout: (l: Layout) => void; /** `at` = onde foi solto; sem ele, foi um clique. */ onAdd: (c: Card, at?: Spot) => void; onClose: () => void;
 }) {
-  const [query, setQuery] = useState("");
-  const plain = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const found = libraryIcons.filter(([, words]) => plain(words).includes(plain(query.trim())));
   const carry = useCarry();
-  const tile = (what: Layout | ReadyKind, title: string, on: boolean | undefined, act: (at?: Spot) => void) => (
+  const tile = (what: Drawn, title: string, on: boolean | undefined, act: (at?: Spot) => void) => (
     <button key={what} type="button" className={on ? "ap-bgitem on" : "ap-bgitem"} aria-pressed={on} title="Clique ou arraste para o canvas" {...carry(act)}>
       <span className="thumb"><Sketch of={what} /></span>
       <span className="cap"><span className="t">{title}</span></span>
     </button>
   );
-  const cards = (list: Ready[]) => <div className="pv-bgs two">{list.map((c) => tile(c.kind, c.title, undefined, (at) => onAdd({ id: newId(), kind: c.kind, ...c.make() }, at)))}</div>;
+  const ready = (c: Ready) => tile(c.kind, c.title, undefined, (at) => onAdd({ id: newId(), kind: c.kind, ...c.make() }, at));
   return (
     <aside className="ap-panel ap-library" aria-label="Biblioteca">
       <div className="ap-phead">
@@ -73,37 +71,28 @@ export function LiveLibrary({ tab, setTab, chapter, onLayout, onAdd, onClose }: 
       </div>
       <div className="ap-seg warm" role="tablist">
         {([["icones", "Ícones"], ["templates", "Templates"], ["mockups", "Mockups"]] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={id === tab} className={id === tab ? "on" : ""} onClick={() => (setTab(id), setQuery(""))}>{label}</button>
+          <button key={id} type="button" role="tab" aria-selected={id === tab} className={id === tab ? "on" : ""} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
       <p className="lead">Clique ou arraste para o canvas.</p>
-      {tab === "mockups" ? cards(mockups) : tab === "templates" ? (
+      {tab === "mockups" ? (
+        <Themed key="mockups" themes={mockThemes} what="mockup" cells={(items) => [true, false].map((tall) => {
+          const list = items.filter((m) => isPage(m.of) === tall);
+          return list.length > 0 && <div key={String(tall)} className={tall ? "pv-bgs tall" : "pv-bgs two"}>{list.map((m) => tile(m.of, m.title, undefined, (at) => onAdd({ id: newId(), ...m.make() }, at)))}</div>;
+        })} />
+      ) : tab === "templates" ? (
         <>
           <div className="ap-group">
             <span className="label">Arrumar este capítulo</span>
-            <div className="pv-bgs two">{chapterLayouts.map((l) => tile(l.id, l.title, l.id === chapter.layout, () => onLayout(l.id)))}</div>
+            <div className="pv-bgs wide">{chapterLayouts.map((l) => tile(l.id, l.title, l.id === chapter.layout, () => onLayout(l.id)))}</div>
           </div>
           <div className="ap-group">
             <span className="label">Pôr um cartão</span>
-            {cards(readyCards)}
+            <div className="pv-bgs wide">{readyCards.map(ready)}</div>
           </div>
         </>
       ) : (
-        <>
-          <label className="ap-search">
-            <Icon name="search" size={13} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar ícone" aria-label="Buscar ícone" />
-          </label>
-          {found.length ? (
-            <div className="pv-iconlist">
-              {found.map(([name, words]) => (
-                <button key={name} type="button" title={words} aria-label={words} {...carry((at) => onAdd({ id: newId(), kind: "icone", icon: name, w: 96, with: true }, at))}><LibraryIcon name={name} size={20} /></button>
-              ))}
-            </div>
-          ) : (
-            <p className="pv-status" role="status">Nenhum ícone com “{query.trim()}”.</p>
-          )}
-        </>
+          <IconFinder props={(icon) => carry((at) => onAdd({ id: newId(), kind: "icone", icon, text: brandOf(icon)?.name, w: 96, with: true }, at))} />
       )}
     </aside>
   );
@@ -349,14 +338,7 @@ export function LiveBackground({ deck, at, step, onGo, onApply, onTry, onPatch, 
         </>
       )}
       {tab === "Pedir ao designer" && (
-        <form className="ap-ask warm" onSubmit={(e) => {
-          e.preventDefault();
-          if (ask.trim() && !busy && !none) void bring(() => onAsk(ask.trim()), "Desenhando o fundo…");
-        }}>
-          <Icon name="sparkles" size={13} />
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Ex.: ASCII que se desfaz devagar" aria-label="Pedir um fundo ao designer" />
-          <button type="submit" aria-label="Pedir" disabled={!ask.trim() || busy || none}><Icon name="arrow-up" size={13} /></button>
-        </form>
+        <AskField value={ask} onChange={setAsk} onSend={() => void bring(() => onAsk(ask.trim()), "Desenhando o fundo…")} off={!!busy || none} placeholder="Ex.: ASCII que se desfaz devagar" label="Pedir um fundo ao designer" />
       )}
       {status && <p className="pv-status" role="status">{status}</p>}
       {tab === "Biblioteca" && library && (
@@ -386,7 +368,30 @@ export function LiveBackground({ deck, at, step, onGo, onApply, onTry, onPatch, 
 
 /* ---------- Designer ---------- */
 
-export type Talk = { you: string; reply?: string; error?: string; /** Capítulos que mudaram (vazio: só o estilo). */ changed?: string[]; style?: boolean };
+export type Talk = { you: string; /** Em que parte o pedido está. */ work?: Work; /** O pedido é de cena. */ animated?: boolean; reply?: string; error?: string; /** Capítulos que mudaram (vazio: só o estilo). */ changed?: string[]; style?: boolean; /** O pedido veio de uma marca na cena. */ mark?: Mark };
+
+const doing: Record<Work["stage"], string> = { ler: "Lendo o pedido", pensar: "Planejando a cena", desenhar: "Desenhando a cena", corrigir: "Conferindo os quadros da cena" };
+
+/** Uma barra só, a parte em que está e quanto falta. */
+function WorkBar({ work, animated }: { work: Work; animated: boolean }) {
+  const [, tick] = useState(0);
+  const usual = useRef(usualTimes(work.quick));
+  const top = useRef(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const { done, left, late } = readWork(work, animated, usual.current);
+  top.current = Math.max(top.current, done); // nunca anda para trás
+  const pct = Math.round(top.current * 1000) / 10;
+  return (
+    <div className="pv-work">
+      <span className="bar" role="progressbar" aria-label="Pedido ao designer" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ width: `${pct}%` }} /></span>
+      <p>{doing[work.stage]}{work.scene ? ` “${work.scene}”` : ""}{work.n > 1 ? ` (${work.i} de ${work.n})` : ""}…</p>
+      <span className="left">{late ? "Está demorando mais que o normal, mas ainda sem erro." : `${leftText(left)[0].toUpperCase()}${leftText(left).slice(1)}. Dá para seguir editando.`}</span>
+    </div>
+  );
+}
 
 export function LiveDesigner({ context, talk, ideas, draft, setDraft, onSend, onCancel, onClose }: {
   context: ReactNode; talk: Talk | null; ideas: string[]; draft: string; setDraft: (t: string) => void; onSend: (text: string, again?: boolean) => void; onCancel: () => void; onClose: () => void;
@@ -404,7 +409,7 @@ export function LiveDesigner({ context, talk, ideas, draft, setDraft, onSend, on
       {talk && (
         <div className="reply" role="status">
           <span className="who">Designer</span>
-          <p>{working ? "Desenhando…" : (talk.reply ?? `Não deu: ${talk.error}`)}</p>
+          {working ? talk.work && <WorkBar work={talk.work} animated={!!talk.animated} /> : <p>{talk.reply ?? `Não deu: ${talk.error}`}</p>}
           <div className="actions">
             {working ? (
               <Button size="chip" onClick={onCancel}>Cancelar</Button>
@@ -423,13 +428,7 @@ export function LiveDesigner({ context, talk, ideas, draft, setDraft, onSend, on
         </div>
       )}
       <span className="spacer" />
-      <form className="field" onSubmit={(e) => {
-        e.preventDefault();
-        if (draft.trim() && !working) onSend(draft.trim());
-      }}>
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Uma mudança ou uma cena animada…" aria-label="Pedir ao designer" autoFocus />
-        <button type="submit" aria-label="Enviar" disabled={!draft.trim() || working}><Icon name="arrow-up" size={13} /></button>
-      </form>
+      <AskField value={draft} onChange={setDraft} onSend={() => onSend(draft.trim())} off={working} placeholder="Uma mudança, um cenário, uma animação…" label="Pedir ao designer" autoFocus />
     </aside>
   );
 }

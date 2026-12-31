@@ -41,6 +41,9 @@ function withModel(provider: ProviderId): { provider: ProviderId; model?: string
   return { provider };
 }
 
+/** A IA desta tarefa recebe imagens? O Antigravity CLI só recebe texto. */
+export const canSee = (task: TaskId) => resolveAi(task).provider !== "antigravity";
+
 /** A IA não está conectada nesta máquina (sem instalar, sem entrar, sem chave ou com a conta por verificar). */
 export const NOT_CONNECTED = /não achei o (Antigravity|Claude Code)|falta entrar no |Antigravity pediu para verificar|falta a chave do OpenRouter/;
 
@@ -59,10 +62,10 @@ migrateGemini();
  */
 export function runAi(
   task: TaskId,
-  opts: { system?: string; prompt: string },
+  opts: { system?: string; prompt: string; /** PNG em base64, só quando `canSee` diz que a IA as recebe. */ images?: string[] },
   onChunk?: (fullText: string) => void,
 ): AiHandle {
-  const start = (ai: ReturnType<typeof resolveAi>) => aiComplete({ ...ai, system: opts.system, prompt: opts.prompt }, (_t, full) => onChunk?.(full));
+  const start = (ai: ReturnType<typeof resolveAi>) => aiComplete({ ...ai, system: opts.system, prompt: opts.prompt, images: opts.images }, (_t, full) => onChunk?.(full));
   const chosen = resolveAi(task);
   const main = resolveMain();
   let cancelled = false;

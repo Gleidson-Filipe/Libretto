@@ -88,7 +88,7 @@ export type AiHandle = { done: Promise<string>; cancel: () => void };
  * inteiro (ou rejeita com a mensagem de erro). `cancel()` encerra o pedido.
  */
 export function aiComplete(
-  opts: { provider: ProviderId; model?: string; system?: string; prompt: string },
+  opts: { provider: ProviderId; model?: string; system?: string; prompt: string; /** PNG em base64. */ images?: string[] },
   onChunk?: (text: string, full: string) => void,
 ): AiHandle {
   const id = crypto.randomUUID();

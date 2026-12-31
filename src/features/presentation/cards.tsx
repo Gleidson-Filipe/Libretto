@@ -1,9 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { icons } from "lucide-react";
-import { mediaUrl } from "../../lib/presentations";
+import type { ReactNode } from "react";
 import { CropBox } from "./CropBox";
+import { Media, T } from "./cardParts";
 import { Icon } from "./icons";
-import { formOf, sizes, type Card, type Crop, type Scene, type ScenePose, type Words } from "./deck";
+import { brandOf, brandVars } from "./brands";
+import { LibraryIcon } from "./icones";
+import { MarkLayer } from "./MarkLayer";
+import type { Mark } from "./marks";
+import { Mockup } from "./mockups";
+import { Reveal, SceneFrame, SceneView } from "./SceneView";
+import { formOf, iconBox, sceneLength, sizes, type Card, type Crop, type Scene, type Words } from "./deck";
 
 /** Cartões de uma apresentação de verdade: o mesmo desenho dos nós do pen, com as cores do estilo (`--c-*`). */
 
@@ -11,48 +16,6 @@ const heads: Partial<Record<Card["kind"], string>> = {
   titulo: "list-tree", numero: "chart-no-axes-column", citacao: "message-square", texto: "quote",
   comparacao: "columns-2", linha: "history", lista: "list-checks", passos: "arrow-right", cena: "clapperboard", imagem: "image", video: "film",
 };
-
-type TextProps = { v: string | undefined; on: boolean; set: (v: string) => void; className?: string; hint?: string };
-
-/** Texto que vira editável no próprio cartão (duplo clique). */
-function T({ v, on, set, className, hint }: TextProps) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (ref.current && document.activeElement !== ref.current && ref.current.textContent !== (v ?? "")) ref.current.textContent = v ?? "";
-  }, [v, on]);
-  if (!on && !v) return null;
-  return (
-    <span
-      ref={ref}
-      className={["pv-t", className].filter(Boolean).join(" ")}
-      contentEditable={on ? "plaintext-only" : undefined} spellCheck={false}
-      suppressContentEditableWarning
-      data-hint={hint}
-      onBlur={(e) => {
-        const next = (e.currentTarget.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (on && next !== (v ?? "")) set(next);
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== "Enter" && e.key !== "Escape") return;
-        e.preventDefault();
-        e.currentTarget.blur();
-      }}
-    />
-  );
-}
-
-export function Media({ id, kind, live, look }: { id: string; kind: "image" | "video"; live?: boolean; look?: Card["look"] }) {
-  const [url, setUrl] = useState<string | null | undefined>();
-  useEffect(() => {
-    let on = true;
-    void mediaUrl(id).then((u) => on && setUrl(u));
-    return () => {
-      on = false;
-    };
-  }, [id]);
-  if (!url) return <span className="pv-media empty">{url === null ? "Arquivo não encontrado" : ""}</span>;
-  return kind === "video" ? <video className="pv-media" src={url} muted={!(live && look?.sound)} loop={!look?.once} playsInline autoPlay={live} controls={!live} /> : <img className="pv-media" src={url} alt="" draggable={false} />;
-}
 
 /** Imagem com o recorte dela; recortando (`draft`), aparece inteira com a moldura por cima. */
 function Picture({ card: c, draft, onCrop }: { card: Card; draft?: Crop; onCrop?: (r: Crop) => void }) {
@@ -85,51 +48,60 @@ function Arrow({ w, h, dir = [1, 1], size }: { w: number; h: number; dir?: [numb
   );
 }
 
-/* ---------- Cena: cada passo soma ao anterior; a transição anima nos dois sentidos ---------- */
+/* ---------- Cena: o desenho, os passos em miniatura e o que vem depois ---------- */
 
-export function SceneView({ scene, step }: { scene: Scene; step: number }) {
-  const pose: Record<string, ScenePose> = {};
-  for (const s of scene.steps.slice(0, step)) for (const [id, p] of Object.entries(s.set)) pose[id] = { ...pose[id], ...p };
+const afters = [["palavra", "type", "Palavra"], ["imagem", "image", "Imagem"], ["video", "film", "Vídeo"], [undefined, "arrow-right", "Próximo cartão"]] as const;
+
+function SceneCard({ card: c, head, on, step, live, onStep, onChange, onReveal, mark, onMark }: { mark?: Mark; onMark?: (m: Mark) => void; card: Card; head: ReactNode; on: boolean; step: number; live?: boolean; onStep?: (s: number) => void; onChange: (patch: Partial<Card>) => void; onReveal?: (kind: "imagem" | "video") => void }) {
+  const scene = c.scene!;
+  const total = sceneLength(c);
+  const now = Math.min(step, total);
+  if (live) return <SceneView card={c} step={step} live />;
+  const word = scene.shapes.filter((s) => s.t === "text");
+  const patch = (p: Partial<Scene>) => onChange({ scene: { ...scene, ...p } });
+  const go = (s: number) => onStep?.(Math.max(1, Math.min(total, s)));
   return (
-    <svg className="pv-scene" viewBox="0 0 680 380" role="img" aria-label={scene.steps[step - 1]?.label}>
-      <rect width={680} height={380} fill={scene.bg ?? "var(--c-row)"} />
-      {scene.shapes.map((s) => {
-        const p = pose[s.id] ?? {};
-        const cx = s.ox ?? (s.t === "rect" ? (s.x ?? 0) + (s.w ?? 0) / 2 : s.t === "path" ? 340 : (s.x ?? 0));
-        const cy = s.oy ?? (s.t === "rect" ? (s.y ?? 0) + (s.h ?? 0) / 2 : s.t === "path" ? 190 : (s.y ?? 0));
-        const style: CSSProperties = {
-          transform: `translate(${p.x ?? 0}px, ${p.y ?? 0}px) rotate(${p.rot ?? 0}deg) scale(${p.sx ?? 1}, ${p.sy ?? p.sx ?? 1})`,
-          transformOrigin: `${cx}px ${cy}px`,
-          opacity: p.op ?? 1,
-        };
-        const paint = { fill: s.fill ?? (s.t === "path" && s.stroke ? "none" : "var(--c-ink)"), stroke: s.stroke, strokeWidth: s.stroke ? (s.sw ?? 2) : undefined, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-        return (
-          <g key={s.id} style={style}>
-            {s.t === "rect" && <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} {...paint} />}
-            {s.t === "circle" && <circle cx={s.x} cy={s.y} r={s.r} {...paint} />}
-            {s.t === "path" && <path d={s.d} {...paint} />}
-            {s.t === "text" && <text x={s.x} y={s.y} fontSize={s.size ?? 40} fontWeight={700} textAnchor="middle" dominantBaseline="central" {...paint}>{s.text}</text>}
-          </g>
-        );
-      })}
-    </svg>
+    <div className="ap-node pv-scenecard">
+      <div className="pv-scenehead">
+        {head}
+        <button type="button" className="ap-keycap" title="Voltar um passo (←)" aria-label="Voltar um passo" disabled={now <= 1} onClick={() => go(now - 1)}><Icon name="arrow-left" size={13} /></button>
+        <span className="count">passo {now} de {total}</span>
+        <button type="button" className="ap-keycap" title="Avançar um passo (→)" aria-label="Avançar um passo" disabled={now >= total} onClick={() => go(now + 1)}><Icon name="arrow-right" size={13} /></button>
+      </div>
+      <SceneView card={c} step={step}>{mark && onMark && now <= scene.steps.length && <MarkLayer scene={scene} mark={mark} onMark={onMark} />}</SceneView>
+      <div className="pv-frames">
+        {scene.steps.map((s, i) => (
+          <div key={i} className={i + 1 === now ? "frame on" : "frame"}>
+            <button type="button" aria-label={`Passo ${i + 1}: ${s.label}`} aria-pressed={i + 1 === now} onClick={() => go(i + 1)}><SceneFrame scene={scene} t={i + 1} /></button>
+            <span className="cap"><b>{i + 1}</b><T v={s.label} on={on} set={(label) => label && patch({ steps: scene.steps.map((x, k) => (k === i ? { ...x, label } : x)) })} hint="nome do passo" /></span>
+          </div>
+        ))}
+        {c.after && (
+          <div className={now === total ? "frame on" : "frame"}>
+            <button type="button" aria-label="Depois da cena" aria-pressed={now === total} onClick={() => go(total)}><span className="pv-stage mini"><Reveal card={c} /></span></button>
+            <span className="cap"><b>{total}</b>Revela</span>
+          </div>
+        )}
+      </div>
+      <div className="pv-after">
+        <span>Depois da cena, mostrar:</span>
+        {afters.map(([kind, icon, label]) => (
+          <button key={label} type="button" aria-pressed={c.after?.kind === kind} onClick={() => {
+            if (kind === "imagem" || kind === "video") return onReveal?.(kind);
+            onChange({ after: kind && { kind, text: c.after?.text ?? c.text }, media: undefined });
+            if (kind) onStep?.(scene.steps.length + 1);
+          }}><Icon name={icon} size={12} />{label}</button>
+        ))}
+        {c.after?.kind === "palavra" && (
+          <input key={c.after.text} defaultValue={c.after.text ?? ""} placeholder="A palavra ou frase" aria-label="Palavra que aparece depois da cena" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => { const text = e.target.value.trim(); if (text !== (c.after?.text ?? "")) onChange({ after: { kind: "palavra", text } }); }} />
+        )}
+      </div>
+      {on && word.map((s) => (
+        <div key={s.id} className="ap-node-row"><span className="label">Texto na cena</span><T className="value" v={s.text} on set={(text) => patch({ shapes: scene.shapes.map((x) => (x.id === s.id ? { ...x, text } : x)) })} hint="vazio" /></div>
+      ))}
+    </div>
   );
-}
-
-/** Ícones da biblioteca: nomes do lucide que servem a qualquer assunto. */
-export const libraryIcons: [name: keyof typeof icons, words: string][] = [
-  ["User", "pessoa"], ["Users", "pessoas grupo"], ["Brain", "cérebro mente"], ["Heart", "coração amor saúde"], ["Eye", "olho ver"], ["Ear", "ouvir"], ["Smartphone", "celular telefone"],
-  ["Laptop", "computador"], ["Bell", "sino notificação"], ["Mail", "email carta"], ["MessageCircle", "mensagem conversa"], ["Clock", "relógio tempo hora"], ["Calendar", "calendário data"],
-  ["Hourglass", "ampulheta tempo"], ["Bed", "cama sono"], ["Coffee", "café"], ["Dumbbell", "academia exercício"], ["Book", "livro leitura"], ["GraduationCap", "estudo escola"], ["Briefcase", "trabalho"],
-  ["Building", "empresa prédio"], ["House", "casa"], ["DoorOpen", "porta"], ["Key", "chave"], ["Lock", "cadeado"], ["DollarSign", "dinheiro"], ["PiggyBank", "poupança dinheiro"], ["ShoppingCart", "compra carrinho"],
-  ["TrendingUp", "subir crescer"], ["TrendingDown", "cair queda"], ["Scale", "balança lei justiça"], ["Target", "alvo meta"], ["Flag", "bandeira"], ["Trophy", "troféu"], ["Lightbulb", "ideia lâmpada"],
-  ["TriangleAlert", "alerta perigo"], ["Check", "certo"], ["X", "errado"], ["CircleHelp", "pergunta"], ["Flame", "fogo"], ["Zap", "raio energia"], ["Sun", "sol dia"], ["Moon", "lua noite"], ["Cloud", "nuvem"],
-  ["Leaf", "folha natureza"], ["Globe", "mundo"], ["MapPin", "lugar mapa"], ["Car", "carro"], ["Plane", "avião viagem"], ["Rocket", "foguete"], ["Camera", "câmera foto"], ["Music", "música"], ["Gamepad2", "jogo"], ["ArrowRight", "seta"],
-].filter(([n]) => n in icons) as [keyof typeof icons, string][];
-
-export function LibraryIcon({ name, size }: { name: string; size: number }) {
-  const C = icons[name as keyof typeof icons];
-  return C ? <C size={size} aria-hidden="true" /> : null;
 }
 
 /* ---------- Cartão ---------- */
@@ -150,9 +122,14 @@ type Props = {
   onCropStart?: () => void;
   /** Pôr ou tirar a imagem de um mockup. */
   onPicture?: () => void;
+  /** Escolher a imagem ou o vídeo que aparece depois da cena. */
+  onReveal?: (kind: "imagem" | "video") => void;
+  /** O que está marcado nesta cena, enquanto o criador marca. */
+  mark?: Mark;
+  onMark?: (m: Mark) => void;
 };
 
-export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, onSceneStep, live, draft, onCrop, onCropStart, onPicture }: Props) {
+export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, onSceneStep, live, draft, onCrop, onCropStart, onPicture, onReveal, mark, onMark }: Props) {
   const items = c.items ?? [];
   const setItem = (i: number, patch: Partial<{ a: string; b: string }>) => {
     const next = items.map((x, k) => (k === i ? { ...x, ...patch } : x)).filter((x) => x.a || x.b);
@@ -275,19 +252,7 @@ export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, 
         </div>
       );
     case "cena":
-      return c.scene ? (
-        <div className="ap-node">
-          {!live && head}
-          <SceneView scene={c.scene} step={sceneStep} />
-          {!live && (
-            <div className="pv-frames">
-              {c.scene.steps.map((s, i) => (
-                <button key={i} type="button" className={i + 1 === sceneStep ? "on" : ""} aria-pressed={i + 1 === sceneStep} onClick={() => onSceneStep?.(i + 1)}>{i + 1} · {s.label}</button>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : null;
+      return c.scene ? <SceneCard card={c} head={head} on={on} step={sceneStep} live={live} onStep={onSceneStep} onChange={onChange} onReveal={onReveal} mark={mark} onMark={onMark} /> : null;
     case "imagem":
     case "video":
       return (
@@ -361,7 +326,17 @@ export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, 
         </div>
       );
     case "icone":
-      return <div className="pv-icon"><LibraryIcon name={c.icon ?? ""} size={Math.round((c.w ?? 96) * 0.46)} /></div>;
+{
+      const box = iconBox(c);
+      return (
+        <>
+          <div className={["pv-icon", formOf(c) && "own", brandOf(c.icon) && "brand"].filter(Boolean).join(" ")} style={{ padding: box.pad, ...brandVars(c.icon) }}><LibraryIcon name={c.icon ?? ""} size={box.size} stroke={c.look?.size ?? sizes.icone.start} /></div>
+          {text("pv-under", "nome")}
+        </>
+      );
+    }
+    case "tela":
+      return <Mockup card={c} on={on} onChange={onChange} picture={picture} />;
     case "forma":
       if (c.look?.shape === "seta") return <Arrow w={c.w ?? 240} h={c.h ?? 2} dir={c.look.dir} size={c.look.size ?? sizes.forma.start} />;
       return <div className={["pv-shape", c.look?.shape === "elipse" && "round", formOf(c) && "own", c.look?.fill && "full"].filter(Boolean).join(" ")} style={{ height: c.h ?? 150 }}>{text("p")}</div>;

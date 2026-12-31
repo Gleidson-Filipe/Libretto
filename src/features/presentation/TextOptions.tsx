@@ -26,7 +26,7 @@ export function TextOptions({ card: c, titled = false, styleFont, onChange, onTr
   const loose = c.kind === "solto";
   const edge = look.border ?? {};
   // Estes têm um texto só: não há o que escolher.
-  const single = !onTexts || ["titulo", "frase", "solto", "mensagem", "janela", "celular", "checkout"].includes(c.kind);
+  const single = !onTexts || ["titulo", "frase", "solto", "mensagem", "janela", "celular", "checkout", "tela"].includes(c.kind);
   const has = { title: titled && !single, text: !media || !!c.text };
   const [wanted, setPart] = useState<"title" | "text">(media ? "title" : "text");
   const part = has[wanted] ? wanted : wanted === "title" ? "text" : "title";
@@ -89,7 +89,7 @@ export function TextOptions({ card: c, titled = false, styleFont, onChange, onTr
       <Forms
         label={canShape(c.kind) ? "Formato e cantos" : "Cantos"} plain value={form} onChange={onChange} onTry={onTry}
         // No texto solto sem fundo nem borda, e nos formatos curvos, não há canto para mexer.
-        corner={(!loose || !!edge.size || !bare) && (!form || hasCorners(form)) ? (look.corner ?? (form ? 0 : cornerStart(c.kind))) : null}
+        corner={(!loose || !!edge.size || !bare) && (!form || hasCorners(form)) ? (look.corner ?? (form ? 0 : cornerStart(c))) : null}
         // Texto solto sem fundo: o formato só aparece com borda.
         patch={canShape(c.kind) ? (shape) => ({ shape, corner: undefined, ...(loose && shape && !edge.size && bare ? { border: { ...edge, size: 3 } } : {}) }) : undefined}
       />

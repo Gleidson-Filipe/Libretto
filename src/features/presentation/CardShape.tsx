@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { brandOf } from "./brands";
 import { backOf, cornerStart, formOf, paint, sizes, type Card } from "./deck";
 import { dashOf, dashRun, forms, outline, rounded, type DashId, type FormId } from "./shapes";
 
@@ -34,12 +35,12 @@ export function CardShape({ card: c, w, h }: { card: Card; w: number; h: number 
   if (!form) {
     if (drawn || !line.size || !line.dash || line.dash === "dupla") return null;
     const half = line.size / 2;
-    const r = Math.max(0, Math.min(l.corner ?? cornerStart(c.kind), w / 2, h / 2) - half);
+    const r = Math.max(0, Math.min(l.corner ?? cornerStart(c), w / 2, h / 2) - half);
     const pts = rounded(w - line.size, h - line.size, [r, r, r, r]).map(([x, y]) => [x + half, y + half] as [number, number]);
     return <div className="pv-frame line" aria-hidden="true"><Edge pts={pts} w={w} h={h} {...line} /></div>;
   }
   const pts = outline(form, w, h, l.corner);
-  const fill = drawn ? (l.fill ? own : undefined) : c.kind === "solto" ? backOf(c)?.css : l.color === "nenhum" ? undefined : c.kind === "frase" ? "var(--c-inv)" : "var(--c-card)";
+  const fill = drawn ? (l.fill ? own : undefined) : c.kind === "solto" ? backOf(c)?.css : l.color === "nenhum" ? undefined : c.kind === "icone" ? `var(--l-color, ${brandOf(c.icon)?.css ?? "var(--c-card)"})` : c.kind === "frase" ? "var(--c-inv)" : "var(--c-card)";
   return (
     <div className={fill && !drawn && c.kind !== "solto" && !l.flat ? "pv-frame shade" : "pv-frame"} aria-hidden="true">
       {fill && <div style={{ background: fill, clipPath: `polygon(${list(pts, "px")})` }} />}

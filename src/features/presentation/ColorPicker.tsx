@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
-import { ChevronLeft, Pipette } from "lucide-react";
+import { ChevronLeft, Pipette, Smile } from "lucide-react";
 import { screenShot, type ScreenShot } from "../../lib/backend";
 import { inTauri } from "../../lib/window";
 import { colors, isHex, paint } from "./deck";
@@ -116,7 +116,7 @@ type Props = {
   /** Id em uso; vazio = a cor de sempre do item, que é `none`. */
   value: string;
   none: string;
-  face?: "dot" | "letter" | "ring";
+  face?: "dot" | "letter" | "icon" | "ring";
   /** O que vem no alto da caixa, antes das cores. */
   top?: ReactNode;
   /** Fundo aceita também degradê. */
@@ -134,7 +134,7 @@ export function ColorPick({ label, value, none, face = "dot", fill = false, clea
   return (
     <Pick
       label={label} className="colors" onTry={onTry}
-      face={face === "letter" ? <span className="ink">A<i style={{ background: value ? css : "currentColor" }} /></span> : face === "ring" ? <span className="dot ring" style={{ borderColor: value === "nenhum" ? "var(--text-3)" : css }} /> : <span className={value === "nenhum" ? "dot nothing" : "dot"} style={{ background: css }} />}
+      face={face === "letter" || face === "icon" ? <span className="ink">{face === "icon" ? <Smile size={14} /> : "A"}<i style={{ background: value ? css : "currentColor" }} /></span> : face === "ring" ? <span className="dot ring" style={{ borderColor: value === "nenhum" ? "var(--text-3)" : css }} /> : <span className={value === "nenhum" ? "dot nothing" : "dot"} style={{ background: css }} />}
     >
       {(close) => <>{top}<Palette value={value} none={none} css={css} fill={fill} clear={clear} skip={skip} onPick={onPick} onTry={onTry} close={close} /></>}
     </Pick>

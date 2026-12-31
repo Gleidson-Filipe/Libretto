@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Circle, CornerDownRight, Minus, MoveUpRight, PaintBucket, Plus, Slash, Spline, Square, Star } from "lucide-react";
+import { ArrowRight, ChevronDown, Circle, CornerDownRight, Minus, MoveUpRight, PaintBucket, Plus, Slash, Spline, Square, Star } from "lucide-react";
 import { ShapeMark } from "./CardShape";
 import { ColorPick, Pick, type Try } from "./ColorPicker";
 import { sizes, type Card, type Look } from "./deck";
-import { dashIds, dashOf, dashRun, dashes, formIds, forms, hasCorners, isForm, type FormId } from "./shapes";
+import { dashIds, dashOf, dashRun, dashes, formIds, forms, hasCorners, isForm, lineIds, lineRun, type DashId, type FormId } from "./shapes";
 
 /** Opções de cada ferramenta (as de texto ficam em TextOptions.tsx). As mesmas aparecem no item selecionado. Quem não está aqui não tem o que ajustar. */
 export type OptionKind = "forma" | "desenho" | "linha" | "borracha" | "secao";
@@ -59,7 +59,7 @@ export function ToolOptions({ kind, look = {}, onChange, onTry }: { kind: Option
           {key("Reta", look.route === "reta", <Slash size={14} />, { route: "reta" })}
           {key("Em degraus", look.route === "degraus", <CornerDownRight size={14} />, { route: "degraus" })}
           <i />
-          {key("Tracejada", !!look.dash, <Dashes />, { dash: !look.dash })}
+          <LineStyle look={look} onChange={onChange} onTry={onTry} />
           {key("Seta na ponta", !!look.arrow, <ArrowRight size={14} />, { arrow: !look.arrow })}
           <i />
         </>
@@ -152,7 +152,56 @@ export function Forms({ label, value, plain, corner, patch, onChange, onTry }: {
   );
 }
 
-const Dashes = () => <svg width={14} height={14} viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h3M5.5 7h3M10 7h3" stroke="currentColor" strokeWidth={2} /></svg>;
+/** Linha desenhada no botão, andando quando o estilo anda. */
+const LineMark = ({ dash, flow, w }: { dash?: DashId; flow?: Look["flow"]; w: number }) => {
+  const { lap, css } = lineRun(dash, 2);
+  const run = (name: string, s: number) => (flow ? ({ animation: `${name} ${s}s linear infinite ${flow === "volta" ? "reverse" : ""}`, "--lap": lap } as React.CSSProperties) : {});
+  return (
+    <svg className="mark" width={w} height={14} aria-hidden="true">
+      <path d={`M2 7H${w - 2}`} style={{ strokeWidth: 2, ...css, ...(lap ? run("pv-run", lap / 30) : { opacity: flow ? 0.4 : 1 }) }} />
+      {flow && !lap && <path d={`M2 7H${w - 2}`} pathLength={100} className="spark" style={{ strokeWidth: 3, ...run("pv-spark", 1.8) }} />}
+    </svg>
+  );
+};
+/** Onde vale o que se muda na barra da linha. */
+export type LineScope = "esta" | "capitulo" | "tudo";
+export function LineReach({ scope, first, onScope }: { scope: LineScope; /** Nome da opção que não mexe nas outras linhas. */ first: string; onScope: (s: LineScope) => void }) {
+  const names: Record<LineScope, string> = { esta: first, capitulo: "Todas do capítulo", tudo: "Da apresentação toda" };
+  return (
+    <Pick label="Em quais linhas vale" className="list" face={<>{names[scope]}<ChevronDown size={12} /></>}>
+      {(close) => (Object.keys(names) as LineScope[]).map((s) => (
+        <button key={s} type="button" aria-pressed={s === scope} onClick={() => { onScope(s); close(); }}>{names[s]}</button>
+      ))}
+    </Pick>
+  );
+}
+const FLOW = "mov:";
+/** Estilo do traço e movimento da linha entre cartões. */
+function LineStyle({ look, onChange, onTry }: { look: Look; onChange: (patch: Look) => void; onTry?: Try<Look> }) {
+  const dash = dashOf(look.dash);
+  const run = both(onChange, onTry, (id) => (id?.startsWith(FLOW) ? { flow: (id.slice(FLOW.length) || undefined) as Look["flow"] } : { dash: dashIds.find((d) => DASH + d === id) }));
+  return (
+    <Pick label="Estilo e movimento da linha" className="forms" onTry={run.onTry} face={<LineMark dash={dash} flow={look.flow} w={28} />}>
+      {() => (
+        <>
+          <span className="cap">Estilo da linha</span>
+          <span className="cells lines">
+            {[undefined, ...lineIds].map((d) => {
+              const name = d ? dashes[d].label : "Contínua";
+              return <button key={name} type="button" data-try={DASH + (d ?? "")} title={name} aria-label={`Linha: ${name}`} aria-pressed={dash === d} onClick={() => run.onPick(DASH + (d ?? ""))}><LineMark dash={d} w={70} /></button>;
+            })}
+          </span>
+          <span className="cap">Movimento</span>
+          <span className="cells lines">
+            {([["", "Parada"], ["vai", "Para a frente"], ["volta", "Para trás"]] as const).map(([id, name]) => (
+              <button key={name} type="button" className="named" data-try={FLOW + id} aria-pressed={(look.flow ?? "") === id} onClick={() => run.onPick(FLOW + id)}><LineMark dash={dash} flow={id || undefined} w={70} />{name}</button>
+            ))}
+          </span>
+        </>
+      )}
+    </Pick>
+  );
+}
 
 /** Tamanho com − e +; segurar repete. */
 export function Size({ min, max, value, onChange, name }: { min: number; max: number; name: string; value: number; onChange: (n: number) => void }) {

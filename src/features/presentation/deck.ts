@@ -10,16 +10,40 @@ import { dashOf, forms, isForm, type DashId, type FormId } from "./shapes";
 
 export type CardKind =
   | "titulo" | "numero" | "frase" | "solto" | "citacao" | "texto" | "comparacao" | "linha" | "lista" | "passos" | "mensagem"
-  | "cena" | "imagem" | "video" | "janela" | "celular" | "checkout" | "icone" | "forma" | "desenho" | "anotacao" | "secao";
+  | "cena" | "imagem" | "video" | "janela" | "celular" | "checkout" | "tela" | "icone" | "forma" | "desenho" | "anotacao" | "secao";
+
+/** Mockups de um tipo só de cartão, `tela`: o desenho de cada um fica em mockups.tsx. */
+export type MockId =
+  | "notebook" | "bloqueio" | "ligacao" | "terminal" | "assistente" | "busca" | "publicacao" | "comentario" | "player" | "enquete" | "avaliacao" | "podcast"
+  | "email" | "agenda" | "painel" | "manchete" | "perfil" | "curto" | "anuncio" | "cupom" | "app" | "popup" | "ingresso" | "bump" | "grupo" | PageId;
+/** Páginas de site em pé, com o mesmo contorno. */
+export type PageId = "vendas" | "captura" | "obrigado" | "webinar" | "replay" | "oferta" | "produto" | "carrinho" | "membros";
+const mockWidths: Record<MockId, number> = {
+  notebook: 560, bloqueio: 270, ligacao: 270, terminal: 480, assistente: 420, busca: 480, publicacao: 380, comentario: 400, player: 480, enquete: 380, avaliacao: 340, podcast: 360,
+  email: 440, agenda: 340, painel: 460, manchete: 460, perfil: 380, curto: 270, anuncio: 380, cupom: 340, app: 220, popup: 200, ingresso: 280, bump: 230, grupo: 84,
+  vendas: 240, captura: 240, obrigado: 240, webinar: 240, replay: 240, oferta: 240, produto: 240, carrinho: 240, membros: 240,
+};
 
 /** Formas de uma cena: só atributos conhecidos, nunca marcação vinda da IA. */
 export type SceneShape = {
-  id: string; t: "rect" | "circle" | "path" | "text"; x?: number; y?: number; w?: number; h?: number; r?: number;
-  d?: string; text?: string; size?: number; fill?: string; stroke?: string; sw?: number; /** Ponto em volta do qual gira e cresce. */ ox?: number; oy?: number;
+  id: string; t: "rect" | "circle" | "ellipse" | "path" | "text" | "group"; /** Grupo em que está. */ in?: string; x?: number; y?: number; /** Num grupo, com `h`: recorta o que está dentro. */ w?: number; h?: number; r?: number;
+  d?: string; text?: string; size?: number; fill?: string; /** Segunda cor do degradê. */ fill2?: string; way?: "baixo" | "lado" | "centro"; stroke?: string; sw?: number; blur?: number;
+  /** Ponto em volta do qual gira e cresce. */ ox?: number; oy?: number; /** Presa à tela: a câmera não a leva. */ fixed?: boolean;
 };
-export type ScenePose = { x?: number; y?: number; sx?: number; sy?: number; rot?: number; op?: number };
-/** Animação controlada: cada passo diz só o que muda, e → e ← vão e voltam entre eles. */
-export type Scene = { bg?: string; shapes: SceneShape[]; steps: { label: string; set: Record<string, ScenePose> }[] };
+export type EaseId = "suave" | "chega" | "acelera" | "mola" | "constante";
+/** Quando, dentro do passo, a mudança começa (`at`) e quanto dura (`len`), em frações dele. */
+type Timed = { at?: number; len?: number; ease?: EaseId };
+export type ScenePose = Timed & {
+  x?: number; y?: number; sx?: number; sy?: number; rot?: number; op?: number; blur?: number; fill?: string; stroke?: string; d?: string; /** Quanto do traço já foi desenhado, de 0 a 1. */ draw?: number;
+  /** Estados por onde passa antes de chegar. */ via?: ScenePose[];
+};
+/** Ponto do palco que fica no centro da tela, e a aproximação. */
+export type SceneCam = Timed & { x?: number; y?: number; k?: number };
+export type SceneStep = { label: string; set: Record<string, ScenePose>; cam?: SceneCam; /** Segundos. */ dur?: number; ease?: EaseId };
+/** Animação controlada: cada passo diz só o que muda, e → e ← vão e voltam entre eles (motion.ts). */
+export type Scene = { bg?: string; shapes: SceneShape[]; steps: SceneStep[] };
+/** O que aparece depois da cena; sem nada, segue para o próximo cartão. Imagem e vídeo ficam em `media`. */
+export type After = { kind: "palavra" | "imagem" | "video"; text?: string };
 
 /** Opções de um item (ToolOptions.tsx); o que falta segue o estilo do vídeo. */
 /** Parte da imagem que aparece, em frações dela; `n` = altura ÷ largura da imagem inteira. */
@@ -31,7 +55,7 @@ export type Format = { size?: number; font?: string; bold?: boolean; italic?: bo
 /** Os campos de `Format` valem para o texto; o título do cartão tem os seus. */
 export type Look = Format & {
   title?: Format; /** Borda em volta do cartão; sem `size`, não há. */ border?: { size?: number; color?: string; dash?: boolean | DashId }; /** Raio dos cantos. */ corner?: number; /** Sem sombra. */ flat?: boolean; color?: string; /** Fundo do texto solto, onde `color` é a letra; "cartao" = a cor de cartão do estilo; sem valor, não há. */ back?: string; fill?: boolean; /** Desenho da ferramenta Forma, ou o formato de um cartão. */ shape?: "ret" | "elipse" | "seta" | FormId; /** Seta: para onde aponta em x e y. */ dir?: [1 | -1, 1 | -1];
-  dash?: boolean; /** Linha: sem valor, curva. */ route?: "reta" | "degraus"; arrow?: boolean; sound?: boolean; once?: boolean; crop?: Crop;
+  dash?: boolean | DashId; /** Linha em movimento: para onde corre. */ flow?: "vai" | "volta"; /** Linha: sem valor, curva. */ route?: "reta" | "degraus"; arrow?: boolean; sound?: boolean; once?: boolean; crop?: Crop;
 };
 
 export type Card = {
@@ -49,11 +73,13 @@ export type Card = {
   /** linha: quando + o quê; passos: passo + detalhe; lista: só `a`. */
   items?: { a: string; b?: string }[];
   icon?: string;
+  mock?: MockId;
   media?: string;
   path?: string;
   /** O que o criador ajustou nas opções da ferramenta. */
   look?: Look;
   scene?: Scene;
+  after?: After;
   /** Aparece junto com o cartão anterior, em vez de abrir uma etapa. */
   with?: boolean;
   /** Posto pelo criador: só tem as linhas que ele fizer, sem ligação automática. */
@@ -72,7 +98,7 @@ export type Card = {
 export type Layout = "mapa" | "centro" | "fluxo" | "zigue" | "secoes";
 export const layouts: Layout[] = ["mapa", "centro", "fluxo", "zigue"];
 
-export type DeckChapter = { id: string; title: string; layout: Layout; cards: Card[]; links?: Edge[]; /** Ligações que o desenho faria e o criador tirou com o Conector. */ cut?: Edge[] };
+export type DeckChapter = { id: string; title: string; layout: Layout; cards: Card[]; links?: Edge[]; /** Estilo das ligações automáticas. */ line?: Look; /** Ligações que o desenho faria e o criador tirou com o Conector. */ cut?: Edge[] };
 
 export type Style = { id: string; name: string; bg: string; card: string; ink: string; accent: string; font: string };
 
@@ -227,7 +253,7 @@ export function styleVars(s: Style): CSSProperties {
   return {
     "--c-bg": s.bg,
     "--c-dot": mix(s.bg, readable(s.bg), 0.1),
-    "--c-line": mix(s.bg, readable(s.bg), 0.55),
+    "--c-line": mix(s.bg, readable(s.bg), 0.7),
     "--c-loose": loose,
     "--c-loose-2": mix(loose, s.bg, 0.3),
     "--c-card": s.card,
@@ -268,16 +294,16 @@ export function paint(id: string | undefined): { css: string; on: string } | und
 /** Tamanho (px no canvas; a borracha, na tela): onde começa e até onde vai. */
 export const sizes = {
   forma: { start: 3, min: 1, max: 40 }, secao: { start: 2, min: 1, max: 20 },
-  desenho: { start: 4, min: 1, max: 60 }, linha: { start: 2, min: 1, max: 20 }, borracha: { start: 24, min: 6, max: 120 },
+  icone: { start: 2, min: 1, max: 4 }, desenho: { start: 4, min: 1, max: 60 }, linha: { start: 2, min: 1, max: 20 }, borracha: { start: 24, min: 6, max: 120 },
 };
 
 /** Cartões com letra ajustável: tamanho da parte principal do texto; o resto do cartão acompanha na proporção. */
 export const textStart: Partial<Record<CardKind, number>> = {
-  titulo: 30, numero: 64, citacao: 17, texto: 16, comparacao: 15, linha: 15, lista: 15, passos: 16, mensagem: 16, frase: 27, solto: 44, imagem: 16, video: 16, janela: 18, celular: 15, checkout: 15,
+  titulo: 30, numero: 64, citacao: 17, texto: 16, comparacao: 15, linha: 15, lista: 15, passos: 16, mensagem: 16, frase: 27, solto: 44, imagem: 16, video: 16, janela: 18, celular: 15, checkout: 15, tela: 15,
 };
 export const titleStart = (k: CardKind) => (k === "imagem" || k === "video" ? 20 : 13);
 /** Raio dos cantos de cada cartão, antes de mexer. */
-export const cornerStart = (k: CardKind) => (k === "celular" ? 34 : k === "mensagem" ? 22 : 16);
+export const cornerStart = ({ kind: k, mock }: Card) => (k === "icone" ? 999 : k === "celular" || mock === "bloqueio" || mock === "ligacao" || mock === "app" ? 34 : k === "mensagem" ? 22 : 16);
 /** Texto que já nasce em negrito. */
 export const boldText = (k: CardKind) => ["titulo", "numero", "frase", "solto"].includes(k);
 
@@ -289,7 +315,7 @@ export function copyLook(from: Card, to: Card): Look {
   // No texto solto, `color` é a cor da letra; nos outros, a do cartão.
   const loose = (c: Card) => c.kind === "solto";
   return {
-    ...to.look, shape: canShape(to.kind) ? shape : to.look?.shape, border, corner, flat, align, font, italic, under, strike, bold,
+    ...to.look, shape: canShape(to.kind) || (alike && to.kind === "icone") ? shape : to.look?.shape, border, corner, flat, align, font, italic, under, strike, bold,
     size: alike ? size : to.look?.size,
     title: { ...head, size: alike ? headSize : to.look?.title?.size },
     ...(loose(from) === loose(to) ? { color, ink, back } : loose(from)
@@ -304,7 +330,7 @@ export function lookClass(c: Card): string {
     f.bold !== undefined && f.bold !== wasBold && (f.bold ? "bold" : "light"), f.italic && "italic", f.under && "under", f.strike && "strike", f.ink && "ink", f.font && "font", f.align && "align",
   ].filter(Boolean).map((x) => p + x) : [];
   const bare = c.kind !== "solto" && c.look?.color === "nenhum" ? ["bare"] : [];
-  return [...bare, ...(c.kind !== "forma" && formOf(c) ? ["shaped"] : []), ...(c.look?.border?.size ? ["bordered"] : []), ...(backOf(c) ? ["backed"] : []), ...(c.look?.corner !== undefined ? ["cornered"] : []), ...(c.look?.flat ? ["flat"] : []), ...one("b-", c.look, boldText(c.kind)), ...one("h-", c.look?.title, true)].join(" ");
+  return [...bare, ...(canShape(c.kind) && formOf(c) ? ["shaped"] : []), ...(c.look?.border?.size ? ["bordered"] : []), ...(backOf(c) ? ["backed"] : []), ...(c.look?.corner !== undefined ? ["cornered"] : []), ...(c.look?.flat ? ["flat"] : []), ...one("b-", c.look, boldText(c.kind)), ...one("h-", c.look?.title, true)].join(" ");
 }
 
 /** Fundo do texto solto, com a cor de letra que se lê em cima dele. */
@@ -359,7 +385,7 @@ export function barVars(s: Style): CSSProperties | null {
 /** Cartão de escrever que ficou sem nada escrito. */
 export const isBlank = (c: Card) => ["solto", "texto", "frase", "anotacao"].includes(c.kind) && !c.text && !c.head && !c.source;
 
-export const byHand = (c: Card) => ["imagem", "video", "janela", "celular", "checkout", "icone", "forma", "desenho", "anotacao", "secao"].includes(c.kind);
+export const byHand = (c: Card) => ["imagem", "video", "janela", "celular", "checkout", "tela", "icone", "forma", "desenho", "anotacao", "secao"].includes(c.kind);
 
 /** Borracha: tira do risco o que está a menos de `rad` do trecho a→b (coordenadas do risco). Devolve null se não encostou. */
 export function rub(path: string, a: [number, number], b: [number, number], rad: number): string | null {
@@ -429,13 +455,17 @@ export function patchBg(rules: BgRule[], patch: Pick<BgRule, "motion" | "tint">,
   return where.filter((id) => !own.includes(id)).reduce((all, id) => placeBg(all, { ...ruleFor(all, id), ...patch }, [id]), kept);
 }
 
-export const sceneSteps = (group: Card[] | undefined) => group?.find((c) => c.scene)?.scene?.steps.length ?? 0;
+/** Passos da cena de uma etapa, com a revelação do fim. */
+export const sceneLength = (c: Card) => (c.scene ? c.scene.steps.length + (c.after ? 1 : 0) : 0);
+export const sceneSteps = (group: Card[] | undefined) => Math.max(0, ...(group ?? []).map(sceneLength));
 
 /* ---------- Disposição ---------- */
 
 export type Size = { w: number; h: number };
 export type Rect = Size & { x: number; y: number };
 export type Edge = { a: string; b: string; look?: Look };
+/** O mesmo estilo em todas as linhas do capítulo, feitas à mão ou automáticas. */
+export const lineAll = (ch: DeckChapter, look: Look): DeckChapter => ({ ...ch, line: look, links: ch.links?.map((l) => ({ ...l, look })) });
 
 const widths: Partial<Record<CardKind, number>> = {
   titulo: 340, numero: 330, frase: 420, solto: 440, citacao: 360, texto: 330, comparacao: 500, linha: 560, lista: 380, passos: 380,
@@ -444,13 +474,24 @@ const widths: Partial<Record<CardKind, number>> = {
 /** Cartões que aceitam formato; os de colunas, imagem e vídeo precisam da largura toda. */
 const shapeable: CardKind[] = ["titulo", "numero", "frase", "solto", "citacao", "texto", "lista", "passos", "mensagem"];
 export const canShape = (k: CardKind) => shapeable.includes(k);
-export const formOf = (c: Card): FormId | undefined => (canShape(c.kind) || c.kind === "forma") && isForm(c.look?.shape) ? c.look.shape : undefined;
+export const formOf = (c: Card): FormId | undefined => (canShape(c.kind) || c.kind === "forma" || c.kind === "icone") && isForm(c.look?.shape) ? c.look.shape : undefined;
+/** Largura do grupo de ícones, em ícones: cada um cobre um pouco do anterior. */
+export const groupSpan = (c: Card) => 1 + 0.76 * Math.max(0, (c.items?.length ?? 1) - 1);
 /** Num formato, o texto perde os lados: a largura de partida compensa. */
 export const widthOf = (c: Card) => {
-  const form = c.kind === "forma" ? undefined : formOf(c);
-  const w = widths[c.kind];
+  const form = canShape(c.kind) ? formOf(c) : undefined;
+  const w = c.mock === "grupo" ? Math.round(mockWidths.grupo * groupSpan(c)) : c.mock ? mockWidths[c.mock] : widths[c.kind];
   return c.w ?? (form && w ? Math.round(w * Math.min(1.5, 100 / (100 - forms[form].inner[1] - forms[form].inner[3]))) : w);
 };
+
+/** O desenho do ícone dentro do fundo dele: num formato, ocupa só a parte de dentro do contorno. */
+export function iconBox(c: Card): { size: number; pad?: string } {
+  const w = widthOf(c)!;
+  const form = formOf(c);
+  if (!form) return { size: Math.round(w * 0.46) };
+  const [t, r, b, l] = forms[form].inner;
+  return { size: Math.round(w * Math.min(0.46, Math.min(100 - t - b, 100 - l - r) / 95)), pad: `${t}% ${r}% ${b}% ${l}%` };
+}
 
 export const GAP_X = 96;
 export const GAP_Y = 52;
@@ -537,7 +578,8 @@ export function place(ch: DeckChapter, sizes: Record<string, Size>): { rects: Re
 
   // Seções: tracejado entre os cartões da mesma área e de uma área para a outra.
   const areas = ch.layout === "secoes" ? ch.cards.filter((c) => c.kind === "secao" && rects[c.id]) : [];
-  const auto = (a: string, b: string, look?: Look) => {
+  const auto = (a: string, b: string, own?: Look) => {
+    const look = ch.line ?? own;
     const e = { a, b, ...(look && { look }) };
     if (![...edges, ...(ch.cut ?? [])].some((l) => samePair(l, e))) edges.push(e);
   };
@@ -573,6 +615,8 @@ export function bounds(list: Rect[]): Rect {
 }
 
 /** Recebe linha sem ser pelo Conector. */
+/** Aceita linha feita à mão; o ícone não entra nas ligações automáticas. */
+export const canLink = (c: Card) => c.kind === "icone" || linkable(c);
 export const linkable = (c: Card) => !["anotacao", "forma", "desenho", "icone", "secao"].includes(c.kind);
 
 /** Para o desenho do capítulo arrumar tudo de novo. Enfeite solto (ícone, forma, risco, anotação) fica onde o criador pôs; as seções saem, porque os cartões deixam de estar nelas. */

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import type { Mark } from "./marks";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { CardBody } from "./cards";
 import { CardShape } from "./CardShape";
-import { formOf, lookClass, within, lookVars, paint, samePair, place, stepsOf, widthOf, type Card, type Crop, type DeckChapter, type Rect, type Size, type Words } from "./deck";
-import { dents, forms } from "./shapes";
+import { canShape, formOf, lookClass, within, lookVars, paint, samePair, place, stepsOf, widthOf, type Card, type Crop, type DeckChapter, type Rect, type Size, type Words } from "./deck";
+import { dashOf, dents, forms, lineRun } from "./shapes";
 
 /** Mede os cartões de verdade: a disposição usa o tamanho real, com qualquer texto e qualquer fonte. */
 export function useLayout(ch: DeckChapter) {
@@ -87,9 +88,12 @@ type Props = {
   onCropStart?: (id: string) => void;
   /** Pôr ou tirar a imagem de dentro de um mockup. */
   onPicture?: (c: Card) => void;
+  onReveal?: (c: Card, kind: "imagem" | "video") => void;
+  mark?: Mark | null;
+  onMark?: (m: Mark) => void;
 };
 
-export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, presenting, order, many, shift, copies, selected, editing, linking, moving, onCardDown, onEdit, onEditEnd, onChange, onResize, picked, onEdge, cropping, onCrop, onCropStart, onPicture }: Props) {
+export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, presenting, order, many, shift, copies, selected, editing, linking, moving, onCardDown, onEdit, onEditEnd, onChange, onResize, picked, onEdge, cropping, onCrop, onCropStart, onPicture, onReveal, mark, onMark }: Props) {
   // Ao abrir a edição, o cursor já entra no texto, com ele marcado: é só digitar.
   useEffect(() => {
     if (!editing || !layout.ready) return; // cartão novo ainda sem medida está escondido e não recebe o cursor
@@ -123,6 +127,13 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
     stepOf.set(s.id, Math.min(...inside, groups.length || 1));
     lastOf.set(s.id, inside.length ? Math.max(...inside) : Infinity);
   }
+  /** Pontas das linhas de cada cartão: ficam inteiras em cima da borda dele, e atrás dos cartões que o cobrem. */
+  const ends = new Map<string, ReactNode[]>();
+  /** Só a cena da etapa atual anda: a que já passou fica no fim, e a próxima espera no começo. */
+  const sceneOf = (id: string) => {
+    const s = stepOf.get(id) ?? 0;
+    return s === step ? sceneStep : s < step ? 999 : 1;
+  };
   const hidden = (id: string) => presenting && (stepOf.get(id) ?? 0) > step;
   return (
     <>
@@ -133,7 +144,17 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
           const on = presenting && stepOf.get(e.b) === step; // editando, a linha fica sempre na cor dela
           const tint = paint(e.look?.color)?.css;
           const size = e.look?.size ?? 2;
-          const dot = Math.max(4, size * 1.4);
+          const dot = Math.max(5, size * 1.6);
+          const end = (id: string, at: number[]) => {
+            const list = ends.get(id) ?? [];
+            list.push(<circle key={`${i}-${at}`} className={on ? "on" : undefined} cx={at[0]} cy={at[1]} r={dot} style={{ fill: on ? undefined : tint }} />);
+            ends.set(id, list);
+          };
+          end(e.a, p);
+          if (!e.look?.arrow) end(e.b, q);
+          const run = lineRun(dashOf(e.look?.dash), size);
+          const flow = e.look?.flow;
+          const moving = flow && { animation: `${run.lap ? "pv-run" : "pv-spark"} ${run.lap ? run.lap / (24 + size * 6) : 2.4}s linear infinite ${flow === "volta" ? "reverse" : ""}`, "--lap": run.lap };
           const tip = 9 + size * 2.4;
           // Para onde a ponta olha: a reta segue a própria inclinação; as outras chegam de frente no cartão.
           const turn = e.look?.route === "reta" ? Math.atan2(q[1] - p[1], q[0] - p[0]) : dir === "x" ? (q[0] < p[0] ? Math.PI : 0) : q[1] < p[1] ? -Math.PI / 2 : Math.PI / 2;
@@ -142,11 +163,10 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
           return (
             <g key={`${e.a}-${e.b}-${i}`} className={[on && "on", picked && samePair(picked, e) && "picked"].filter(Boolean).join(" ")}>
               {onEdge && <path className="hit" data-edge={`${e.a}|${e.b}`} d={d} onPointerDown={(ev) => onEdge(ev, e)} />}
-              <path d={d} style={{ stroke: tint, strokeWidth: size, strokeDasharray: e.look?.dash ? `${size * 2 + 4} ${size * 2 + 5}` : undefined }} />
-              <circle cx={p[0]} cy={p[1]} r={dot} style={{ fill: tint }} />
-              {e.look?.arrow
-                ? <polygon points={`${q[0]},${q[1]} ${bx - uy * tip * 0.6},${by + ux * tip * 0.6} ${bx + uy * tip * 0.6},${by - ux * tip * 0.6}`} style={{ fill: tint }} />
-                : <circle cx={q[0]} cy={q[1]} r={dot} style={{ fill: tint }} />}
+              <path d={d} style={{ stroke: tint, strokeWidth: size, ...run.css, ...(run.lap ? moving : {}) } as CSSProperties} />
+              {/* Linha contínua não mostra que anda: corre um trecho aceso por cima dela. */}
+              {moving && !run.lap && <path className="spark" d={d} pathLength={100} style={{ strokeWidth: size + 1.5, stroke: tint || on ? "var(--c-loose)" : undefined, ...moving } as CSSProperties} />}
+              {e.look?.arrow && <polygon points={`${q[0]},${q[1]} ${bx - uy * tip * 0.6},${by + ux * tip * 0.6} ${bx + uy * tip * 0.6},${by - ux * tip * 0.6}`} style={{ fill: tint }} />}
             </g>
           );
         })}
@@ -158,8 +178,8 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
         const cls = ["pv-card", `k-${c.kind}`, s !== undefined && s <= step && (lastOf.get(c.id) ?? s) >= step && "now", hidden(c.id) && "off", presenting && s !== undefined && (lastOf.get(c.id) ?? s) < step && "past", (selected === c.id || many?.includes(c.id)) && "sel", linking === c.id && "link", editing === c.id && "edit", cropping?.id === c.id && "cropping", lookClass(c)];
         const w = moving?.id === c.id && moving.rect.w ? moving.rect.w : widthOf(c);
         return (
+          <Fragment key={c.id}>
           <div
-            key={c.id}
             ref={layout.measure(c.id)}
             data-card={c.id}
             className={cls.filter(Boolean).join(" ")}
@@ -172,11 +192,13 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
             onDoubleClick={onEdit && (() => onEdit(c.id))}
           >
             <CardShape card={c} w={r.w} h={r.h} />
-            <CardBody card={moving?.id === c.id && moving.rect.h ? { ...c, h: moving.rect.h } : c} n={n} words={words} editing={editing === c.id} onPicture={onPicture && (() => onPicture(c))} onChange={(p) => onChange?.(c.id, p)} sceneStep={sceneStep} onSceneStep={onSceneStep} live={presenting}
+            <CardBody card={moving?.id === c.id && moving.rect.h ? { ...c, h: moving.rect.h } : c} n={n} words={words} editing={editing === c.id} onPicture={onPicture && (() => onPicture(c))} onReveal={onReveal && ((kind) => onReveal(c, kind))} mark={mark?.card === c.id ? mark : undefined} onMark={onMark} onChange={(p) => onChange?.(c.id, p)} sceneStep={sceneOf(c.id)} onSceneStep={onSceneStep} live={presenting}
               draft={cropping?.id === c.id ? cropping.crop : undefined} onCrop={onCrop} onCropStart={c.kind === "imagem" && onCropStart ? () => onCropStart(c.id) : undefined} />
             {order && !presenting && s !== undefined && !c.with && c.kind !== "secao" && <span className="ap-badge">{s}</span>}
             {selected === c.id && c.kind !== "desenho" && cropping?.id !== c.id && <span className="pv-resize" onPointerDown={(e) => onResize?.(e, c)} />}
           </div>
+          {ends.has(c.id) && <svg className="pv-links" style={{ zIndex: c.kind === "secao" ? undefined : c.z }} aria-hidden="true">{ends.get(c.id)}</svg>}
+          </Fragment>
         );
       })}
       {/* Alt + arrastar: a cópia segue o mouse. */}
@@ -192,7 +214,7 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
 
 /** Faixas e proporção do formato, para o texto cair na parte de dentro. */
 function formVars(c: Card) {
-  const form = c.kind !== "forma" && formOf(c);
+  const form = canShape(c.kind) && formOf(c);
   if (!form) return {};
   const [t, r, b, l] = forms[form].inner;
   return { "--rows": `${t}fr ${100 - t - b}fr ${b}fr`, "--cols": `${l}fr ${100 - r - l}fr ${r}fr`, "--ratio": forms[form].ratio ?? "auto" };
@@ -200,6 +222,9 @@ function formVars(c: Card) {
 
 type Dents = { l: number; r: number; t: number; b: number };
 const flush: Dents = { l: 0, r: 0, t: 0, b: 0 };
+
+/** Pontas quase alinhadas ficam na mesma altura: o desvio de poucos pontos parecia linha torta. */
+const level = (a: number, b: number) => (Math.abs(a - b) <= 14 ? [(a + b) / 2, (a + b) / 2] : [a, b]);
 
 /** Linha entre as bordas que se olham: curva, reta ou em degraus. */
 export function curve(a: Rect, b: Rect, route?: "reta" | "degraus", da: Dents = flush, db: Dents = flush) {
@@ -210,14 +235,16 @@ export function curve(a: Rect, b: Rect, route?: "reta" | "degraus", da: Dents = 
   // Havendo corredor entre as colunas, a linha passa por ele, e não por trás dos cartões.
   if (gapX >= gapY || gapX >= 40) {
     const right = cb[0] >= ca[0];
-    const p = [right ? a.x + a.w - da.r : a.x + da.l, ca[1]];
-    const q = [right ? b.x + db.l : b.x + b.w - db.r, cb[1]];
+    const [ya, yb] = level(ca[1], cb[1]);
+    const p = [right ? a.x + a.w - da.r : a.x + da.l, ya];
+    const q = [right ? b.x + db.l : b.x + b.w - db.r, yb];
     const m = (p[0] + q[0]) / 2;
     return { p, q, dir: "x" as const, d: route === "reta" ? `M${p} L${q}` : route === "degraus" ? `M${p} L${m} ${p[1]} L${m} ${q[1]} L${q}` : `M${p} C${m} ${p[1]} ${m} ${q[1]} ${q}` };
   }
   const down = cb[1] >= ca[1];
-  const p = [ca[0], down ? a.y + a.h - da.b : a.y + da.t];
-  const q = [cb[0], down ? b.y + db.t : b.y + b.h - db.b];
+  const [xa, xb] = level(ca[0], cb[0]);
+  const p = [xa, down ? a.y + a.h - da.b : a.y + da.t];
+  const q = [xb, down ? b.y + db.t : b.y + b.h - db.b];
   const m = (p[1] + q[1]) / 2;
   return { p, q, dir: "y" as const, d: route === "reta" ? `M${p} L${q}` : route === "degraus" ? `M${p} L${p[0]} ${m} L${q[0]} ${m} L${q}` : `M${p} C${p[0]} ${m} ${q[0]} ${m} ${q}` };
 }

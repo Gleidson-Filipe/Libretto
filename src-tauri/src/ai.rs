@@ -47,6 +47,9 @@ pub struct AiRequest {
     pub model: Option<String>,
     pub system: Option<String>,
     pub prompt: String,
+    /// Imagens PNG em base64 que vão com o pedido. O Antigravity CLI não as recebe.
+    #[serde(default)]
+    pub images: Vec<String>,
     /// Janela que pediu: só ela recebe a resposta.
     #[serde(skip)]
     pub window: String,
@@ -255,12 +258,25 @@ async fn finish(mut child: Child, stderr_task: tokio::task::JoinHandle<String>, 
     Ok((status.success(), stderr))
 }
 
+fn claude_input(req: &AiRequest) -> String {
+    if req.images.is_empty() {
+        return req.prompt.clone();
+    }
+    let mut content = vec![serde_json::json!({"type": "text", "text": req.prompt})];
+    content.extend(req.images.iter().map(|d| serde_json::json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": d}})));
+    format!("{}\n", serde_json::json!({"type": "user", "message": {"role": "user", "content": content}}))
+}
+
 async fn run_claude(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result<(), String> {
     let model = model_of(req)?;
     let mut cmd = Command::new(claude_cli());
     // Chamada enxuta: sem ferramentas, sem MCPs, sem configuração do usuário, sem sessão salva.
     cmd.args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .args(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"]);
+    // Com imagem, o pedido vai como mensagem estruturada; sem, como texto puro.
+    if !req.images.is_empty() {
+        cmd.args(["--input-format", "stream-json"]);
+    }
     if let Some(m) = model {
         cmd.arg(format!("--model={m}"));
     }
@@ -284,7 +300,7 @@ async fn run_claude(app: &AppHandle, req: &AiRequest, pid: &AtomicU32) -> Result
         let mut child = cmd.spawn().map_err(|e| format!("não achei o Claude Code nesta máquina ({e})"))?;
         pid.store(child.id().unwrap_or(0), Ordering::SeqCst);
         let mut stdin = child.stdin.take().ok_or("sem stdin")?;
-        stdin.write_all(req.prompt.as_bytes()).await.map_err(|e| e.to_string())?;
+        stdin.write_all(claude_input(req).as_bytes()).await.map_err(|e| e.to_string())?;
         drop(stdin);
         let stderr_task = tokio::spawn(drain_tail(child.stderr.take().ok_or("sem stderr")?, 4000));
 
@@ -476,7 +492,14 @@ async fn run_openrouter(app: &AppHandle, req: &AiRequest) -> Result<(), String> 
     if let Some(s) = req.system.as_deref().filter(|s| !s.is_empty()) {
         messages.push(serde_json::json!({"role": "system", "content": s}));
     }
-    messages.push(serde_json::json!({"role": "user", "content": req.prompt}));
+    let content = if req.images.is_empty() {
+        serde_json::json!(req.prompt)
+    } else {
+        let mut parts = vec![serde_json::json!({"type": "text", "text": req.prompt})];
+        parts.extend(req.images.iter().map(|d| serde_json::json!({"type": "image_url", "image_url": {"url": format!("data:image/png;base64,{d}")}})));
+        serde_json::json!(parts)
+    };
+    messages.push(serde_json::json!({"role": "user", "content": content}));
     let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())?;
     let resp = client
         .post("https://openrouter.ai/api/v1/chat/completions")
