@@ -1,5 +1,5 @@
 import {
-  AppWindow, ArrowLeft, ArrowRight, ArrowUp, AudioWaveform, BellRing, BookmarkPlus, CalendarX2, ChartNoAxesColumn, CheckCheck,
+  AppWindow, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, AudioWaveform, BellRing, BookmarkPlus, CalendarX2, ChartNoAxesColumn, CheckCheck,
   CircleCheck, CircleDashed, CircleGauge, Clapperboard, ClockArrowUp, Columns2, Crop, DoorOpen, Ellipsis, Eraser, ExternalLink,
   Film, Hand, Hash, History, Image, LayoutTemplate, Link, ListChecks, ListTree, MessageCircle, MessageSquare,
   MessageSquarePlus, MousePointer2, Pause, PenTool, Play, Quote, Repeat, Scale, Scissors, Search, Share2, Shuffle, SmilePlus,
@@ -9,7 +9,7 @@ import {
 
 /** Nome do ícone lucide no pen → componente. */
 const map: Record<string, LucideIcon> = {
-  "app-window": AppWindow, "arrow-left": ArrowLeft, "arrow-right": ArrowRight, "arrow-up": ArrowUp, "audio-waveform": AudioWaveform,
+  "app-window": AppWindow, "arrow-left": ArrowLeft, "arrow-left-right": ArrowLeftRight, "arrow-right": ArrowRight, "arrow-up": ArrowUp, "audio-waveform": AudioWaveform,
   "bell-ring": BellRing, "bookmark-plus": BookmarkPlus, "calendar-x-2": CalendarX2,
   "chart-no-axes-column": ChartNoAxesColumn, "check-check": CheckCheck, "circle-check": CircleCheck,
   "circle-dashed": CircleDashed, "circle-gauge": CircleGauge, clapperboard: Clapperboard, "clock-arrow-up": ClockArrowUp,

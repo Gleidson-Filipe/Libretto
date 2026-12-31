@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Circle, CornerDownRight, Minus, MoveUpRight, PaintBucket, Plus, Slash, Spline, Square, Star } from "lucide-react";
 import { ShapeMark } from "./CardShape";
-import { ColorPick, Pick } from "./ColorPicker";
+import { ColorPick, Pick, type Try } from "./ColorPicker";
 import { sizes, type Card, type Look } from "./deck";
-import { formIds, forms, isForm, type FormId } from "./shapes";
+import { dashIds, dashOf, dashRun, dashes, formIds, forms, hasCorners, isForm, type FormId } from "./shapes";
 
 /** Opções de cada ferramenta (as de texto ficam em TextOptions.tsx). As mesmas aparecem no item selecionado. Quem não está aqui não tem o que ajustar. */
-export type OptionKind = "forma" | "desenho" | "linha" | "borracha";
-const kinds: OptionKind[] = ["forma", "desenho"];
+export type OptionKind = "forma" | "desenho" | "linha" | "borracha" | "secao";
+const kinds: OptionKind[] = ["forma", "desenho", "secao"];
 export const optionsOf = (c: Card | undefined) => kinds.find((k) => k === c?.kind);
 
 const SAVED = "libretto.presentationTools";
@@ -22,9 +22,18 @@ export const readLooks = (): Looks => {
 };
 export const saveLooks = (l: Looks) => localStorage.setItem(SAVED, JSON.stringify(l));
 
-export function ToolOptions({ kind, look = {}, onChange }: { kind: OptionKind; look?: Look; onChange: (patch: Look) => void }) {
+/** A mesma mudança para escolher e para a prévia com o mouse em cima. */
+export const both = (onChange: (patch: Look) => void, onTry: Try<Look> | undefined, patch: (v: string | undefined) => Look) => ({
+  onPick: (v: string | undefined) => onChange(patch(v)),
+  onTry: onTry && ((v: string | null | undefined) => onTry(v == null ? v : patch(v || undefined))),
+});
+
+export function ToolOptions({ kind, look = {}, onChange, onTry }: { kind: OptionKind; look?: Look; onChange: (patch: Look) => void; onTry?: Try<Look> }) {
   const key = (label: string, on: boolean, icon: React.ReactNode, patch: Look) => (
-    <button key={label} type="button" title={label} aria-label={label} aria-pressed={on} onClick={() => onChange(patch)}>{icon}</button>
+    <button key={label} type="button" title={label} aria-label={label} aria-pressed={on} onClick={() => onChange(patch)}
+      // Formato e caminho da linha também mostram a prévia.
+      {...("shape" in patch || "route" in patch ? { onPointerEnter: () => onTry?.(patch), onPointerLeave: () => onTry?.(undefined) } : {})}
+    >{icon}</button>
   );
   const shape = look.shape ?? "ret";
   const filled = !!look.fill && shape !== "seta";
@@ -35,7 +44,11 @@ export function ToolOptions({ kind, look = {}, onChange }: { kind: OptionKind; l
           {key("Retângulo", shape === "ret", <Square size={14} />, { shape: "ret" })}
           {key("Círculo", shape === "elipse", <Circle size={14} />, { shape: "elipse" })}
           {key("Seta", shape === "seta", <MoveUpRight size={14} />, { shape: "seta" })}
-          <Forms label="Outros formatos" value={isForm(shape) ? shape : undefined} onPick={(id) => onChange({ shape: id })} />
+          <Forms
+            label="Outros formatos e cantos" value={isForm(shape) ? shape : undefined} onChange={onChange} onTry={onTry}
+            corner={shape === "ret" ? (look.corner ?? 18) : isForm(shape) && hasCorners(shape) ? (look.corner ?? 0) : null}
+            patch={(id) => ({ shape: id, corner: undefined })}
+          />
           <i />
           {shape !== "seta" && <>{key("Preencher com a cor", filled, <PaintBucket size={14} />, { fill: !filled })}<i /></>}
         </>
@@ -51,25 +64,90 @@ export function ToolOptions({ kind, look = {}, onChange }: { kind: OptionKind; l
           <i />
         </>
       )}
-      {!(kind === "forma" && filled) && <Size {...sizes[kind]} name={kind === "borracha" ? "borracha" : "traço"} value={look.size ?? sizes[kind].start} onChange={(size) => onChange({ size })} />}
+      {!(kind === "forma" && filled) && <Size {...sizes[kind]} name={kind === "borracha" ? "borracha" : kind === "secao" ? "contorno" : "traço"} value={look.size ?? sizes[kind].start} onChange={(size) => onChange({ size })} />}
       {kind !== "borracha" && (
         <>
           <i />
-          <ColorPick label="Cor" value={look.color ?? ""} none={kind === "linha" ? "var(--c-line)" : "var(--c-accent)"} onPick={(color) => onChange({ color })} />
+          <ColorPick label="Cor" value={look.color ?? ""} none={kind === "linha" ? "var(--c-line)" : "var(--c-accent)"} {...both(onChange, onTry, (color) => ({ color }))} />
         </>
       )}
     </div>
   );
 }
 
-/** Formatos em miniatura. Com `plain`, o primeiro volta ao cartão de sempre. */
-export function Forms({ label, value, plain, onPick }: { label: string; value?: FormId; plain?: boolean; onPick: (id: FormId | undefined) => void }) {
+const CornerMark = ({ r }: { r: number }) => {
+  const k = Math.sqrt(Math.min(1, r / 48)) * 11; // a raiz separa melhor os raios pequenos
+  return <svg className="mark" width={16} height={16} aria-hidden="true"><path d={`M2 3H${13 - k}A${k} ${k} 0 0 1 13 ${3 + k}V14`} fill="none" stroke="currentColor" strokeWidth={1.6} /></svg>;
+};
+const Stroke = ({ dash, size, w }: { dash?: Parameters<typeof dashRun>[0]; size: number; w: number }) => (
+  <svg className="mark" width={w} height={14} aria-hidden="true">
+    {dash === "dupla"
+      ? <path d={`M2 5H${w - 2}M2 9H${w - 2}`} style={{ strokeWidth: 1.5 }} />
+      : <path d={`M2 7H${w - 2}`} style={{ strokeWidth: size, ...dashRun(dash, size, w - 4) }} />}
+  </svg>
+);
+/** Ids de estilo e de espessura, que dividem a prévia com as cores da caixinha. */
+const DASH = "traco:", WEIGHT = "peso:";
+export function borderWith(edge: NonNullable<Look["border"]>, id: string | undefined): Look {
+  if (id === "nenhum") return { border: undefined };
+  const size = edge.size || 3;
+  if (id?.startsWith(DASH)) return { border: { ...edge, size, dash: dashIds.find((d) => DASH + d === id) } };
+  if (id?.startsWith(WEIGHT)) return { border: { ...edge, size: Number(id.slice(WEIGHT.length)) } };
+  return { border: { ...edge, size, color: id } };
+}
+/** Borda: estilo do traço e espessura, desenhados, e o número exato. */
+export function BorderLines({ edge, onPick, onChange }: { edge: NonNullable<Look["border"]>; onPick: (id: string) => void; onChange: (patch: Look) => void }) {
+  const on = edge.size ? dashOf(edge.dash) : null;
   return (
-    <Pick label={label} className="forms" face={value ? <ShapeMark form={value} /> : plain ? <Square size={14} /> : <Star size={14} />}>
-      {(close) => [...(plain ? [undefined] : []), ...formIds].map((id) => {
-        const name = id ? forms[id].label : "Cantos arredondados";
-        return <button key={name} type="button" title={name} aria-label={name} aria-pressed={value === id} onClick={() => { onPick(id); close(); }}>{id ? <ShapeMark form={id} /> : <svg className="mark" width={20} height={16} aria-hidden="true"><rect width={20} height={16} rx={3} /></svg>}</button>;
-      })}
+    <>
+      <span className="cap">Estilo da borda</span>
+      <span className="cells lines">
+        {[undefined, ...dashIds].map((d) => {
+          const name = d ? dashes[d].label : "Contínua";
+          return <button key={name} type="button" data-try={DASH + (d ?? "")} title={name} aria-label={`Borda: ${name}`} aria-pressed={on === d} onClick={() => onPick(DASH + (d ?? ""))}><Stroke dash={d} size={2} w={78} /></button>;
+        })}
+      </span>
+      <span className="edge">
+        <span className="cap">Espessura</span>
+        <Size min={0} max={40} name="borda" value={edge.size ?? 0} onChange={(size) => onChange({ border: { ...edge, size } })} />
+      </span>
+      <span className="cells weights">
+        {[1, 2, 3, 4, 6, 8].map((n) => (
+          <button key={n} type="button" data-try={WEIGHT + n} title={`Espessura ${n}`} aria-label={`Espessura ${n}`} aria-pressed={edge.size === n} onClick={() => onPick(WEIGHT + n)}><Stroke size={n} w={34} /></button>
+        ))}
+      </span>
+    </>
+  );
+}
+
+const CORNER = "canto:";
+/** Formato e cantos numa caixinha só. `corner` nulo = o formato em uso não tem canto para mexer; sem `patch`, só os cantos. */
+export function Forms({ label, value, plain, corner, patch, onChange, onTry }: { label: string; value?: FormId; plain?: boolean; corner: number | null; patch?: (id: FormId | undefined) => Look; onChange: (patch: Look) => void; onTry?: Try<Look> }) {
+  const run = both(onChange, onTry, (id) => (id?.startsWith(CORNER) ? { corner: Number(id.slice(CORNER.length)) } : (patch?.(id as FormId | undefined) ?? {})));
+  const face = !patch ? <CornerMark r={corner ?? 0} /> : value ? <ShapeMark form={value} /> : plain ? <Square size={14} /> : <Star size={14} />;
+  return (
+    <Pick label={label} className="forms" onTry={run.onTry} face={face}>
+      {() => (
+        <>
+          {patch && (
+            <span className="cells shapes">
+              {[...(plain ? [undefined] : []), ...formIds].map((id) => {
+                const name = id ? forms[id].label : "Padrão";
+                return <button key={name} type="button" data-try={id ?? ""} title={name} aria-label={name} aria-pressed={value === id} onClick={() => run.onPick(id)}>{id ? <ShapeMark form={id} /> : <svg className="mark" width={20} height={16} aria-hidden="true"><rect width={20} height={16} rx={3} /></svg>}</button>;
+              })}
+            </span>
+          )}
+          {/* Fica no lugar, apagado, para a caixinha não mudar de tamanho ao trocar de formato. */}
+          <span className={corner === null ? "round off" : "round"} inert={corner === null}>
+            <span className="edge"><span className="cap">Cantos</span><Size min={0} max={120} name="cantos" value={corner ?? 0} onChange={(n) => onChange({ corner: n })} /></span>
+            <span className="cells tiles">
+              {[0, 4, 8, 12, 16, 24, 32, 48].map((n) => (
+                <button key={n} type="button" data-try={CORNER + n} title={n ? `Raio ${n}` : "Retos"} aria-label={n ? `Cantos: raio ${n}` : "Cantos retos"} aria-pressed={corner === n} onClick={() => run.onPick(CORNER + n)}><CornerMark r={n} /></button>
+              ))}
+            </span>
+          </span>
+        </>
+      )}
     </Pick>
   );
 }

@@ -74,9 +74,14 @@ p {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border: 3px solid var(--bg);
+  /* Contorno transparente: a barra some no fundo de qualquer cartão, painel ou menu. */
+  background: var(--scroll, var(--line)) padding-box;
+  border: 3px solid transparent;
   border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3) padding-box;
 }
 
 /* Onde o pen usa $font-num (Geist Mono). */

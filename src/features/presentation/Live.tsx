@@ -1,21 +1,23 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
-import { ArrowLeft, LibraryBig, Link2, Minus, Palette, PenLine, Play, Redo2, Sparkles, Square, Trash2, Undo2, Wallpaper, X } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import {
+  ArrowLeft, LibraryBig, Link2, Minus, Palette, PenLine, Play, Plus, Redo2, Sparkles, Square, Trash2, Undo2, Wallpaper, X,
+} from "lucide-react";
 import { Button } from "../../components/Button";
 import { ConfirmBox } from "../../components/ConfirmBox";
 import { describeAiError } from "../../components/AiError";
 import { Loading } from "../../components/Loading";
-import { loadDeck, listDecks, mediaUrl, saveDeck, saveMedia } from "../../lib/presentations";
+import { copyMedia, loadDeck, listDecks, mediaUrl, saveDeck, saveMedia } from "../../lib/presentations";
 import { loadProfiles } from "../../lib/profile";
 import { loadProject } from "../../lib/projectDoc";
-import { hit, isTyping } from "../../lib/shortcuts";
+import { comboText, hit, isTyping } from "../../lib/shortcuts";
 import { appWindow } from "../../lib/window";
 import { buildDeck, defaultWords, reviseDeck, shaderFor, styleVariation, type Built, type Task } from "./api";
 import { ChapterPill, IconButton, ZoomPill } from "./bars";
 import { Background } from "./canvases";
 import type { ToolId } from "./data";
 import {
-  barVars, bounds, byHand, copyLook, linkable, newDeck, newId, pin, rub, samePair, sizes, lookVars, sameSource, sceneSteps, sourceOf, stepsOf, styleVars, textStart, titleCard,
-  type BgRule, type Card, type Crop, type Deck, type DeckChapter, type Look, type Origin, type Rect, type Source, type Style,
+  GAP_X, GAP_Y, around, intoSections, within, barsOf, patchBg, unpin, placeBg, ruleFor, barVars, bounds, byHand, copyLook, isBlank, linkable, newDeck, newId, pin, rub, samePair, sizes, lookVars, sameSource, sceneSteps, sourceOf, stepsOf, overBg, styleVars, textStart, titleCard, widthOf,
+  type BgRule, type Card, type Crop, type Deck, type DeckChapter, type Edge, type Look, type Origin, type Rect, type Source, type Style,
 } from "./deck";
 import { Icon } from "./icons";
 import { ChapterMenu, LiveBackground, LiveDesigner, LiveLibrary, LiveStyle, type LibTab, type Talk } from "./livePanels";
@@ -23,8 +25,11 @@ import { ChapterBand, PresentHint } from "./present";
 import { optionsOf, readLooks, saveLooks, ToolOptions, type Looks, type OptionKind } from "./ToolOptions";
 import { TextOptions } from "./TextOptions";
 import { CardShape } from "./CardShape";
+import { ContextMenu, fieldOf, textItems, type MenuAt } from "./ContextMenu";
 import { CardBody } from "./cards";
-import { ShaderBg, shaderCompiles } from "./ShaderBg";
+import { hasWebgl, importShader, ShaderBg, shaderCompiles } from "./ShaderBg";
+import { shaderName } from "./shaderImport";
+import { shaderOf } from "./shaders";
 import { curve, frame, leash, useBox, useLayout, World, type Cam } from "./World";
 import { snap, type Guide } from "./snap";
 
@@ -33,6 +38,10 @@ import "./live.css";
 
 /** Números da ordem nos cartões: desligados até o criador ligar; a escolha vale para todas as apresentações. */
 const ORDER = "libretto.cardOrder";
+/** Cartões copiados, com o lugar e as linhas entre eles, e a apresentação de onde vieram. */
+type Piece = { card: Card; x: number; y: number };
+let clip: { pieces: Piece[]; edges: Edge[]; deck: string } | null = null;
+const CLIP = "application/x-libretto-card";
 
 /** Apresentação de verdade (SPEC §4.11): nasce dos Tópicos ou de um Long-form, e fica gravada. */
 
@@ -43,7 +52,7 @@ type Pos = { ch: number; step: number; scene: number };
 
 /** Ferramentas que põem algo no canvas. Ícones e templates ficam só na Biblioteca; cena animada, só no Designer. */
 const tools: { id: ToolId; icon: string; label: string }[][] = [
-  [{ id: "selecionar", icon: "mouse-pointer-2", label: "Selecionar e mover; arraste o fundo para andar pela tela (V)" }],
+  [{ id: "selecionar", icon: "mouse-pointer-2", label: "Selecionar e mover; arraste o fundo para andar pela tela, ou com o botão direito para selecionar vários (V)" }],
   [
     { id: "texto", icon: "type", label: "Texto solto (T)" }, { id: "forma", icon: "square", label: "Forma (R)" }, { id: "nota", icon: "sticky-note", label: "Cartão de texto (N)" },
     { id: "conector", icon: "spline", label: "Linha entre dois cartões: pôr ou tirar (C)" }, { id: "caneta", icon: "pen-tool", label: "Desenhar à mão (P)" },
@@ -104,12 +113,19 @@ export default function Live({ id, projectId, hidden, onHide, onLeave }: LivePro
   /** Cada mudança do criador ou do designer entra aqui, para desfazer e refazer. */
   const [past, setPast] = useState<Deck[]>([]);
   const [future, setFuture] = useState<Deck[]>([]);
+  /** Cartões que nasceram vazios: enquanto nada foi escrito, o estado não entra no Desfazer. */
+  const unwritten = useRef(new Set<string>());
+  const waiting = (d: Deck) => unwritten.current.size > 0 && d.chapters.some((c) => c.cards.some((k) => unwritten.current.has(k.id) && isBlank(k)));
+  /** O cartão saiu sem nada escrito: some também o passo de quando ele foi criado. */
+  const forget = (cid: string) => {
+    if (live.current && !waiting(live.current)) setPast((p) => (p.length && !p[p.length - 1].chapters.some((c) => c.cards.some((k) => k.id === cid)) ? p.slice(0, -1) : p));
+  };
   const commit = useCallback((change: (d: Deck) => Deck) => {
     const now = live.current;
     if (!now) return;
     const next = change(now);
     if (next === now) return;
-    setPast((p) => [...p.slice(-59), now]);
+    if (!waiting(now)) setPast((p) => [...p.slice(-59), now]);
     setFuture([]);
     put(next);
   }, [put]);
@@ -137,13 +153,13 @@ export default function Live({ id, projectId, hidden, onHide, onLeave }: LivePro
   const build = async (source: Source) => {
     pending.current = source;
     setPhase({ is: "montando" });
-    const t = buildDeck(source, id, { spoken: origin.current.kind === "roteiro", repeat: live.current?.opts.naoRepetir === false });
+    const t = buildDeck(source, id, { spoken: origin.current.kind === "roteiro" });
     task.current = t;
     try {
       const made: Built = await t.done;
       if (task.current !== t) return;
       const old = live.current;
-      adopt(newDeck(id, origin.current, made.source, { ...made, ...(old ? { opts: old.opts, bars: old.bars, bgs: old.bgs.filter((b) => !b.chapter), createdAt: old.createdAt } : {}) }));
+      adopt(newDeck(id, origin.current, made.source, { ...made, ...(old ? { bars: old.bars, bgs: old.bgs.filter((b) => !b.chapter), createdAt: old.createdAt } : {}) }));
       setFresh(null);
     } catch (e) {
       if (task.current === t) setPhase({ is: "erro", message: message(e) });
@@ -225,7 +241,7 @@ export default function Live({ id, projectId, hidden, onHide, onLeave }: LivePro
   if (phase.is === "pronta" && deck)
     return (
       <Studio
-        deck={deck} commit={commit} undo={undo} redo={redo} canUndo={past.length > 0} canRedo={future.length > 0} onBack={() => void back()} onClose={() => void quit()}
+        deck={deck} commit={commit} undo={undo} redo={redo} fresh={unwritten.current} forget={forget} canUndo={past.length > 0} canRedo={future.length > 0} onBack={() => void back()} onClose={() => void quit()}
         stale={fresh && changed[deck.origin.kind]}
         onRebuild={() => fresh && void build(fresh)}
         onKeep={() => {
@@ -238,7 +254,7 @@ export default function Live({ id, projectId, hidden, onHide, onLeave }: LivePro
   const source = pending.current;
   const err = phase.is === "erro" ? describeAiError(phase.message, "A montagem da apresentação") : null;
   return (
-    <div className="ap-win pv-gate">
+    <div className="ap-win pv-gate" onContextMenu={(e) => e.preventDefault()}>
       <header className="ap-top" data-tauri-drag-region>
         <div className="ap-top-left" data-tauri-drag-region>
           <IconButton label="Voltar" onClick={() => void back()}><ArrowLeft size={15} /></IconButton>
@@ -250,7 +266,7 @@ export default function Live({ id, projectId, hidden, onHide, onLeave }: LivePro
       <div className="pv-gate-body">
         {phase.is === "montando" && (
           <div className="pv-gate-col">
-            <Loading title="Montando a apresentação" radius={18}>O designer escolhe o que vai para a tela, a ordem e o visual deste vídeo. Leva alguns minutos; você pode voltar e usar o resto do programa enquanto isso.</Loading>
+            <Loading title="Montando a apresentação" radius={18}>O designer escolhe o que vai para a tela, a ordem e o visual da apresentação. Leva alguns minutos; você pode voltar e usar o resto do programa enquanto isso.</Loading>
             <div className="pv-row">
               <Button size="head" onClick={cancelBuild}>Cancelar</Button>
             </div>
@@ -284,11 +300,11 @@ function WindowControls({ onClose }: { onClose: () => void }) {
 /* ---------- Edição e gravação ---------- */
 
 type StudioProps = {
-  deck: Deck; commit: (f: (d: Deck) => Deck) => void; undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean;
+  deck: Deck; commit: (f: (d: Deck) => Deck) => void; undo: () => void; redo: () => void; fresh: Set<string>; forget: (cid: string) => void; canUndo: boolean; canRedo: boolean;
   onBack: () => void; onClose: () => void; stale: string | null; onRebuild: () => void; onKeep: () => void;
 };
 
-function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, stale, onRebuild, onKeep }: StudioProps) {
+function Studio({ deck, commit, undo, redo, fresh, forget, canUndo, canRedo, onBack, onClose, stale, onRebuild, onKeep }: StudioProps) {
   const [pos, setPos] = useState<Pos>({ ch: 0, step: 1, scene: 1 });
   const [presenting, setPresenting] = useState(false);
   const [tool, setTool] = useState<ToolId>("selecionar");
@@ -315,7 +331,22 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
   const [notice, setNotice] = useState("");
   /** Confirmação da lixeira do cartão. */
   const [asking, setAsking] = useState(false);
-  useEffect(() => setAsking(false), [selected]);
+  /** Onde o menu do grupo foi aberto: a confirmação de apagar aparece ali. */
+  const [askAt, setAskAt] = useState({ x: 0, y: 0 });
+  /** Vários cartões selecionados (dois ou mais; um só fica em `selected`). */
+  const [many, setMany] = useState<string[]>([]);
+  useEffect(() => {
+    setAsking(false);
+    if (selected) setMany([]);
+  }, [selected]);
+  useEffect(() => setAsking(false), [many]);
+  const group = many.filter((id) => deck.chapters[Math.min(pos.ch, deck.chapters.length - 1)].cards.some((c) => c.id === id));
+  const setGroup = (ids: string[]) => {
+    const all = [...new Set(ids)];
+    setPicked(null);
+    setSelected(all.length === 1 ? all[0] : null);
+    setMany(all.length > 1 ? all : []);
+  };
   const [used, setUsed] = useState<Style[]>([]);
   useEffect(() => {
     void listDecks().then((l) => setUsed(l.filter((d) => d.id !== deck.id).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5).map((d) => d.style)));
@@ -323,8 +354,7 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
 
   const at = Math.min(pos.ch, deck.chapters.length - 1);
   const real = deck.chapters[at];
-  // "Variar o layout" desligado: todos os capítulos seguem o desenho do primeiro.
-  const ch = useMemo(() => (deck.opts.variarLayout ? real : { ...real, layout: deck.chapters[0].layout }), [real, deck.opts.variarLayout, deck.chapters]);
+  const ch = real;
   const groups = stepsOf(ch);
   const steps = Math.max(1, groups.length);
   const step = Math.min(pos.step, steps);
@@ -379,13 +409,14 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     // Cartão da Biblioteca entra na disposição do capítulo, que se arruma e se enquadra de novo.
     const flows = !point && !byHand(card);
     if (flows) setManual(null);
-    const w = card.w ?? 300;
+    const w = widthOf(card) ?? 300;
     let p = point ?? { x: (box.w / 2 - cam.x) / cam.k - w / 2, y: (box.h / 2 - cam.y) / cam.k - 80 };
     // Imagem ou ícone sem lugar escolhido não cai em cima de outro cartão: vai para baixo de tudo, e a tela enquadra de novo.
     if (!point && !flows && Object.values(layout.rects).some((r) => p.x < r.x + r.w + 20 && p.x + w + 20 > r.x && p.y < r.y + r.h + 20 && p.y + 220 > r.y)) {
       p = { x: all.x + all.w / 2 - w / 2, y: all.y + all.h + 60 };
       setManual(null);
     }
+    if (edit) fresh.add(card.id);
     const put: Card = { ...card, free: true, ...(flows ? {} : { x: Math.round(p.x), y: Math.round(p.y) }) };
     editChapter((c) => {
       const cards = [...(flows ? c : pinned(c)).cards];
@@ -400,27 +431,133 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     setSelected(put.id);
     setEditing(edit ? put.id : null);
   };
-  const removeCard = (cid: string) => {
-    const c = real.cards.find((k) => k.id === cid);
-    if (!c || c.kind === "titulo") return;
+  /** Área com nome em volta dos cartões. */
+  const wrap = (ids: string[]) => {
+    const r = around(bounds(ids.map((id) => layout.rects[id])));
+    setManual((m) => m ?? cam);
+    addCard({ id: newId(), kind: "secao", w: r.w, h: r.h, look: { color: "destaque" } }, r, true);
+  };
+  /** De onde vem a linha do cartão; o cartão novo nasce do lado oposto ao da origem. */
+  const parentOf = (cid: string) => layout.edges.find((l) => l.b === cid);
+  const sideOf = (cid: string) => {
+    const from = parentOf(cid);
+    const [r, o] = [layout.rects[cid], from && layout.rects[from.a]];
+    return o && r.x + r.w <= o.x ? -1 : 1;
+  };
+  /** Os "+" do cartão marcado: um cartão que sai dele, ou outro ao lado, saindo da mesma origem. */
+  const grow = (c: Card, how: "filho" | "irmao") => {
+    const r = layout.rects[c.id];
+    const link = how === "irmao" ? parentOf(c.id) : layout.edges.find((l) => l.a === c.id);
+    const from = how === "irmao" ? link?.a : c.id;
+    if (!r || !from) return;
+    const alike = ["texto", "frase", "solto"].includes(c.kind);
+    const made: Card = { id: newId(), kind: alike ? c.kind : "texto", text: "", look: alike ? c.look : looks.texto, free: true, ...(alike && c.w ? { w: c.w } : {}) };
+    fresh.add(made.id);
+    const [w, h] = [widthOf(made) ?? 300, 90];
+    const side = sideOf(c.id);
+    const spot = how === "irmao" ? { x: r.x, y: r.y + r.h + GAP_Y, w, h } : { x: side > 0 ? r.x + r.w + GAP_X : r.x - GAP_X - w, y: r.y + r.h / 2 - h / 2, w, h };
+    // Lugar ocupado: desce até achar vaga. Forma que envolve o cartão é moldura e não conta.
+    const taken = Object.values(layout.rects).filter((o) => !(o !== r && o.x <= r.x && o.y <= r.y && o.x + o.w >= r.x + r.w && o.y + o.h >= r.y + r.h)).sort((a, b) => a.y - b.y);
+    for (const o of taken) if (spot.x < o.x + o.w + 16 && spot.x + w + 16 > o.x && spot.y < o.y + o.h + 16 && spot.y + h + 16 > o.y) spot.y = o.y + o.h + GAP_Y;
+    // Entra na apresentação depois do cartão e do que sai dele.
+    const family = new Set([c.id]);
+    for (const id of family) for (const l of layout.edges) if (l.a === id) family.add(l.b);
+    editChapter((x) => {
+      const cards = [...pinned(x).cards];
+      cards.splice(cards.reduce((last, k, i) => (family.has(k.id) ? i : last), 0) + 1, 0, { ...made, x: Math.round(spot.x), y: Math.round(spot.y) });
+      return { ...x, cards, links: [...(x.links ?? []), { a: from, b: made.id, ...(link?.look ?? looks.linha ? { look: link?.look ?? looks.linha } : {}) }] };
+    });
+    // A tela só anda se o cartão novo cair fora dela.
+    const into = (at: number, size: number, room: number) => (at < 48 ? 48 - at : at + size > room - 48 ? Math.max(48 - at, room - 48 - at - size) : 0);
+    setManual({ ...cam, x: cam.x + into(spot.x * cam.k + cam.x, w * cam.k, box.w), y: cam.y + into(spot.y * cam.k + cam.y, h * cam.k, box.h) });
+    setSelected(made.id);
+    setEditing(made.id);
+  };
+  /** O cartão do título é o nome do capítulo: não se apaga nem se copia. */
+  const notTitle = (cid: string) => real.cards.find((k) => k.id === cid)?.kind !== "titulo";
+  const without = (x: DeckChapter, cid: string): DeckChapter => {
     // Quem aparecia junto com ele herda a etapa, em vez de ir parar na anterior.
-    const heir = c.with ? undefined : groups.find((g) => g[0].id === cid)?.[1]?.id;
-    editChapter((x) => ({ ...pinned(x), cards: pinned(x).cards.filter((k) => k.id !== cid).map((k) => (k.id === heir ? { ...k, with: undefined } : k)), links: x.links?.filter((l) => l.a !== cid && l.b !== cid) }));
-    setSelected(null);
+    const heir = x.cards.find((k) => k.id === cid)?.with ? undefined : stepsOf(x).find((g) => g[0].id === cid)?.[1]?.id;
+    return { ...x, cards: x.cards.filter((k) => k.id !== cid).map((k) => (k.id === heir ? { ...k, with: undefined } : k)), links: x.links?.filter((l) => l.a !== cid && l.b !== cid) };
+  };
+  const removeCards = (ids: string[]) => {
+    const gone = ids.filter(notTitle);
+    if (!gone.length) return;
+    editChapter((x) => gone.reduce(without, pinned(x)));
+    setGroup([]);
     setEditing(null);
   };
+  const removeCard = (cid: string) => removeCards([cid]);
+  /* Copiar, colar e duplicar: um cartão ou vários, com as linhas entre eles. */
+  const take = (ids: string[]) => {
+    const pieces: Piece[] = real.cards.filter((k) => ids.includes(k.id) && k.kind !== "titulo").map((card) => ({ card, x: layout.rects[card.id].x, y: layout.rects[card.id].y }));
+    const has = (id: string) => pieces.some((p) => p.card.id === id);
+    return { pieces, edges: layout.edges.filter((l) => has(l.a) && has(l.b)), deck: deck.id };
+  };
+  const drop = ({ pieces, edges }: { pieces: Piece[]; edges: Edge[] }, dx: number, dy: number) => {
+    if (!pieces.length) return;
+    const ids = new Map(pieces.map((p) => [p.card.id, newId()]));
+    const cards = pieces.map(({ card, x, y }): Card => {
+      const { with: joined, from: _from, ...rest } = card;
+      return { ...rest, id: ids.get(card.id)!, free: true, ...(byHand(card) && joined ? { with: true } : {}), x: Math.round(x + dx), y: Math.round(y + dy) };
+    });
+    setManual((m) => m ?? cam);
+    editChapter((k) => ({ ...pinned(k), cards: [...pinned(k).cards, ...cards], links: [...(k.links ?? []), ...edges.map((l) => ({ ...l, a: ids.get(l.a)!, b: ids.get(l.b)! }))] }));
+    setTool("selecionar");
+    setEditing(null);
+    setGroup(cards.map((c) => c.id));
+  };
+  const duplicate = (ids: string[]) => drop(take([...new Set([...ids, ...ids.flatMap(insideOf)])]), 28, 28);
+  const pasteClip = async (point?: { x: number; y: number }) => {
+    if (!clip) return;
+    const { pieces, edges, deck: from } = clip;
+    const mine = await Promise.all(pieces.map(async (p) => (p.card.media && from !== deck.id ? { ...p, card: { ...p.card, media: await copyMedia(p.card.media) } } : p)));
+    const area = bounds(pieces.map((p) => ({ x: p.x, y: p.y, w: p.card.w ?? 300, h: p.card.h ?? 160 })));
+    const p = point ?? { x: (box.w / 2 - cam.x) / cam.k - area.w / 2, y: (box.h / 2 - cam.y) / cam.k - area.h / 2 };
+    drop({ pieces: mine, edges }, p.x - area.x, p.y - area.y);
+  };
+  /** Na frente ou atrás de todos, sem mudar a ordem em que aparecem. */
+  const stack = (ids: string[], dir: 1 | -1) => editChapter((c) => {
+    const others = c.cards.filter((k) => !ids.includes(k.id)).map((k) => k.z ?? 0);
+    const z = dir > 0 ? Math.max(0, ...others) + 1 : Math.min(0, ...others) - 1;
+    return { ...c, cards: c.cards.map((k) => (ids.includes(k.id) ? { ...k, z } : k)) };
+  });
+  /** Põe os selecionados numa fila só, pelo centro. */
+  const lineUp = (ids: string[], axis: "x" | "y") => {
+    const area = bounds(ids.map((id) => layout.rects[id]));
+    const len = axis === "x" ? "w" : "h";
+    setManual((m) => m ?? cam);
+    editChapter((c) => ({ ...c, cards: pinned(c).cards.map((k) => (ids.includes(k.id) ? { ...k, [axis]: Math.round(area[axis] + (area[len] - layout.rects[k.id][len]) / 2) } : k)) }));
+  };
+
   /** Fim da edição: texto deixado em branco sai do canvas. */
   const endEdit = (cid: string) => {
     setEditing((e) => (e === cid ? null : e));
     const c = live.current.chapters.find((x) => x.id === real.id)?.cards.find((k) => k.id === cid);
-    if (c && ["solto", "texto", "frase", "anotacao"].includes(c.kind) && !c.text && !c.head && !c.source) removeCard(cid);
+    if (!c || !isBlank(c)) return;
+    fresh.add(cid);
+    editChapter((x) => without(pinned(x), cid));
+    forget(cid);
+    setSelected((s) => (s === cid ? null : s));
   };
 
   const files = useRef<HTMLInputElement>(null);
+  /** Onde pôr o arquivo escolhido pelo menu do botão direito. */
+  const fileAt = useRef<{ x: number; y: number } | undefined>(undefined);
   const [accept, setAccept] = useState("image/*");
+  /** Mockup que está recebendo a imagem escolhida. */
+  const intoMock = useRef<string | null>(null);
+  const changePicture = (c: Card) => {
+    if (c.media) return patchCard(c.id, { media: undefined });
+    pickTool("imagem");
+    intoMock.current = c.id;
+  };
   async function addFile(f: File, point?: { x: number; y: number }) {
     try {
       const kind = f.type.startsWith("video/") ? "video" : f.type.startsWith("image/") ? "imagem" : null;
+      const mock = intoMock.current;
+      intoMock.current = null;
+      if (mock && kind === "imagem") return patchCard(mock, { media: await saveMedia(await readFile(f)) });
       if (!kind) return setNotice("Só imagem, GIF ou vídeo entram no canvas.");
       addCard({ id: newId(), kind, media: await saveMedia(await readFile(f)) }, point, true); // já abre para escrever em cima e embaixo
     } catch (e) {
@@ -437,6 +574,7 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     setCropping(null);
     setPicked(null);
     setPainter(null);
+    setMany([]);
   }, [real.id, presenting]);
   const startCrop = (cid: string) => {
     const img = document.querySelector<HTMLImageElement>(`.ap-live [data-card="${cid}"] img`);
@@ -455,9 +593,15 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     const crop = cropping.crop.w > 0.995 && cropping.crop.h > 0.995 ? undefined : cropping.crop;
     if (JSON.stringify(crop) !== JSON.stringify(c.look?.crop)) patchCard(c.id, { look: { ...c.look, crop } });
   };
-  const inset = { l: library ? 300 : 48, r: right ? (right === "fundo" ? 410 : 380) : 48, t: 56, b: 48 };
+  const inset = { l: library ? 340 : 48, r: right ? (right === "fundo" ? 410 : 380) : 48, t: 56, b: 48 };
   const all = useMemo(() => bounds(Object.values(layout.rects)), [layout.rects]);
-  const cam = manual ? leash(manual, all, box) : frame(all, box, inset, 1.15);
+  /** Prévia do ajuste sob o mouse, no cartão ou na linha selecionada; não grava. Com uma caixinha aberta fica ao menos vazia. */
+  const [trial, setTrial] = useState<Look | null>(null);
+  const tryLook = (p: Look | null | undefined) => setTrial(p === undefined ? null : p ?? {});
+  useEffect(() => setTrial(null), [selected, picked]);
+  // Durante a prévia, a tela e a barra ficam paradas: o que está sob o mouse não pode fugir dele.
+  const still = useRef<{ manual: Cam | null; cam: Cam; rect?: Rect }>(undefined);
+  const cam = trial && still.current?.manual === manual ? still.current.cam : manual ? leash(manual, all, box) : frame(all, box, inset, 1.15);
   /** Nenhum cartão à vista: aparece o botão que volta a eles. */
   const lost = !!box.w && layout.ready && !Object.values(layout.rects).some((r) => r.x * cam.k + cam.x < box.w && (r.x + r.w) * cam.k + cam.x > 0 && r.y * cam.k + cam.y < box.h && (r.y + r.h) * cam.k + cam.y > 0);
   const toWorld = (e: { clientX: number; clientY: number }) => {
@@ -521,9 +665,16 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
   };
+  /** Área de seleção sendo puxada, e quanto o grupo andou. */
+  const [marquee, setMarquee] = useState<Rect | null>(null);
+  const [shift, setShift] = useState<{ ids: string[]; dx: number; dy: number } | null>(null);
+  /** Cópias seguindo o mouse, com Alt; os cartões de partida ficam onde estão. */
+  const [copies, setCopies] = useState<{ card: Card; rect: Rect }[]>([]);
+  const [panning, setPanning] = useState(false);
   const pan = (e: RPointerEvent) => {
     const from = cam;
-    track(e, (dx, dy) => setManual({ ...from, x: from.x + dx, y: from.y + dy }), () => {});
+    setPanning(true);
+    track(e, (dx, dy) => setManual({ ...from, x: from.x + dx, y: from.y + dy }), () => setPanning(false));
   };
 
   /** Põe a linha entre os dois cartões; se já houver, tira. */
@@ -546,9 +697,14 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     if (e.button !== 0 || tool !== "selecionar" || cropping || painter) return;
     e.stopPropagation();
     (document.activeElement as HTMLElement | null)?.blur();
-    setSelected(null);
+    setGroup([]);
     setAsking(false);
     setPicked({ a: l.a, b: l.b });
+  };
+  /** O que está dentro da seção; nos outros cartões, nada. */
+  const insideOf = (cid: string) => {
+    const s = layout.rects[cid];
+    return s && real.cards.find((k) => k.id === cid)?.kind === "secao" ? real.cards.filter((k) => k.id !== cid && within(s, layout.rects[k.id])).map((k) => k.id) : [];
   };
   const cardDown = (e: RPointerEvent, c: Card) => {
     if (cropping?.id === c.id) return e.stopPropagation();
@@ -581,40 +737,62 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
       });
       return;
     }
-    setSelected(c.id);
-    const s = groups.findIndex((g) => g.some((k) => k.id === c.id)) + 1;
-    if (s && s !== step) setPos({ ch: at, step: s, scene: 1 });
-    const r = layout.rects[c.id];
+    // Cartão de um grupo arrasta o grupo; Shift + clique põe ou tira do grupo.
+    const before = group.length ? group : selected ? [selected] : [];
+    const together = group.includes(c.id);
+    // A seção leva o que está dentro dela.
+    const base = together ? group : [c.id];
+    const ids = [...new Set([...base, ...base.flatMap(insideOf)])];
+    const several = ids.length > 1;
+    if (!together) {
+      setSelected(c.id);
+      const s = groups.findIndex((g) => g.some((k) => k.id === c.id)) + 1;
+      if (s && s !== step) setPos({ ch: at, step: s, scene: 1 });
+    }
+    const adding = e.shiftKey;
+    const r = together ? bounds(group.map((id) => layout.rects[id])) : layout.rects[c.id];
     let last = { x: r.x, y: r.y };
     // Ctrl alinha com os cartões que estão à vista.
-    const others = Object.entries(layout.rects).filter(([id, o]) => id !== c.id && o.x * cam.k + cam.x < box.w && (o.x + o.w) * cam.k + cam.x > 0 && o.y * cam.k + cam.y < box.h && (o.y + o.h) * cam.k + cam.y > 0).map(([, o]) => o);
+    const inView = Object.entries(layout.rects).filter(([, o]) => o.x * cam.k + cam.x < box.w && (o.x + o.w) * cam.k + cam.x > 0 && o.y * cam.k + cam.y < box.h && (o.y + o.h) * cam.k + cam.y > 0);
     let free: typeof last | null = null;
-    const put = (align: boolean) => {
+    const twins = take(ids);
+    let copying = false;
+    const put = (align: boolean, copy: boolean) => {
       if (!free) return;
+      copying = copy && twins.pieces.length > 0;
+      // A cópia também se alinha com o cartão de onde saiu.
+      const others = inView.filter(([id]) => copying || !ids.includes(id)).map(([, o]) => o);
       const to = align ? snap({ ...r, ...free }, others, 14 / cam.k) : { ...free, guides: [] };
       last = { x: to.x, y: to.y };
       setGuides(to.guides);
-      setMoving({ id: c.id, rect: last });
+      const [mx, my] = [last.x - r.x, last.y - r.y];
+      setCopies(copying ? twins.pieces.map(({ card }) => ({ card, rect: { ...layout.rects[card.id], x: layout.rects[card.id].x + mx, y: layout.rects[card.id].y + my } })) : []);
+      if (several) setShift(copying ? { ids, dx: 0, dy: 0 } : { ids, dx: mx, dy: my });
+      else setMoving({ id: c.id, rect: copying ? {} : last });
     };
-    // Apertar ou soltar o Ctrl com o mouse parado também vale.
-    const onCtrl = (ev: KeyboardEvent) => ev.key === "Control" && !ev.repeat && put(ev.type === "keydown");
-    window.addEventListener("keydown", onCtrl);
-    window.addEventListener("keyup", onCtrl);
+    // Apertar ou soltar Ctrl (alinhar) e Alt (duplicar) com o mouse parado também vale.
+    const onHeld = (ev: KeyboardEvent) => (ev.key === "Control" || ev.key === "Alt") && !ev.repeat && put(ev.ctrlKey, ev.altKey);
+    window.addEventListener("keydown", onHeld);
+    window.addEventListener("keyup", onHeld);
     track(
       e,
       (dx, dy, ev) => {
         free = { x: Math.round(r.x + dx / cam.k), y: Math.round(r.y + dy / cam.k) };
-        put(ev.ctrlKey);
+        put(ev.ctrlKey, ev.altKey);
       },
       (moved) => {
-        window.removeEventListener("keydown", onCtrl);
-        window.removeEventListener("keyup", onCtrl);
+        window.removeEventListener("keydown", onHeld);
+        window.removeEventListener("keyup", onHeld);
         setGuides([]);
-        if (moved) {
+        setCopies([]);
+        if (moved && copying) drop(twins, last.x - r.x, last.y - r.y);
+        else if (moved) {
           setManual((m) => m ?? cam);
-          editChapter((x) => ({ ...x, cards: pinned(x).cards.map((k) => (k.id === c.id ? { ...k, ...last } : k)) }));
-        }
+          editChapter((x) => ({ ...x, cards: pinned(x).cards.map((k) => (ids.includes(k.id) ? { ...k, x: k.x! + last.x - r.x, y: k.y! + last.y - r.y } : k)) }));
+        } else if (adding) setGroup(before.includes(c.id) ? before.filter((id) => id !== c.id) : [...before, c.id]);
+        else if (together) setSelected(c.id);
         setMoving(null);
+        setShift(null);
       },
     );
   };
@@ -626,8 +804,8 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
       e,
       (dx, dy) => {
         const least = c.look?.shape === "seta" ? 2 : 40;
-        last = { w: Math.max(least === 2 ? 2 : 80, Math.round(r.w + dx / cam.k)), ...(c.kind === "forma" ? { h: Math.max(least, Math.round((c.h ?? 150) + dy / cam.k)) } : {}) };
-        setMoving({ id: c.id, rect: { w: last.w } });
+        last = { w: Math.max(least === 2 ? 2 : 80, Math.round(r.w + dx / cam.k)), ...(c.kind === "forma" || c.kind === "secao" ? { h: Math.max(least, Math.round((c.h ?? 150) + dy / cam.k)) } : {}) };
+        setMoving({ id: c.id, rect: { w: last.w, ...(last.h ? { h: last.h } : {}) } });
       },
       (moved) => {
         if (moved) {
@@ -638,8 +816,38 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
       },
     );
   };
+  /** Segurar o botão direito e arrastar seleciona os cartões da área; sem arrastar, abre o menu. Shift soma ao que já está. */
+  const swept = useRef(false);
+  const sweep = (e: RPointerEvent) => {
+    if (cropping) return;
+    const p = toWorld(e);
+    const kept = !e.shiftKey ? [] : group.length ? group : selected ? [selected] : [];
+    track(e, (_dx, _dy, ev) => {
+      if (!swept.current) {
+        swept.current = true;
+        (document.activeElement as HTMLElement | null)?.blur();
+        setEditing(null);
+        setPicked(null);
+        setPainter(null);
+        setLinking(null);
+        setTool("selecionar");
+      }
+      const q = toWorld(ev);
+      const a = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) };
+      setMarquee(a);
+      setGroup([...kept, ...real.cards.filter((k) => {
+        const o = layout.rects[k.id];
+        return o && !kept.includes(k.id) && o.x < a.x + a.w && o.x + o.w > a.x && o.y < a.y + a.h && o.y + o.h > a.y;
+      }).map((k) => k.id)]);
+    }, () => {
+      setMarquee(null);
+      // O menu do botão direito vem logo depois de soltar; aqui ele não abre.
+      setTimeout(() => (swept.current = false), 100);
+    });
+  };
   const canvasDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.button === 1) return pan(e);
+    if (e.button === 2) return sweep(e);
     if (e.button !== 0) return;
     if (cropping) return endCrop(true);
     setPicked(null);
@@ -708,25 +916,103 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
       });
       return;
     }
-    const make: Partial<Record<ToolId, Card>> = {
-      texto: { id: newId(), kind: "solto", text: "Texto", look: looks.solto },
-      nota: { id: newId(), kind: "texto", text: "Texto", look: looks.texto },
-      comentario: { id: newId(), kind: "anotacao", text: "Lembrete" },
-    };
-    const card = make[tool];
+    const card = blank(tool);
     if (card) {
       e.preventDefault();
       setManual((m) => m ?? cam);
       return addCard(card, p, true);
     }
-    setSelected(null);
+    setGroup([]);
     setEditing(null);
     setLinking(null);
     pan(e);
   };
 
-  function pickTool(t: ToolId) {
+  /** Cartão que a ferramenta cria com um clique. */
+  function blank(t: ToolId): Card | undefined {
+    const make: Partial<Record<ToolId, Card>> = {
+      texto: { id: newId(), kind: "solto", text: "", look: looks.solto },
+      nota: { id: newId(), kind: "texto", text: "", look: looks.texto },
+      comentario: { id: newId(), kind: "anotacao", text: "" },
+    };
+    return make[t];
+  }
+
+  /* ---------- Botão direito ---------- */
+
+  const [ctx, setCtx] = useState<MenuAt | null>(null);
+  const openMenu = (e: RMouseEvent) => {
+    e.preventDefault();
+    if (swept.current) return;
+    const field = fieldOf(e);
+    const open = (label: string, groups: MenuAt["groups"]) => setCtx({ x: e.clientX, y: e.clientY, label, groups });
+    if (field) return open("Texto", textItems(field, setNotice));
+    const el = e.target as HTMLElement;
+    if (cropping || !el.closest(".ap-canvas") || el.closest(".pv-bar, .pv-notice, .pv-spoken, .pv-back")) return setCtx(null);
+    const p = toWorld(e);
+    setPainter(null);
     setLinking(null);
+    setTool("selecionar");
+    setEditing(null);
+    const show = { label: "Apresentar daqui", keys: comboText("apresentar"), run: () => present(true) };
+    const c = real.cards.find((k) => k.id === el.closest<HTMLElement>("[data-card]")?.dataset.card);
+    if (c && group.includes(c.id)) {
+      return open("Cartões", [
+        [{ label: "Copiar", keys: "Ctrl+C", run: () => void document.execCommand("copy") }, { label: "Duplicar", keys: "Ctrl+D", run: () => duplicate(group) }],
+        [{ label: "Trazer para a frente", run: () => stack(group, 1) }, { label: "Enviar para trás", run: () => stack(group, -1) }],
+        [{ label: "Alinhar na horizontal", run: () => lineUp(group, "y") }, { label: "Alinhar na vertical", run: () => lineUp(group, "x") }, { label: "Agrupar em uma seção", run: () => wrap(group) }],
+        [{ label: "Apagar", keys: "Del", run: () => {
+          setAskAt({ x: p.x * cam.k + cam.x, y: p.y * cam.k + cam.y });
+          setAsking(true);
+        } }],
+      ]);
+    }
+    if (c) {
+      setSelected(c.id);
+      setPicked(null);
+      const s = groups.findIndex((g) => g.some((k) => k.id === c.id)) + 1;
+      if (s && s !== step) setPos({ ch: at, step: s, scene: 1 });
+      const title = c.kind === "titulo";
+      const plain = ["icone", "desenho", "cena"].includes(c.kind) || c.look?.shape === "seta";
+      return open(c.kind === "secao" ? "Seção" : "Cartão", [
+        [
+          ...(plain ? [] : [{ label: "Editar o texto", run: () => setEditing(c.id) }]),
+          ...(c.kind === "imagem" ? [{ label: "Recortar a imagem", run: () => startCrop(c.id) }] : []),
+          ...(linkable(c) || c.kind === "secao" ? [{ label: "Ligar a outro cartão", run: () => { setTool("conector"); setLinking(c.id); } }] : []),
+        ],
+        [
+          ...(title ? [] : [{ label: "Copiar", keys: "Ctrl+C", run: () => void document.execCommand("copy") }, { label: "Duplicar", keys: "Ctrl+D", run: () => duplicate([c.id]) }]),
+          ...(textStart[c.kind] ? [{ label: "Copiar o visual", run: () => setPainter(c) }] : []),
+        ],
+        [{ label: "Trazer para a frente", run: () => stack([c.id], 1) }, { label: "Enviar para trás", run: () => stack([c.id], -1) }],
+        [...(byHand(c) ? [] : [{ label: "Pedir uma mudança ao designer", run: () => setRight("designer") }]), show],
+        title ? [] : [{ label: "Apagar", keys: "Del", run: () => setAsking(true) }],
+      ]);
+    }
+    setGroup([]);
+    const line = el.closest<SVGElement>("[data-edge]")?.dataset.edge?.split("|");
+    if (line) {
+      setPicked({ a: line[0], b: line[1] });
+      return open("Linha", [[{ label: "Apagar a linha", keys: "Del", run: () => setAsking(true) }]]);
+    }
+    setPicked(null);
+    const put = (t: ToolId) => () => {
+      setManual((m) => m ?? cam);
+      addCard(blank(t)!, p, true);
+    };
+    open("Canvas", [
+      clip ? [{ label: clip.pieces.length > 1 ? "Colar cartões" : "Colar cartão", keys: "Ctrl+V", run: () => void pasteClip(p) }] : [],
+      [{ label: "Texto solto", run: put("texto") }, { label: "Cartão de texto", run: put("nota") }, { label: "Imagem…", run: () => pickTool("imagem", p) }, { label: "Vídeo…", run: () => pickTool("video", p) }, { label: "Lembrete só seu", run: put("comentario") }],
+      [{ label: "Selecionar tudo", keys: "Ctrl+A", run: () => setGroup(real.cards.map((k) => k.id)) }, { label: "Enquadrar tudo", keys: comboText("enquadrar"), run: () => setManual(null) }, { label: order ? "Esconder a ordem dos cartões" : "Mostrar a ordem dos cartões", run: toggleOrder }],
+      [{ label: "Mudar o fundo", run: () => setRight("fundo") }, { label: "Mudar o estilo", run: () => setRight("estilo") }],
+      [show],
+    ]);
+  };
+
+  function pickTool(t: ToolId, point?: { x: number; y: number }) {
+    setLinking(null);
+    fileAt.current = point;
+    intoMock.current = null;
     if (t === "imagem" || t === "video") {
       setAccept(t === "imagem" ? "image/*" : "video/*");
       setTimeout(() => files.current?.click());
@@ -739,6 +1025,10 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
 
   const [draft, setDraft] = useState("");
   const [order, setOrder] = useState(() => localStorage.getItem(ORDER) === "1");
+  const toggleOrder = () => {
+    localStorage.setItem(ORDER, order ? "0" : "1");
+    setOrder(!order);
+  };
   const [talk, setTalk] = useState<Talk | null>(null);
   const talking = useRef<Task<unknown> | null>(null);
   async function send(text: string, again = false) {
@@ -784,18 +1074,14 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
   /* ---------- Fundo ---------- */
 
   const rule = ruleFor(deck.bgs, real.id, step);
-  const applyBg = (r: Omit<BgRule, "chapter" | "step">, where: "tudo" | "capitulo" | "etapa") =>
-    commit((d) => {
-      const next: BgRule = { ...r, ...(where === "tudo" ? {} : { chapter: real.id }), ...(where === "etapa" ? { step } : {}) };
-      const rest = where === "tudo" ? [] : d.bgs.filter((b) => b.chapter !== real.id || (where === "etapa" && b.step !== step));
-      return { ...d, bgs: [...rest, next] };
-    });
+  /** Fundo sob o mouse no painel, antes de escolher. */
+  const [bgTry, setBgTry] = useState<BgRule | null>(null);
+  const seen = bgTry ?? rule;
+  const beat = deck.chapters.slice(0, at).reduce((sum, c) => sum + stepsOf(c).length, 0) + step;
   async function importBg(f: File): Promise<Omit<BgRule, "chapter" | "step">> {
     const mkind = f.type.startsWith("video/") ? "video" : f.type.startsWith("image/") ? "image" : null;
     if (mkind) return { bg: "video", mkind, media: await saveMedia(await readFile(f)), name: f.name };
-    const code = await f.text();
-    if (!shaderCompiles(code)) throw new Error(`${f.name} não compilou`);
-    return { bg: "video", code, name: f.name };
+    return { bg: "video", code: importShader(await f.text()), name: f.name };
   }
   async function askBg(text: string): Promise<Omit<BgRule, "chapter" | "step">> {
     const { name, code } = await shaderFor(deck, text).done;
@@ -812,6 +1098,8 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     void appWindow.setFullscreen(on);
   };
   const onKey = (e: KeyboardEvent) => {
+    // Alt sozinho levaria o foco para o menu da janela do Windows.
+    if (e.key === "Alt") e.preventDefault();
     if (isTyping(e)) return;
     if (cropping) {
       if (e.key !== "Enter" && e.key !== "Escape") return;
@@ -827,6 +1115,16 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
         return;
       }
     }
+    const chosen = group.length ? group : selected ? [selected] : [];
+    if (!presenting && e.ctrlKey && !e.altKey && !e.shiftKey) {
+      const k = e.key.toLowerCase();
+      if (k === "d" || k === "a") e.preventDefault();
+      if (k === "d") return duplicate(chosen);
+      if (k === "a") {
+        setTool("selecionar");
+        return setGroup(real.cards.map((c) => c.id));
+      }
+    }
     if (hit(e, "sair")) {
       if (presenting) present(false);
       else if (painter) setPainter(null);
@@ -835,7 +1133,7 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
         setLinking(null);
         setTool("selecionar");
       } else if (menu) setMenu(false);
-      else if (selected) setSelected(null);
+      else if (chosen.length) setGroup([]);
       else {
         setRight(null);
         setLibrary(null);
@@ -853,7 +1151,7 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
     }
     if (!presenting) {
       if (picked && (e.key === "Delete" || e.key === "Backspace")) return cutLine(picked);
-      if (selected && (e.key === "Delete" || e.key === "Backspace")) return removeCard(selected);
+      if (chosen.length && (e.key === "Delete" || e.key === "Backspace")) return removeCards(chosen);
       const byKey: [string, ToolId[]][] = [["selecionar", ["selecionar"]], ["texto", ["texto", "forma", "nota"]], ["conector", ["conector", "caneta", "borracha"]]];
       for (const [name, ids] of byKey) {
         const h = hit(e, name);
@@ -881,33 +1179,58 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
   }, []);
   const addRef = useRef(addFile);
   addRef.current = addFile;
+  const clipRef = useRef({ copy: () => null as typeof clip, paste: pasteClip });
+  clipRef.current = { copy: () => {
+      const got = take(group.length ? group : selected ? [selected] : []);
+      return presenting || !got.pieces.length ? null : got;
+    }, paste: pasteClip };
   useEffect(() => {
+    const inText = (e: Event) => !!(e.target as HTMLElement).closest?.("input, textarea, [contenteditable]");
     const paste = (e: ClipboardEvent) => {
+      if (inText(e)) return;
       const f = e.clipboardData?.files[0];
-      if (!f || (e.target as HTMLElement).closest?.("input, textarea")) return;
+      const own = !f && clip && e.clipboardData?.types.includes(CLIP);
+      if (!f && !own) return;
       e.preventDefault();
-      void addRef.current(f);
+      if (f) void addRef.current(f);
+      else void clipRef.current.paste();
+    };
+    const copy = (e: ClipboardEvent) => {
+      const c = clipRef.current.copy();
+      // Texto marcado na tela tem preferência sobre o cartão.
+      if (!c || inText(e) || getSelection()?.toString()) return;
+      e.preventDefault();
+      clip = c;
+      e.clipboardData?.setData(CLIP, "1");
+      e.clipboardData?.setData("text/plain", c.pieces.map(({ card: k }) => [k.head, k.value, k.text, k.label].filter(Boolean).join("\n")).filter(Boolean).join("\n\n"));
     };
     window.addEventListener("paste", paste);
-    return () => window.removeEventListener("paste", paste);
+    window.addEventListener("copy", copy);
+    return () => {
+      window.removeEventListener("paste", paste);
+      window.removeEventListener("copy", copy);
+    };
   }, []);
 
   /* ---------- Tela ---------- */
 
   const words = deck.words ?? defaultWords();
-  const vars = styleVars(deck.style, deck.opts.variarFontes);
-  const wantsContent = deck.bars === "conteudo" || (deck.bars === "ajustes" && localStorage.getItem("libretto.presentationBars") === "conteudo");
-  const bars = wantsContent ? barVars(deck.style) : null;
-  const backdrop = <Backdrop rule={rule} />;
+  const tone = shaderOf(seen, deck.style)?.tone;
+  const vars = { ...styleVars(deck.style), ...(tone ? overBg(deck.style, tone) : {}) };
+  const bars = barsOf(deck) === "conteudo" ? barVars(deck.style) : null;
+  const backdrop = <Backdrop rule={seen} beat={beat} style={deck.style} />;
   const sceneStep = pos.scene;
   const setScene = (s: number) => setPos({ ch: at, step, scene: s });
 
   if (presenting) {
     const focus = groups[step - 1]?.map((c) => layout.rects[c.id]).filter(Boolean) ?? [];
-    const target = bounds(focus);
-    const c = frame(target, box, { l: box.w * 0.16, r: box.w * 0.16, t: Math.max(90, box.h * 0.14), b: box.h * 0.12 }, 2.4);
+    // Cartão de uma seção: ela inteira fica na tela, com o nome e o valor.
+    const areas = ch.cards.flatMap((s) => (s.kind === "secao" && focus.some((r) => within(layout.rects[s.id], r)) ? [layout.rects[s.id]] : []));
+    const target = bounds([...focus, ...areas]);
+    const side = box.w * (areas.length ? 0.06 : 0.16);
+    const c = frame(target, box, { l: side, r: side, t: Math.max(90, box.h * 0.14), b: box.h * 0.12 }, 2.4);
     return (
-      <div className={`ap-win ap-live ap-presenting`} style={vars}>
+      <div className={`ap-win ap-live ap-presenting`} style={vars} onContextMenu={(e) => e.preventDefault()}>
         <div className="ap-canvas" ref={canvasRef}>
           {backdrop}
           <div className="ap-world pv-camera" style={{ transform: camera(c) }}>
@@ -929,12 +1252,17 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
   })();
   const note = stale || notice;
   const selOptions = optionsOf(sel);
+  if (!trial) still.current = { manual, cam, rect: selRect };
+  const barRect = (trial && still.current?.rect) || selRect;
   const twoRows = !!sel && (!!selOptions || !!textStart[sel.kind]);
+  const shown = rubbed ? { ...ch, cards: ch.cards.map((c) => (rubbed[c.id] === undefined ? c : { ...c, path: rubbed[c.id] })) }
+    : sel && trial ? { ...ch, cards: ch.cards.map((c) => (c.id === sel.id ? { ...c, look: { ...c.look, ...trial } } : c)) } : ch;
   const edge = picked && layout.edges.find((l) => samePair(l, picked));
   const edgeAt = edge && curve(layout.rects[edge.a], layout.rects[edge.b]);
 
   return (
-    <div className={["ap-win ap-live", bars && "is-content"].filter(Boolean).join(" ")} style={{ ...vars, ...bars }}>
+    <div className={["ap-win ap-live", bars && "is-content", panning && "panning", copies.length > 0 && "copying"].filter(Boolean).join(" ")} style={{ ...vars, ...bars }} onContextMenu={openMenu}>
+      {ctx && <ContextMenu at={ctx} onClose={() => setCtx(null)} />}
       <header className="ap-top" data-tauri-drag-region>
         <div className="ap-top-left" data-tauri-drag-region>
           <IconButton label={{ topicos: "Voltar aos tópicos", roteiro: "Voltar ao roteiro" }[deck.origin.kind]} onClick={onBack}><ArrowLeft size={15} /></IconButton>
@@ -1019,11 +1347,12 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
           {backdrop}
           <div className="ap-world" style={{ transform: camera(cam) }}>
             <World
-              order={order} ch={rubbed ? { ...ch, cards: ch.cards.map((c) => (rubbed[c.id] === undefined ? c : { ...c, path: rubbed[c.id] })) } : ch} n={at + 1} words={words} layout={layout} step={step} sceneStep={sceneStep} onSceneStep={setScene} selected={selected} editing={editing} linking={linking} moving={moving}
-              onCardDown={cardDown} cropping={cropping} onCrop={(crop) => setCropping((v) => v && { ...v, crop })} onCropStart={startCrop} picked={picked} onEdge={edgeDown} onEdit={(c) => !cropping && setEditing(c)} onEditEnd={endEdit} onChange={patchCard} onResize={resizeDown}
+              order={order} ch={shown} n={at + 1} words={words} layout={edge && trial ? { ...layout, edges: layout.edges.map((l) => (l === edge ? { ...l, look: { ...l.look, ...trial } } : l)) } : layout} step={step} sceneStep={sceneStep} onSceneStep={setScene} selected={selected} editing={editing} linking={linking} moving={moving} many={group} shift={shift} copies={copies}
+              onCardDown={cardDown} cropping={cropping} onCrop={(crop) => setCropping((v) => v && { ...v, crop })} onCropStart={startCrop} onPicture={changePicture} picked={picked} onEdge={edgeDown} onEdit={(c) => !cropping && setEditing(c)} onEditEnd={endEdit} onChange={patchCard} onResize={resizeDown}
             />
             {sketch && <div className="pv-sketch" style={{ ...lookVars(sketch), left: sketch.x, top: sketch.y, width: sketch.w }}><CardShape card={sketch} w={sketch.w ?? 0} h={sketch.h ?? 0} /><CardBody card={sketch} n={0} words={words} editing={false} onChange={() => {}} sceneStep={1} /></div>}
             {guides.length > 0 && <svg className="pv-links pv-guides" aria-hidden="true">{guides.map(({ gap, ...g }, i) => <line key={i} {...g} className={gap ? "gap" : ""} />)}</svg>}
+            {marquee && <div className="pv-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h, borderWidth: 1.5 / cam.k }} />}
             {wire && <svg className="pv-links pv-wire" aria-hidden="true"><line {...wire} /></svg>}
             {ink && <svg className="pv-links pv-ink" style={lookVars({ id: "", kind: "desenho", look: looks.desenho })}><polyline points={ink.map((p) => p.join(",")).join(" ")} /></svg>}
           </div>
@@ -1035,34 +1364,49 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
               <button type="button" aria-pressed title="Concluir (Enter)" onClick={() => endCrop(true)}>Concluir</button>
             </div>
           )}
-          {sel && selRect && !cropping && !editing && !moving && tool === "selecionar" && (
-            <div className={twoRows ? "pv-bar two" : "pv-bar"} style={{ left: Math.max(8, Math.min(selRect.x * cam.k + cam.x, box.w - (textStart[sel.kind] ? 640 : 370))), top: barTop(selRect.y * cam.k + cam.y, (selRect.y + selRect.h) * cam.k + cam.y, twoRows ? 76 : 46, box.h) }} onPointerDown={(e) => e.stopPropagation()}>
+          {sel && selRect && linkable(sel) && !cropping && !editing && !moving && !marquee && !painter && tool === "selecionar" && (
+            <>
+              <button type="button" className="pv-plus" title="Novo cartão ligado a este" aria-label="Novo cartão ligado a este" onPointerDown={(e) => e.stopPropagation()} onClick={() => grow(sel, "filho")}
+                style={{ left: (sideOf(sel.id) > 0 ? selRect.x + selRect.w : selRect.x) * cam.k + cam.x + sideOf(sel.id) * 24, top: (selRect.y + selRect.h / 2) * cam.k + cam.y }}><Plus size={13} /></button>
+              {parentOf(sel.id) && (
+                <button type="button" className="pv-plus" title="Novo cartão abaixo, ligado à mesma origem" aria-label="Novo cartão abaixo, ligado à mesma origem" onPointerDown={(e) => e.stopPropagation()} onClick={() => grow(sel, "irmao")}
+                  style={{ left: (selRect.x + selRect.w / 2) * cam.k + cam.x, top: (selRect.y + selRect.h) * cam.k + cam.y + 24 }}><Plus size={13} /></button>
+              )}
+            </>
+          )}
+          {sel && selRect && barRect && !cropping && !editing && !moving && tool === "selecionar" && (
+            <div className={twoRows ? "pv-bar two" : "pv-bar"} style={{ left: Math.max(8, Math.min(barRect.x * cam.k + cam.x, box.w - (textStart[sel.kind] ? 660 : 370))), top: barTop(barRect.y * cam.k + cam.y, (barRect.y + barRect.h) * cam.k + cam.y + (linkable(sel) ? 24 : 0), twoRows ? 76 : 46, box.h) }} onPointerDown={(e) => e.stopPropagation()}>
               <div className="row">
               {sel.kind !== "icone" && sel.kind !== "desenho" && sel.look?.shape !== "seta" && <button type="button" title="Editar o texto (duplo clique)" onClick={() => setEditing(sel.id)}><PenLine size={14} />Editar</button>}
-              {sel.kind !== "titulo" && sel.kind !== "anotacao" && (
+              {sel.kind !== "titulo" && sel.kind !== "anotacao" && sel.kind !== "secao" && (
                 <button type="button" aria-pressed={!!sel.with} title="Aparece ao mesmo tempo que o cartão anterior" onClick={() => patchCard(sel.id, { with: !sel.with || undefined })}><Link2 size={14} />Junto</button>
               )}
               {!byHand(sel) && <button type="button" title="Pedir uma mudança neste cartão" aria-label="Pedir ao designer" onClick={() => setRight("designer")}><Sparkles size={14} /></button>}
               {sel.kind !== "titulo" && (
                 <span className="confirm-at">
                   <button type="button" title="Apagar (Del)" aria-label="Apagar" aria-expanded={asking} onClick={() => setAsking(!asking)}><Trash2 size={14} /></button>
-                  {asking && <ConfirmBox action="Apagar" onCancel={() => setAsking(false)} onConfirm={() => removeCard(sel.id)}>Apagar este cartão?</ConfirmBox>}
+                  {asking && <ConfirmBox action="Apagar" onCancel={() => setAsking(false)} onConfirm={() => removeCard(sel.id)}>{sel.kind === "secao" ? "Apagar a seção? Os cartões dela ficam." : "Apagar este cartão?"}</ConfirmBox>}
                 </span>
               )}
               </div>
-              {selOptions && <ToolOptions kind={selOptions} look={sel.look} onChange={(p) => patchCard(sel.id, { look: { ...sel.look, ...p } })} />}
+              {selOptions && <ToolOptions kind={selOptions} look={sel.look} onChange={(p) => patchCard(sel.id, { look: { ...sel.look, ...p } })} onTry={tryLook} />}
               {textStart[sel.kind] && (
                 <TextOptions
                   key={sel.id} card={sel} titled={!!(sel.head || words[sel.kind as keyof typeof words])} styleFont={deck.style.font}
-                  onChange={(p) => patchCard(sel.id, { look: { ...sel.look, ...p } })} onTexts={(p) => patchCard(sel.id, p)}
+                  onChange={(p) => patchCard(sel.id, { look: { ...sel.look, ...p } })} onTry={tryLook} onTexts={(p) => patchCard(sel.id, p)}
                   onCrop={() => startCrop(sel.id)} onCopy={() => setPainter(sel)}
                 />
               )}
             </div>
           )}
+          {group.length > 0 && asking && (
+            <span className="confirm-at pv-ask" style={{ left: Math.max(8, Math.min(askAt.x, box.w - 288)), top: Math.max(8, Math.min(askAt.y, box.h - 130)) }} onPointerDown={(e) => e.stopPropagation()}>
+              <ConfirmBox action="Apagar" onCancel={() => setAsking(false)} onConfirm={() => removeCards(group)}>{group.every(notTitle) ? `Apagar os ${group.length} selecionados?` : "Apagar os selecionados? O título do capítulo fica."}</ConfirmBox>
+            </span>
+          )}
           {edge && edgeAt && !editing && !moving && tool === "selecionar" && (
             <div className="pv-bar" style={{ left: Math.max(8, Math.min(((edgeAt.p[0] + edgeAt.q[0]) / 2) * cam.k + cam.x - 150, box.w - 380)), top: barTop(((edgeAt.p[1] + edgeAt.q[1]) / 2) * cam.k + cam.y - 12, ((edgeAt.p[1] + edgeAt.q[1]) / 2) * cam.k + cam.y, 46, box.h) }} onPointerDown={(e) => e.stopPropagation()}>
-              <ToolOptions kind="linha" look={edge.look} onChange={(p) => editChapter((x) => ({ ...x, links: [...(x.links ?? []).filter((l) => !samePair(l, edge)), { a: edge.a, b: edge.b, look: { ...edge.look, ...p } }] }))} />
+              <ToolOptions kind="linha" look={edge.look} onTry={tryLook} onChange={(p) => editChapter((x) => ({ ...x, links: [...(x.links ?? []).filter((l) => !samePair(l, edge)), { a: edge.a, b: edge.b, look: { ...edge.look, ...p } }] }))} />
               <span className="confirm-at">
                 <button type="button" title="Apagar (Del)" aria-label="Apagar a linha" aria-expanded={asking} onClick={() => setAsking(!asking)}><Trash2 size={14} /></button>
                 {asking && <ConfirmBox action="Apagar" onCancel={() => setAsking(false)} onConfirm={() => cutLine(edge)}>Apagar esta linha?</ConfirmBox>}
@@ -1110,15 +1454,21 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
         <input ref={files} type="file" accept={accept} hidden onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
-          if (f) void addFile(f);
+          if (f) void addFile(f, fileAt.current);
         }} />
 
         {library && (
           <LiveLibrary
-            tab={library} setTab={setLibrary} chapter={ch} onAdd={(c) => addCard(c)} onIcon={(name) => addCard({ id: newId(), kind: "icone", icon: name, w: 96, with: true })}
+            tab={library} setTab={setLibrary} onClose={() => setLibrary(null)} chapter={ch} onAdd={(c, spot) => {
+              const naming = c.kind === "secao"; // já abre para dar o nome
+              if (!spot) return naming && group.length ? wrap(group) : addCard(c, undefined, naming);
+              const p = toWorld(spot);
+              setManual((m) => m ?? cam);
+              addCard(c, { x: p.x - (widthOf(c) ?? 300) / 2, y: p.y - (c.kind === "icone" ? 48 : (c.h ?? 150) / 2) }, naming);
+            }}
             onLayout={(l) => {
               setManual(null);
-              commit((d) => ({ ...d, opts: { ...d.opts, variarLayout: true }, chapters: d.chapters.map((c) => (c.id === real.id ? { ...c, layout: l, cards: c.cards.map((k) => (byHand(k) ? k : { ...k, x: undefined, y: undefined })) } : c)) }));
+              commit((d) => ({ ...d, chapters: d.chapters.map((c) => (c.id !== real.id ? c : l === "secoes" ? intoSections(c, layout.rects, d.style.accent) : { ...c, layout: l, cards: unpin(c.cards) })) }));
             }}
           />
         )}
@@ -1126,7 +1476,6 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
           <LiveStyle
             deck={deck} used={used}
             onStyle={(s) => commit((d) => ({ ...d, style: s }))}
-            onOption={(k) => commit((d) => ({ ...d, opts: { ...d.opts, [k]: !d.opts[k] } }))}
             onBars={(b) => commit((d) => ({ ...d, bars: b }))}
             onVariation={async () => {
               const s = await styleVariation(deck);
@@ -1134,7 +1483,7 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
             }}
           />
         )}
-        {right === "fundo" && <LiveBackground current={rule} step={step} onApply={applyBg} onImport={importBg} onAsk={askBg} onClose={() => setRight(null)} />}
+        {right === "fundo" && <LiveBackground deck={deck} at={at} step={step} onGo={goTo} onApply={(r, where) => commit((d) => ({ ...d, bgs: placeBg(d.bgs, r, where) }))} onTry={setBgTry} onPatch={(p, where) => commit((d) => ({ ...d, bgs: patchBg(d.bgs, p, where) }))} onImport={importBg} onPaste={async (text) => ({ bg: "video", code: importShader(text), name: shaderName(text) })} onAsk={askBg} onClose={() => setRight(null)} />}
         {right === "designer" && (
           <LiveDesigner
             context={sel ? `Cartão da etapa ${groups.findIndex((g) => g.some((c) => c.id === sel.id)) + 1} · ${real.title}` : `Capítulo ${at + 1} · ${real.title}`}
@@ -1152,8 +1501,8 @@ function Studio({ deck, commit, undo, redo, canUndo, canRedo, onBack, onClose, s
 
         {!right && (
           <div className="ap-zoommap">
-            <ZoomPill zoom={Math.round(cam.k * 100)} min={cam.k <= 0.16} max={cam.k >= 2.5} content={!!bars} onOut={() => zoomAt(cam.k / 1.25)} onIn={() => zoomAt(cam.k * 1.25)} onFit={() => setManual(null)} order={order} onOrder={() => { localStorage.setItem(ORDER, order ? "0" : "1"); setOrder(!order); }} />
-            {!library && <Minimap rects={Object.values(layout.rects)} all={all} cam={cam} box={box} onGo={(x, y) => setManual({ k: cam.k, x: box.w / 2 - x * cam.k, y: box.h / 2 - y * cam.k })}
+            <ZoomPill zoom={Math.round(cam.k * 100)} min={cam.k <= 0.16} max={cam.k >= 2.5} content={!!bars} onOut={() => zoomAt(cam.k / 1.25)} onIn={() => zoomAt(cam.k * 1.25)} onFit={() => setManual(null)} order={order} onOrder={toggleOrder} />
+            {!library && <Minimap rects={real.cards.flatMap((c) => (c.kind !== "secao" && layout.rects[c.id]) || [])} all={all} cam={cam} box={box} onGo={(x, y) => setManual({ k: cam.k, x: box.w / 2 - x * cam.k, y: box.h / 2 - y * cam.k })}
               onDrag={(dx, dy) => setManual((m) => {
                 const c = leash(m ?? cam, all, box);
                 return { ...c, x: c.x - dx * c.k, y: c.y - dy * c.k };
@@ -1171,14 +1520,23 @@ const barTop = (top: number, bottom: number, h: number, box: number) => (top - h
 
 const camera = (c: Cam) => `translate(${c.x}px, ${c.y}px) scale(${c.k})`;
 
-/** Vale a regra mais específica: a etapa mais avançada já alcançada, depois o capítulo, depois tudo. */
-function ruleFor(rules: BgRule[], chapter: string, step: number): BgRule {
-  const here = rules.filter((r) => r.chapter === chapter);
-  const byStep = here.filter((r) => r.step !== undefined && r.step <= step).sort((a, b) => b.step! - a.step!)[0];
-  return byStep ?? here.find((r) => r.step === undefined) ?? rules.find((r) => !r.chapter) ?? { bg: "padrao" };
+/** Vídeo de fundo: parado, tocando, ou um trecho a cada etapa. */
+function VideoBg({ url, motion = "lento", beat }: { url: string; motion?: BgRule["motion"]; beat: number }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    const v = ref.current!;
+    if (motion === "lento") return void v.play().catch(() => {});
+    if (motion === "parado" || first.current) return v.pause();
+    void v.play().catch(() => {});
+    const t = setTimeout(() => v.pause(), 2500);
+    return () => clearTimeout(t);
+  }, [url, motion, beat]);
+  useEffect(() => { first.current = false; }, []);
+  return <video ref={ref} className="ap-bg full ap-imported" src={url} preload="auto" muted loop playsInline />;
 }
 
-function Backdrop({ rule }: { rule: BgRule }) {
+function Backdrop({ rule, beat, style }: { rule: BgRule; beat: number; style: Style }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     setUrl(null);
@@ -1188,8 +1546,10 @@ function Backdrop({ rule }: { rule: BgRule }) {
       on = false;
     };
   }, [rule.media]);
-  if (rule.code) return <ShaderBg key={rule.code} code={rule.code} />;
-  if (rule.media) return !url ? null : rule.mkind === "video" ? <video className="ap-bg full ap-imported" src={url} autoPlay muted loop playsInline /> : <img className="ap-bg full ap-imported" src={url} alt="" />;
+  if (rule.code) return <ShaderBg code={rule.code} motion={rule.motion} beat={beat} />;
+  if (rule.media) return !url ? null : rule.mkind === "video" ? <VideoBg url={url} motion={rule.motion} beat={beat} /> : <img className="ap-bg full ap-imported" src={url} alt="" />;
+  const own = shaderOf(rule, style);
+  if (own && hasWebgl()) return <ShaderBg code={own.code} motion={rule.motion} beat={beat} />;
   return rule.bg === "padrao" || rule.bg === "video" ? null : <Background id={rule.bg} full />;
 }
 

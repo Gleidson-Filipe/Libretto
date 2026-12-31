@@ -24,6 +24,8 @@ export async function saveDeck(deck: Deck, isNew: boolean) {
 export async function deleteDeck(deck: Deck) {
   await db.delete(DECKS, deck.id);
   const media = new Set([...deck.chapters.flatMap((c) => c.cards.map((k) => k.media)), ...deck.bgs.map((b) => b.media)]);
+  // Arquivo que está entre os fundos guardados continua servindo às outras.
+  for (const s of await listSavedBgs()) media.delete(s.media);
   for (const id of media) if (id) await db.delete(MEDIA, id);
 }
 
@@ -33,12 +35,26 @@ export function onDecksChanged(fn: () => void): () => void {
   return () => void watchers.delete(fn);
 }
 
+/* Fundos que o criador trouxe (shader, vídeo, imagem): ficam para qualquer apresentação. */
+
+export type SavedBg = { id: string; name: string; code?: string; media?: string; mkind?: "image" | "video"; fav?: boolean; at: number };
+const SHADERS = "shaders";
+export const listSavedBgs = () => db.list<SavedBg>(SHADERS);
+export const putSavedBg = (s: SavedBg) => db.put(SHADERS, s.id, s);
+export const dropSavedBg = (id: string) => db.delete(SHADERS, id);
+
 /* Imagens, GIFs e vídeos: um documento por arquivo, para não regravar tudo a cada ajuste. */
 
 export async function saveMedia(url: string): Promise<string> {
   const id = crypto.randomUUID();
   await db.put(MEDIA, id, { url });
   return id;
+}
+
+/** Cartão levado a outra apresentação: o arquivo vai junto, em cópia própria. */
+export async function copyMedia(id: string): Promise<string | undefined> {
+  const m = await db.get<{ url: string }>(MEDIA, id);
+  return m ? saveMedia(m.url) : undefined;
 }
 
 const cache = new Map<string, Promise<string | null>>();

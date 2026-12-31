@@ -1687,7 +1687,7 @@
   color: #2fbf71;
 }
 
-/* Estilo deste vídeo (j9LJB): 312, #22252B, r16 */
+/* Estilo da apresentação (j9LJB): 312, #22252B, r16 */
 .ap-style {
   right: 28px;
   width: 312px;
@@ -1758,47 +1758,6 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-}
-
-.ap-opt {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-}
-
-.ap-opt .t {
-  flex: 1;
-  font-size: 12px;
-  line-height: 1.3;
-  color: #c4c8d0;
-}
-
-.ap-switch {
-  display: flex;
-  width: 30px;
-  height: 18px;
-  padding: 2px;
-  flex-shrink: 0;
-  border-radius: 9px;
-  background: #3a3e47;
-  transition: background 0.2s;
-}
-
-.ap-switch i {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  transition: transform 0.2s;
-}
-
-.ap-switch.on {
-  background: #2fbf71;
-}
-
-.ap-switch.on i {
-  transform: translateX(12px);
 }
 
 .ap-themes {

@@ -1,12 +1,18 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, LibraryBig, Trash2 } from "lucide-react";
+import type { SavedBg } from "../../lib/presentations";
 import { Button } from "../../components/Button";
 import { ConfirmBox } from "../../components/ConfirmBox";
+import { useCarry, type Spot } from "./carry";
 import { Icon } from "./icons";
 import { Background } from "./canvases";
 import { LibraryIcon, libraryIcons } from "./cards";
-import { applyOptions, backgroundTabs, backgrounds, type BackgroundId } from "./data";
-import { barVars, newId, stepsOf, type BgRule, type Card, type Deck, type DeckChapter, type Layout, type Style } from "./deck";
+import { Sketch, type ReadyKind } from "./Sketch";
+import { shaderOf } from "./shaders";
+import { shaderShot, type Motion } from "./ShaderBg";
+import { BgShelf, useSavedBgs } from "./BgShelf";
+import { backgroundTabs, backgrounds, type BackgroundId } from "./data";
+import { barsOf, barVars, type Bars, newId, ruleFor, stepsOf, type BgRule, type Where, type Card, type Deck, type DeckChapter, type Layout, type Style } from "./deck";
 
 /** Painéis da apresentação de verdade: o desenho é o do pen; o conteúdo é o deste vídeo. */
 
@@ -17,59 +23,87 @@ const Close = ({ label, onClick }: { label: string; onClick: () => void }) => (
 /* ---------- Biblioteca ---------- */
 
 /** Desenhos do capítulo inteiro e cartões prontos para preencher. */
-const chapterLayouts: { id: Layout; icon: string; title: string }[] = [
-  { id: "mapa", icon: "share-2", title: "Mapa de nós" },
-  { id: "centro", icon: "circle-gauge", title: "Título no centro" },
-  { id: "fluxo", icon: "workflow", title: "Fluxo em linhas" },
-  { id: "zigue", icon: "spline", title: "Acima e abaixo" },
+const chapterLayouts: { id: Layout; title: string }[] = [
+  { id: "secoes", title: "Fluxo com seções" },
+  { id: "mapa", title: "Mapa de nós" },
+  { id: "centro", title: "Título no centro" },
+  { id: "fluxo", title: "Fluxo em linhas" },
+  { id: "zigue", title: "Acima e abaixo" },
 ];
-const readyCards: { icon: string; title: string; make: () => Card }[] = [
-  { icon: "history", title: "Linha do tempo", make: () => ({ id: newId(), kind: "linha", items: [{ a: "Antes", b: "o que aconteceu" }, { a: "Depois", b: "o que veio" }] }) },
-  { icon: "scale", title: "Comparação (antes × depois)", make: () => ({ id: newId(), kind: "comparacao", left: { label: "Antes", items: ["Como era"] }, right: { label: "Depois", items: ["Como ficou"] } }) },
-  { icon: "hash", title: "Número gigante", make: () => ({ id: newId(), kind: "numero", value: "0", label: "o que ele mede" }) },
-  { icon: "list-checks", title: "Lista", make: () => ({ id: newId(), kind: "lista", head: "Lista", items: [{ a: "Primeiro item" }] }) },
-  { icon: "arrow-right", title: "Passo a passo", make: () => ({ id: newId(), kind: "passos", items: [{ a: "Primeiro passo", b: "detalhe" }] }) },
-  { icon: "quote", title: "Frase em destaque", make: () => ({ id: newId(), kind: "frase", text: "A frase" }) },
-  { icon: "smartphone", title: "Mensagem de celular", make: () => ({ id: newId(), kind: "mensagem", who: "Quem mandou", label: "agora", text: "A mensagem" }) },
+type Ready = { kind: ReadyKind; title: string; make: () => Omit<Card, "id" | "kind"> };
+const readyCards: Ready[] = [
+  { kind: "frase", title: "Frase em destaque", make: () => ({ text: "A frase" }) },
+  { kind: "numero", title: "Número gigante", make: () => ({ value: "0", label: "o que ele mede" }) },
+  { kind: "comparacao", title: "Comparação", make: () => ({ left: { label: "Antes", items: ["Como era"] }, right: { label: "Depois", items: ["Como ficou"] } }) },
+  { kind: "citacao", title: "Citação", make: () => ({ text: "O que a pessoa disse", who: "Quem disse" }) },
+  { kind: "lista", title: "Lista", make: () => ({ head: "Lista", items: [{ a: "Primeiro item" }] }) },
+  { kind: "passos", title: "Passo a passo", make: () => ({ items: [{ a: "Primeiro passo", b: "detalhe" }] }) },
+  { kind: "linha", title: "Linha do tempo", make: () => ({ items: [{ a: "Antes", b: "o que aconteceu" }, { a: "Depois", b: "o que veio" }] }) },
+  { kind: "mensagem", title: "Mensagem de celular", make: () => ({ who: "Quem mandou", label: "agora", text: "A mensagem" }) },
+  { kind: "secao", title: "Seção", make: () => ({ w: 700, h: 320, look: { color: "destaque" } }) },
+];
+const mockups: Ready[] = [
+  { kind: "janela", title: "Janela de site ou app", make: () => ({ head: "site.com", text: "O que aparece na tela" }) },
+  { kind: "celular", title: "Celular", make: () => ({ who: "Contato", items: [{ a: "A primeira mensagem" }, { a: "A resposta", b: "eu" }] }) },
+  { kind: "checkout", title: "Checkout", make: () => ({ head: "Sua compra", items: [{ a: "Produto", b: "0,00" }], label: "Total", value: "0,00", text: "Pagar" }) },
 ];
 
-export type LibTab = "templates" | "icones";
+export type LibTab = "templates" | "icones" | "mockups";
 
-export function LiveLibrary({ tab, setTab, chapter, onLayout, onAdd, onIcon }: {
-  tab: LibTab; setTab: (t: LibTab) => void; chapter: DeckChapter; onLayout: (l: Layout) => void; onAdd: (c: Card) => void; onIcon: (name: string) => void;
+export function LiveLibrary({ tab, setTab, chapter, onLayout, onAdd, onClose }: {
+  tab: LibTab; setTab: (t: LibTab) => void; chapter: DeckChapter; onLayout: (l: Layout) => void; /** `at` = onde foi solto; sem ele, foi um clique. */ onAdd: (c: Card, at?: Spot) => void; onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const plain = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const q = plain(query.trim());
-  const has = (t: string) => plain(t).includes(q);
-  const row = (key: string, icon: string, title: string, sub: string, on: boolean, act: () => void) => (
-    <button key={key} type="button" className={on ? "ap-tpl on" : "ap-tpl"} aria-pressed={on} onClick={act}>
-      <span className="mini"><Icon name={icon} size={16} /></span>
-      <span className="text"><span className="t">{title}</span><span className="s">{sub}</span></span>
+  const found = libraryIcons.filter(([, words]) => plain(words).includes(plain(query.trim())));
+  const carry = useCarry();
+  const tile = (what: Layout | ReadyKind, title: string, on: boolean | undefined, act: (at?: Spot) => void) => (
+    <button key={what} type="button" className={on ? "ap-bgitem on" : "ap-bgitem"} aria-pressed={on} title="Clique ou arraste para o canvas" {...carry(act)}>
+      <span className="thumb"><Sketch of={what} /></span>
+      <span className="cap"><span className="t">{title}</span></span>
     </button>
   );
+  const cards = (list: Ready[]) => <div className="pv-bgs two">{list.map((c) => tile(c.kind, c.title, undefined, (at) => onAdd({ id: newId(), kind: c.kind, ...c.make() }, at)))}</div>;
   return (
     <aside className="ap-panel ap-library" aria-label="Biblioteca">
-      <div className="ap-seg nv" role="tablist">
-        {([["templates", "Templates"], ["icones", "Ícones"]] as const).map(([id, label]) => (
+      <div className="ap-phead">
+        <LibraryBig size={15} />
+        <span className="t">Biblioteca</span>
+        <Close label="Fechar a Biblioteca" onClick={onClose} />
+      </div>
+      <div className="ap-seg warm" role="tablist">
+        {([["icones", "Ícones"], ["templates", "Templates"], ["mockups", "Mockups"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={id === tab} className={id === tab ? "on" : ""} onClick={() => (setTab(id), setQuery(""))}>{label}</button>
         ))}
       </div>
-      <label className="ap-search">
-        <Icon name="search" size={13} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "templates" ? "Buscar template" : "Buscar ícone"} aria-label="Buscar na biblioteca" />
-      </label>
-      {tab === "templates" ? (
-        <div className="ap-tpl-list">
-          {chapterLayouts.filter((l) => has(l.title)).map((l) => row(l.id, l.icon, l.title, l.id === chapter.layout ? "em uso neste capítulo" : "arruma o capítulo assim", l.id === chapter.layout, () => onLayout(l.id)))}
-          {readyCards.filter((c) => has(c.title)).map((c) => row(c.title, c.icon, c.title, "põe no canvas", false, () => onAdd(c.make())))}
-        </div>
+      <p className="lead">Clique ou arraste para o canvas.</p>
+      {tab === "mockups" ? cards(mockups) : tab === "templates" ? (
+        <>
+          <div className="ap-group">
+            <span className="label">Arrumar este capítulo</span>
+            <div className="pv-bgs two">{chapterLayouts.map((l) => tile(l.id, l.title, l.id === chapter.layout, () => onLayout(l.id)))}</div>
+          </div>
+          <div className="ap-group">
+            <span className="label">Pôr um cartão</span>
+            {cards(readyCards)}
+          </div>
+        </>
       ) : (
-        <div className="pv-iconlist">
-          {libraryIcons.filter(([, words]) => has(words)).map(([name, words]) => (
-            <button key={name} type="button" title={words} aria-label={words} onClick={() => onIcon(name)}><LibraryIcon name={name} size={20} /></button>
-          ))}
-        </div>
+        <>
+          <label className="ap-search">
+            <Icon name="search" size={13} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar ícone" aria-label="Buscar ícone" />
+          </label>
+          {found.length ? (
+            <div className="pv-iconlist">
+              {found.map(([name, words]) => (
+                <button key={name} type="button" title={words} aria-label={words} {...carry((at) => onAdd({ id: newId(), kind: "icone", icon: name, w: 96, with: true }, at))}><LibraryIcon name={name} size={20} /></button>
+              ))}
+            </div>
+          ) : (
+            <p className="pv-status" role="status">Nenhum ícone com “{query.trim()}”.</p>
+          )}
+        </>
       )}
     </aside>
   );
@@ -88,23 +122,17 @@ const readThemes = (): SavedTheme[] => {
 };
 const same = (a: Style, b: Style) => a.bg === b.bg && a.card === b.card && a.accent === b.accent && a.font === b.font;
 
-const optionLabels: { id: keyof Deck["opts"]; label: string }[] = [
-  { id: "naoRepetir", label: "Não repetir o estilo dos últimos 5 vídeos" },
-  { id: "variarLayout", label: "Variar o layout de cada capítulo" },
-  { id: "variarFontes", label: "Variar fontes" },
-];
-
-export function LiveStyle({ deck, used, onStyle, onOption, onBars, onVariation }: {
-  deck: Deck; /** Estilos dos últimos vídeos. */ used: Style[]; onStyle: (s: Style) => void; onOption: (id: keyof Deck["opts"]) => void; onBars: (b: Deck["bars"]) => void; onVariation: () => Promise<void>;
+export function LiveStyle({ deck, used, onStyle, onBars, onVariation }: {
+  deck: Deck; /** Estilos dos últimos vídeos. */ used: Style[]; onStyle: (s: Style) => void; onBars: (b: Bars) => void; onVariation: () => Promise<void>;
 }) {
   const [themes, setThemes] = useState(readThemes);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const saved = themes.some((t) => same(t, deck.style));
   return (
-    <aside className="ap-panel ap-style" aria-label="Estilo deste vídeo">
-      <h2>Estilo deste vídeo</h2>
-      <p className="lead">Cada vídeo sai com um visual próprio. O designer varia cores, fontes, cartões e layout.</p>
+    <aside className="ap-panel ap-style" aria-label="Estilo da apresentação">
+      <h2>Estilo da apresentação</h2>
+      <p className="lead">Cada apresentação sai com um visual próprio. O designer varia cores, fontes, cartões e layout.</p>
       <div className="ap-variations">
         {deck.styles.map((s) => {
           const on = s.id === deck.style.id || same(s, deck.style);
@@ -112,25 +140,19 @@ export function LiveStyle({ deck, used, onStyle, onOption, onBars, onVariation }
           return (
             <button key={s.id} type="button" className={["ap-variation", on && "on", !on && was && "used"].filter(Boolean).join(" ")} aria-pressed={on} onClick={() => onStyle(s)}>
               <span className="sample" style={{ background: s.bg }}><i style={{ background: s.card }} /><b style={{ background: s.accent }} /></span>
-              <span className="text"><span className="t">{s.name}</span><span className="s">{on ? "este vídeo" : was ? "usado há pouco" : s.font}</span></span>
+              <span className="text"><span className="t">{s.name}</span><span className="s">{on ? "esta apresentação" : was ? "usado há pouco" : s.font}</span></span>
             </button>
           );
         })}
       </div>
-      {optionLabels.map((o) => (
-        <button key={o.id} type="button" className="ap-opt" role="switch" aria-checked={deck.opts[o.id]} onClick={() => onOption(o.id)}>
-          <span className="t">{o.label}</span>
-          <span className={deck.opts[o.id] ? "ap-switch on" : "ap-switch"}><i /></span>
-        </button>
-      ))}
       <div className="ap-themes">
         <div className="head"><span>Barras nesta apresentação</span></div>
         <div className="ap-seg nv">
-          {([["ajustes", "Dos Ajustes"], ["app", "Tema do app"], ["conteudo", "Do conteúdo"]] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={deck.bars === id} className={deck.bars === id ? "on" : ""} onClick={() => onBars(id)}>{label}</button>
+          {([["app", "Tema do app"], ["conteudo", "Do conteúdo"]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={barsOf(deck) === id} className={barsOf(deck) === id ? "on" : ""} onClick={() => onBars(id)}>{label}</button>
           ))}
         </div>
-        {deck.bars === "conteudo" && !barVars(deck.style) && <p className="lead">Este fundo deixaria as barras ilegíveis, então elas seguem o tema do app.</p>}
+        {barsOf(deck) === "conteudo" && !barVars(deck.style) && <p className="lead">Este fundo deixaria as barras ilegíveis, então elas seguem o tema do app.</p>}
       </div>
       {themes.length > 0 && (
         <div className="ap-themes">
@@ -181,25 +203,71 @@ export function LiveStyle({ deck, used, onStyle, onOption, onBars, onVariation }
 
 /* ---------- Fundo ---------- */
 
-export function LiveBackground({ current, step, onApply, onImport, onAsk, onClose }: {
-  current: BgRule; step: number; onApply: (rule: Omit<BgRule, "chapter" | "step">, where: "tudo" | "capitulo" | "etapa") => void;
-  onImport: (f: File) => Promise<Omit<BgRule, "chapter" | "step">>; onAsk: (text: string) => Promise<Omit<BgRule, "chapter" | "step">>; onClose: () => void;
+const motions: { id: Motion; label: string }[] = [{ id: "parado", label: "Parado" }, { id: "lento", label: "Lento" }, { id: "etapas", label: "Segue os cartões" }];
+
+/** Miniatura: um quadro do próprio fundo. */
+function Shot({ id, tint, style }: { id: BackgroundId; tint?: boolean; style: Style }) {
+  const code = shaderOf({ bg: id, tint }, style)?.code;
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => code && setUrl(shaderShot(code)));
+    return () => clearTimeout(t);
+  }, [code]);
+  return url ? <img className="ap-bg ap-imported" src={url} alt="" /> : <Background id={id} />;
+}
+
+type Bg = Omit<BgRule, "chapter" | "step">;
+const bgOf = ({ name, code, media, mkind }: SavedBg): Bg => ({ bg: "video", name, code, media, mkind });
+export function LiveBackground({ deck, at, step, onGo, onApply, onTry, onPatch, onImport, onPaste, onAsk, onClose }: {
+  /** Fundo sob o mouse; nulo = nenhum. */ onTry: (r: BgRule | null) => void; /** Muda o fundo que está em uso, sem trocar onde ele vale. */ onPatch: (p: Pick<BgRule, "motion" | "tint">, where: Where) => void; deck: Deck; at: number; step: number; onGo: (ch: number, step: number) => void;
+  onApply: (rule: Bg, where: Where) => void;
+  onImport: (f: File) => Promise<Bg>; onPaste: (text: string) => Promise<Bg>; onAsk: (text: string) => Promise<Bg>; onClose: () => void;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<(typeof backgroundTabs)[number]>("Biblioteca");
-  const [where, setWhere] = useState<"tudo" | "capitulo" | "etapa">("tudo");
+  const here = deck.chapters[at].id;
+  const [choosing, setChoosing] = useState(false);
+  const [marked, setMarked] = useState<string[]>([]);
+  const picks = marked.filter((m) => deck.chapters.some((c) => c.id === m));
+  const where: Where = choosing ? picks : "tudo";
+  // O painel mostra o fundo do capítulo aberto; se ele não foi marcado, o do primeiro marcado.
+  const current = choosing && picks.length && !picks.includes(here) ? ruleFor(deck.bgs, picks[0]) : ruleFor(deck.bgs, here, step);
+  const style = deck.style;
+  const none = choosing && !picks.length;
+  const shelf = useSavedBgs(deck);
   const [ask, setAsk] = useState("");
+  const [paste, setPaste] = useState("");
   const [status, setStatus] = useState("");
-  async function bring(make: () => Promise<Omit<BgRule, "chapter" | "step">>, wait: string) {
+  async function bring(make: () => Promise<Bg>, wait: string) {
     setStatus(wait);
     try {
-      onApply(await make(), where);
+      const made = await make();
+      onApply({ ...made, motion: current.motion }, where);
+      shelf.add({ ...made, name: made.name ?? "Sem nome" });
+      setTab("Biblioteca");
       setStatus("");
+      return true;
     } catch (e) {
       setStatus(e instanceof Error ? e.message : String(e));
     }
   }
   const busy = status.endsWith("…");
+  const over = useRef("");
+  const leave = useRef(onTry);
+  leave.current = onTry;
+  useEffect(() => () => {
+    over.current = "";
+    leave.current(null);
+  }, [tab]);
+  // Só com o mouse em movimento: a lista que aparece debaixo do ponteiro parado (depois de importar) não abre prévia.
+  const look = (key: string, r: BgRule | null) => {
+    if (over.current === key) return;
+    over.current = key;
+    onTry(r);
+  };
+  const motion = current.motion ?? "lento";
+  const moves = current.mkind ? current.mkind === "video" : current.bg !== "padrao";
+  const library = current.bg !== "padrao" && current.bg !== "video";
   const list = backgrounds.filter((b) => b.id !== "video");
   return (
     <aside className="ap-panel ap-fundo" aria-label="Fundo">
@@ -211,53 +279,107 @@ export function LiveBackground({ current, step, onApply, onImport, onAsk, onClos
       <div className="ap-group">
         <span className="label">Aplicar em</span>
         <div className="ap-seg warm small">
-          {(["tudo", "capitulo", "etapa"] as const).map((id, i) => (
-            <button key={id} type="button" aria-pressed={id === where} className={id === where ? "on" : ""} onClick={() => setWhere(id)}>{id === "etapa" ? `Da etapa ${step}` : applyOptions[i]}</button>
+          {[false, true].map((some) => (
+            <button key={String(some)} type="button" aria-pressed={some === choosing} className={some === choosing ? "on" : ""} onClick={() => {
+              setChoosing(some);
+              if (some && !picks.length) setMarked([here]);
+            }}>{some ? "Escolher capítulos" : "Todos os capítulos"}</button>
           ))}
         </div>
+        {choosing && (
+          <div className="pv-picker" role="group" aria-label="Capítulos que recebem o fundo">
+            {deck.chapters.map((c, i) => {
+              const on = picks.includes(c.id);
+              return (
+                <button key={c.id} type="button" role="checkbox" aria-checked={on} className={on ? "on" : ""} title={c.title} onClick={() => {
+                  setMarked(on ? picks.filter((p) => p !== c.id) : [...picks, c.id]);
+                  if (!on && i !== at) onGo(i, 1);
+                }}>
+                  <span className="mark" aria-hidden="true">{on && <Check />}</span>
+                  <span className="t">{c.title}</span>
+                  {i === at && <span className="n">na tela</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {none && <span className="pv-status">Marque os capítulos que vão receber o fundo.</span>}
       </div>
       <div className="ap-seg warm" role="tablist">
         {backgroundTabs.map((t) => (
           <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? "on" : ""} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
+      {tab === "Biblioteca" && <BgShelf shelf={shelf} using={current} off={none} onTry={(s) => look(s?.id ?? "", s && { ...bgOf(s), motion: current.motion })} onUse={(s) => onApply({ ...bgOf(s), motion: current.motion }, where)} />}
       {tab === "Biblioteca" && (
-        <div className="pv-bgs">
+        <div className="ap-group">
+        {shelf.list.length > 0 && <span className="label">Do app</span>}
+        <div className="pv-bgs" onPointerLeave={() => look("", null)}>
           {list.map((b) => {
             const on = current.bg === b.id;
             return (
-              <button key={b.id} type="button" className={on ? "ap-bgitem on" : "ap-bgitem"} aria-pressed={on} onClick={() => onApply({ bg: b.id as BackgroundId }, where)}>
-                <span className="thumb">{b.id === "padrao" ? <span className="pv-bg-plain" /> : <Background id={b.id} />}</span>
+              <button key={b.id} type="button" disabled={none} className={on ? "ap-bgitem on" : "ap-bgitem"} aria-pressed={on} onPointerMove={() => look(b.id, { bg: b.id, motion: current.motion, tint: current.tint })} onClick={() => onApply({ bg: b.id, motion: current.motion, tint: current.tint }, where)}>
+                <span className="thumb">{b.id === "padrao" ? <span className="pv-bg-plain" /> : <Shot id={b.id} tint={current.tint} style={style} />}</span>
                 <span className="cap"><span className="t">{b.label}</span></span>
               </button>
             );
           })}
         </div>
+        </div>
       )}
       {tab === "Importar" && (
         <>
-          <input ref={file} type="file" accept=".glsl,.frag,video/*,image/*" hidden onChange={(e) => {
+          <input ref={file} type="file" accept=".glsl,.frag,.tsx,.jsx,.ts,.js,.txt,video/*,image/*" hidden onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
             if (f) void bring(() => onImport(f), "Importando…");
           }} />
-          <button type="button" className="ap-import" disabled={busy} onClick={() => file.current?.click()}>
+          <button type="button" className="ap-import" disabled={busy || none} onClick={() => file.current?.click()}>
             <Icon name="upload" size={14} />
-            {current.name ? `Em uso: ${current.name}` : "Importar shader (.glsl), vídeo ou imagem"}
+            Escolher arquivo: shader, vídeo ou imagem
           </button>
+          <form className="pv-code" onSubmit={(e) => {
+            e.preventDefault();
+            if (paste.trim() && !busy && !none) void bring(() => onPaste(paste), "Abrindo o shader…").then((went) => went && setPaste(""));
+          }}>
+            <label className="label" htmlFor="pv-code">Ou cole o código do shader</label>
+            <textarea id="pv-code" value={paste} onChange={(e) => setPaste(e.target.value)} spellCheck={false} placeholder="De um .glsl, do Shadertoy ou o componente inteiro, como os do 21st.dev" />
+            <Button size="head" type="submit" disabled={!paste.trim() || busy || none}>Usar este shader</Button>
+          </form>
         </>
       )}
       {tab === "Pedir ao designer" && (
         <form className="ap-ask warm" onSubmit={(e) => {
           e.preventDefault();
-          if (ask.trim() && !busy) void bring(() => onAsk(ask.trim()), "Desenhando o fundo…");
+          if (ask.trim() && !busy && !none) void bring(() => onAsk(ask.trim()), "Desenhando o fundo…");
         }}>
           <Icon name="sparkles" size={13} />
           <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Ex.: ASCII que se desfaz devagar" aria-label="Pedir um fundo ao designer" />
-          <button type="submit" aria-label="Pedir" disabled={!ask.trim() || busy}><Icon name="arrow-up" size={13} /></button>
+          <button type="submit" aria-label="Pedir" disabled={!ask.trim() || busy || none}><Icon name="arrow-up" size={13} /></button>
         </form>
       )}
       {status && <p className="pv-status" role="status">{status}</p>}
+      {tab === "Biblioteca" && library && (
+        <div className="ap-group">
+          <span className="label">Cores</span>
+          <div className="ap-seg warm small">
+            {([[undefined, "Do fundo"], [true, "Da apresentação"]] as const).map(([tint, label]) => (
+              <button key={label} type="button" aria-pressed={current.tint === tint} className={current.tint === tint ? "on" : ""} onClick={() => onPatch({ tint }, where)}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {tab === "Biblioteca" && moves && (
+        <div className="ap-group">
+          <span className="label">Movimento</span>
+          <div className="ap-seg warm small">
+            {motions.map((m) => (
+              <button key={m.id} type="button" aria-pressed={m.id === motion} className={m.id === motion ? "on" : ""} onClick={() => onPatch({ motion: m.id }, where)}>{m.id === "lento" && current.mkind ? "Tocando" : m.label}</button>
+            ))}
+          </div>
+          {motion === "etapas" && <span className="pv-status">Anda um trecho a cada cartão que aparece e para até o próximo.</span>}
+        </div>
+      )}
     </aside>
   );
 }

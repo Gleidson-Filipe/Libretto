@@ -737,17 +737,8 @@
 }
 .choice-sep { flex-shrink: 0; height: 1px; margin: 4px 6px; background: var(--menu-line); }
 
-/* Rolagem do menu: trilho invisível e polegar fino no tom do texto, sem setas do Windows */
-.choice-menu { scrollbar-width: thin; scrollbar-color: var(--menu-line) transparent; }
-.choice-menu::-webkit-scrollbar { width: 10px; }
-.choice-menu::-webkit-scrollbar-track { background: transparent; }
-.choice-menu::-webkit-scrollbar-button { display: none; height: 0; }
-.choice-menu::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: 10px;
-  background: var(--menu-line) padding-box;
-}
-.choice-menu::-webkit-scrollbar-thumb:hover { background: var(--text-3) padding-box; }
+/* A rolagem é a do app (base.css), no tom do menu */
+.choice-menu { --scroll: var(--menu-line); }
 
 /* Pen: "Vazio / …" (linha 8 · Estados) */
 .empty-state {

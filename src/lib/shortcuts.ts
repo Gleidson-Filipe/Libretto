@@ -30,6 +30,9 @@ function combosFor(id: string): Combo[] {
   return shortcutGroups.flatMap((g) => g.items).find((i) => i.id === id)?.combos ?? [];
 }
 
+/** A combinação em vigor, escrita para um menu ("Ctrl+D"); `index` escolhe a do "ou". */
+export const comboText = (id: string, index = 0) => combosFor(id)[index]?.join("+");
+
 /**
  * Índice da combinação do atalho `id` que o evento aperta (0 = primeira, 1 = a do "ou"), ou -1.
  * "1–3" casa com 1, 2 ou 3 e devolve o número em `digit`.

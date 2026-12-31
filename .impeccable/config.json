@@ -17,6 +17,12 @@
         ],
         "createdAt": "2026-12-13T21:26:11.100Z",
         "reason": "Claude: barra de progresso indeterminada da janela de abertura, pedida pelo usuário como loading; sem conteúdo rolando"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "geist mono variable",
+        "createdAt": "2026-12-31T05:42:17.636Z",
+        "reason": "CLAUDE.md (Visual): Geist Mono e a fonte dos numeros do app; Variable e o nome do pacote instalado"
       }
     ]
   }

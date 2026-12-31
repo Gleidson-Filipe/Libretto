@@ -5,11 +5,12 @@ import type { Topic } from "../guide/data";
 import type { ResearchDoc } from "../research/api";
 import type { Block } from "../script/data";
 import type { BackgroundId } from "./data";
-import { forms, isForm, type FormId } from "./shapes";
+import type { Motion } from "./ShaderBg";
+import { dashOf, forms, isForm, type DashId, type FormId } from "./shapes";
 
 export type CardKind =
   | "titulo" | "numero" | "frase" | "solto" | "citacao" | "texto" | "comparacao" | "linha" | "lista" | "passos" | "mensagem"
-  | "cena" | "imagem" | "video" | "icone" | "forma" | "desenho" | "anotacao";
+  | "cena" | "imagem" | "video" | "janela" | "celular" | "checkout" | "icone" | "forma" | "desenho" | "anotacao" | "secao";
 
 /** Formas de uma cena: só atributos conhecidos, nunca marcação vinda da IA. */
 export type SceneShape = {
@@ -29,7 +30,7 @@ export type Format = { size?: number; font?: string; bold?: boolean; italic?: bo
 
 /** Os campos de `Format` valem para o texto; o título do cartão tem os seus. */
 export type Look = Format & {
-  title?: Format; /** Borda em volta do cartão; sem `size`, não há. */ border?: { size?: number; color?: string; dash?: boolean }; /** Raio dos cantos. */ corner?: number; /** Sem sombra. */ flat?: boolean; color?: string; fill?: boolean; /** Desenho da ferramenta Forma, ou o formato de um cartão. */ shape?: "ret" | "elipse" | "seta" | FormId; /** Seta: para onde aponta em x e y. */ dir?: [1 | -1, 1 | -1];
+  title?: Format; /** Borda em volta do cartão; sem `size`, não há. */ border?: { size?: number; color?: string; dash?: boolean | DashId }; /** Raio dos cantos. */ corner?: number; /** Sem sombra. */ flat?: boolean; color?: string; /** Fundo do texto solto, onde `color` é a letra; "cartao" = a cor de cartão do estilo; sem valor, não há. */ back?: string; fill?: boolean; /** Desenho da ferramenta Forma, ou o formato de um cartão. */ shape?: "ret" | "elipse" | "seta" | FormId; /** Seta: para onde aponta em x e y. */ dir?: [1 | -1, 1 | -1];
   dash?: boolean; /** Linha: sem valor, curva. */ route?: "reta" | "degraus"; arrow?: boolean; sound?: boolean; once?: boolean; crop?: Crop;
 };
 
@@ -63,9 +64,12 @@ export type Card = {
   y?: number;
   w?: number;
   h?: number;
+  /** Na frente (maior) ou atrás (menor) dos outros; não mexe na ordem em que aparecem. */
+  z?: number;
 };
 
-export type Layout = "mapa" | "centro" | "fluxo" | "zigue";
+/** "secoes" agrupa os cartões em áreas (ver `intoSections`); só o criador escolhe, por isso fica fora de `layouts`. */
+export type Layout = "mapa" | "centro" | "fluxo" | "zigue" | "secoes";
 export const layouts: Layout[] = ["mapa", "centro", "fluxo", "zigue"];
 
 export type DeckChapter = { id: string; title: string; layout: Layout; cards: Card[]; links?: Edge[]; /** Ligações que o desenho faria e o criador tirou com o Conector. */ cut?: Edge[] };
@@ -73,7 +77,11 @@ export type DeckChapter = { id: string; title: string; layout: Layout; cards: Ca
 export type Style = { id: string; name: string; bg: string; card: string; ink: string; accent: string; font: string };
 
 /** Onde um fundo vale: tudo, um capítulo, ou um capítulo a partir de uma etapa. */
-export type BgRule = { bg: BackgroundId; chapter?: string; step?: number; media?: string; mkind?: "image" | "video"; code?: string; name?: string };
+export type Bars = "app" | "conteudo";
+export const barsOf = (d: Pick<Deck, "bars">): Bars => (d.bars !== "ajustes" ? d.bars : localStorage.getItem("libretto.presentationBars") === "conteudo" ? "conteudo" : "app");
+export type BgRule = { bg: BackgroundId; chapter?: string; step?: number; media?: string; mkind?: "image" | "video"; code?: string; name?: string; /** Sem nada = lento. */ motion?: Motion; /** Fundo da biblioteca nas cores da apresentação. */ tint?: boolean; };
+/** Onde o criador quer pôr o fundo: em tudo ou nos capítulos marcados. */
+export type Where = "tudo" | string[];
 
 export type Origin = { kind: "topicos" | "roteiro"; projectId: string };
 
@@ -86,8 +94,8 @@ export type Deck = {
   chapters: DeckChapter[];
   style: Style;
   styles: Style[];
-  opts: { naoRepetir: boolean; variarLayout: boolean; variarFontes: boolean };
-  bars: "ajustes" | "app" | "conteudo";
+  /** "ajustes" = ainda não escolhido aqui: vale o de Ajustes › Aparência. */
+  bars: "ajustes" | Bars;
   bgs: BgRule[];
   /** Ideias de cena do designer. */
   ideas: string[];
@@ -173,7 +181,7 @@ export function contrast(a: string, b: string) {
   return (l1 + 0.05) / (l2 + 0.05);
 }
 /** A mais legível das duas pontas sobre `bg`. */
-const readable = (bg: string) => (contrast(bg, "#f5f4f0") > contrast(bg, "#16181a") ? "#f5f4f0" : "#16181a");
+export const readable = (bg: string) => (contrast(bg, "#f5f4f0") > contrast(bg, "#16181a") ? "#f5f4f0" : "#16181a");
 /** Leva `c` na direção do legível até alcançar o contraste. */
 function push(c: string, bg: string, min: number) {
   const end = readable(bg);
@@ -209,7 +217,12 @@ export function toStyle(raw: unknown): Style | null {
   };
 }
 
-export function styleVars(s: Style, useFont: boolean): CSSProperties {
+/** Letra solta e linhas legíveis sobre um fundo da biblioteca. */
+export function overBg(s: Style, tone: string): CSSProperties {
+  const v = styleVars({ ...s, bg: tone }) as Record<string, string>;
+  return { "--c-loose": v["--c-loose"], "--c-loose-2": v["--c-loose-2"], "--c-line": v["--c-line"] } as CSSProperties;
+}
+export function styleVars(s: Style): CSSProperties {
   const loose = push(s.card, s.bg, 7);
   return {
     "--c-bg": s.bg,
@@ -228,7 +241,7 @@ export function styleVars(s: Style, useFont: boolean): CSSProperties {
     "--c-accent": s.accent,
     "--c-accent-ink": push(s.accent, s.card, 3),
     "--c-on-accent": readable(s.accent),
-    "--c-font": useFont && s.font !== "Geist" ? `"${s.font}", var(--font-ui)` : "var(--font-ui)",
+    "--c-font": s.font !== "Geist" ? `"${s.font}", var(--font-ui)` : "var(--font-ui)",
   } as CSSProperties;
 }
 
@@ -254,23 +267,23 @@ export function paint(id: string | undefined): { css: string; on: string } | und
 
 /** Tamanho (px no canvas; a borracha, na tela): onde começa e até onde vai. */
 export const sizes = {
-  forma: { start: 3, min: 1, max: 40 },
+  forma: { start: 3, min: 1, max: 40 }, secao: { start: 2, min: 1, max: 20 },
   desenho: { start: 4, min: 1, max: 60 }, linha: { start: 2, min: 1, max: 20 }, borracha: { start: 24, min: 6, max: 120 },
 };
 
 /** Cartões com letra ajustável: tamanho da parte principal do texto; o resto do cartão acompanha na proporção. */
 export const textStart: Partial<Record<CardKind, number>> = {
-  titulo: 30, numero: 64, citacao: 17, texto: 16, comparacao: 15, linha: 15, lista: 15, passos: 16, mensagem: 16, frase: 27, solto: 44, imagem: 16, video: 16,
+  titulo: 30, numero: 64, citacao: 17, texto: 16, comparacao: 15, linha: 15, lista: 15, passos: 16, mensagem: 16, frase: 27, solto: 44, imagem: 16, video: 16, janela: 18, celular: 15, checkout: 15,
 };
 export const titleStart = (k: CardKind) => (k === "imagem" || k === "video" ? 20 : 13);
 /** Raio dos cantos de cada cartão, antes de mexer. */
-export const cornerStart = (k: CardKind) => (k === "mensagem" ? 22 : 16);
+export const cornerStart = (k: CardKind) => (k === "celular" ? 34 : k === "mensagem" ? 22 : 16);
 /** Texto que já nasce em negrito. */
 export const boldText = (k: CardKind) => ["titulo", "numero", "frase", "solto"].includes(k);
 
 /** Visual de um cartão aplicado em outro; tamanhos só entre cartões do mesmo tipo, e o que é de cada um (recorte, som) fica. */
 export function copyLook(from: Card, to: Card): Look {
-  const { size, font, bold, italic, under, strike, ink, title, color, border, corner, flat, align, shape } = from.look ?? {};
+  const { size, font, bold, italic, under, strike, ink, title, color, back, border, corner, flat, align, shape } = from.look ?? {};
   const alike = from.kind === to.kind;
   const { size: headSize, ...head } = title ?? {};
   // No texto solto, `color` é a cor da letra; nos outros, a do cartão.
@@ -279,7 +292,9 @@ export function copyLook(from: Card, to: Card): Look {
     ...to.look, shape: canShape(to.kind) ? shape : to.look?.shape, border, corner, flat, align, font, italic, under, strike, bold,
     size: alike ? size : to.look?.size,
     title: { ...head, size: alike ? headSize : to.look?.title?.size },
-    ...(loose(from) === loose(to) ? { color, ink } : loose(from) ? { ink: color === "texto" ? undefined : color } : { color: ink }),
+    ...(loose(from) === loose(to) ? { color, ink, back } : loose(from)
+      ? { ink: color === "texto" ? undefined : color, ...(back ? { color: back === "cartao" ? undefined : back } : {}) }
+      : { color: ink, back: color === "nenhum" ? undefined : (color ?? "cartao") }),
   };
 }
 
@@ -289,19 +304,25 @@ export function lookClass(c: Card): string {
     f.bold !== undefined && f.bold !== wasBold && (f.bold ? "bold" : "light"), f.italic && "italic", f.under && "under", f.strike && "strike", f.ink && "ink", f.font && "font", f.align && "align",
   ].filter(Boolean).map((x) => p + x) : [];
   const bare = c.kind !== "solto" && c.look?.color === "nenhum" ? ["bare"] : [];
-  return [...bare, ...(c.kind !== "forma" && formOf(c) ? ["shaped"] : []), ...(c.look?.border?.size ? ["bordered"] : []), ...(c.look?.corner !== undefined ? ["cornered"] : []), ...(c.look?.flat ? ["flat"] : []), ...one("b-", c.look, boldText(c.kind)), ...one("h-", c.look?.title, true)].join(" ");
+  return [...bare, ...(c.kind !== "forma" && formOf(c) ? ["shaped"] : []), ...(c.look?.border?.size ? ["bordered"] : []), ...(backOf(c) ? ["backed"] : []), ...(c.look?.corner !== undefined ? ["cornered"] : []), ...(c.look?.flat ? ["flat"] : []), ...one("b-", c.look, boldText(c.kind)), ...one("h-", c.look?.title, true)].join(" ");
 }
+
+/** Fundo do texto solto, com a cor de letra que se lê em cima dele. */
+export const backOf = (c: Card) => (c.kind !== "solto" || !c.look?.back ? undefined : c.look.back === "cartao" ? { css: "var(--c-card)", on: "var(--c-ink)" } : paint(c.look.back));
 
 /** O ajuste do item vira variável de CSS no próprio cartão. */
 export function lookVars(c: Card): CSSProperties {
   const l = c.look;
   if (!l) return {};
   const color = paint(l.color);
+  const back = backOf(c);
+  const edge = dashOf(l.border?.dash); // tracejada, quem desenha é o CardShape; aqui fica só o espaço dela
   return {
+    ...(back ? { "--l-back": back.css, ...(color ? {} : { "--l-color": back.on }) } : {}),
     ...(l.size ? { "--l-size": `${l.size}px` } : {}),
     ...(l.size && textStart[c.kind] ? { "--l-k": l.size / textStart[c.kind]! } : {}),
     ...(l.title?.size ? { "--h-size": `${l.title.size}px` } : {}),
-    ...(l.border?.size ? { "--bd": `${l.border.size}px ${l.border.dash ? "dashed" : "solid"} ${paint(l.border.color)?.css ?? "var(--c-accent)"}` } : {}),
+    ...(l.border?.size ? { "--bd": `${l.border.size}px ${edge === "dupla" ? "double" : "solid"} ${edge && edge !== "dupla" ? "transparent" : (paint(l.border.color)?.css ?? "var(--c-accent)")}` } : {}),
     ...(l.corner !== undefined ? { "--corner": `${l.corner}px` } : {}),
     ...(l.align ? { "--b-align": l.align } : {}),
     ...(l.title?.align ? { "--h-align": l.title.align } : {}),
@@ -335,7 +356,10 @@ export function barVars(s: Style): CSSProperties | null {
 }
 
 /** O que só o criador põe: o designer não apaga, e a troca de desenho não move. */
-export const byHand = (c: Card) => ["imagem", "video", "icone", "forma", "desenho", "anotacao"].includes(c.kind);
+/** Cartão de escrever que ficou sem nada escrito. */
+export const isBlank = (c: Card) => ["solto", "texto", "frase", "anotacao"].includes(c.kind) && !c.text && !c.head && !c.source;
+
+export const byHand = (c: Card) => ["imagem", "video", "janela", "celular", "checkout", "icone", "forma", "desenho", "anotacao", "secao"].includes(c.kind);
 
 /** Borracha: tira do risco o que está a menos de `rad` do trecho a→b (coordenadas do risco). Devolve null se não encostou. */
 export function rub(path: string, a: [number, number], b: [number, number], rad: number): string | null {
@@ -371,15 +395,38 @@ export function rub(path: string, a: [number, number], b: [number, number], rad:
 
 export const samePair = (l: Edge, m: Edge) => (l.a === m.a && l.b === m.b) || (l.a === m.b && l.b === m.a);
 
-/** Os cartões agrupados pelas etapas de revelação; anotação nunca é etapa. */
+/** Os cartões agrupados pelas etapas de revelação; anotação nunca é etapa, e a seção aparece com o primeiro cartão dela. */
 export function stepsOf(ch: DeckChapter): Card[][] {
   const groups: Card[][] = [];
   for (const c of ch.cards) {
-    if (c.kind === "anotacao") continue;
+    if (c.kind === "anotacao" || c.kind === "secao") continue;
     if (c.with && groups.length) groups[groups.length - 1].push(c);
     else groups.push([c]);
   }
   return groups;
+}
+
+/* ---------- Onde cada fundo vale ---------- */
+
+/** Vale o mais específico: a etapa mais avançada já alcançada (só apresentações antigas), o capítulo, tudo. */
+export function ruleFor(rules: BgRule[], chapter: string, step = 1): BgRule {
+  const here = rules.filter((r) => r.chapter === chapter);
+  const byStep = here.filter((r) => r.step !== undefined && r.step <= step).sort((a, b) => b.step! - a.step!)[0];
+  return byStep ?? here.find((r) => r.step === undefined) ?? rules.find((r) => !r.chapter) ?? { bg: "padrao" };
+}
+
+export function placeBg(rules: BgRule[], rule: BgRule, where: Where): BgRule[] {
+  const { chapter: _c, step: _s, ...bg } = rule;
+  if (where === "tudo") return [bg];
+  return [...rules.filter((r) => !r.chapter || !where.includes(r.chapter)), ...where.map((chapter) => ({ ...bg, chapter }))];
+}
+
+/** Cores e movimento dos fundos que já estão naquele lugar, sem trocar um pelo outro. */
+export function patchBg(rules: BgRule[], patch: Pick<BgRule, "motion" | "tint">, where: Where): BgRule[] {
+  if (where === "tudo") return rules.map((r) => ({ ...r, ...patch }));
+  const own = where.filter((id) => rules.some((r) => r.chapter === id));
+  const kept = rules.map((r) => (r.chapter && own.includes(r.chapter) ? { ...r, ...patch } : r));
+  return where.filter((id) => !own.includes(id)).reduce((all, id) => placeBg(all, { ...ruleFor(all, id), ...patch }, [id]), kept);
 }
 
 export const sceneSteps = (group: Card[] | undefined) => group?.find((c) => c.scene)?.scene?.steps.length ?? 0;
@@ -392,7 +439,7 @@ export type Edge = { a: string; b: string; look?: Look };
 
 const widths: Partial<Record<CardKind, number>> = {
   titulo: 340, numero: 330, frase: 420, solto: 440, citacao: 360, texto: 330, comparacao: 500, linha: 560, lista: 380, passos: 380,
-  mensagem: 310, cena: 680, imagem: 420, video: 520, icone: 96, forma: 240, anotacao: 200,
+  mensagem: 310, cena: 680, imagem: 420, video: 520, janela: 480, celular: 250, checkout: 340, icone: 96, forma: 240, anotacao: 200, secao: 700,
 };
 /** Cartões que aceitam formato; os de colunas, imagem e vídeo precisam da largura toda. */
 const shapeable: CardKind[] = ["titulo", "numero", "frase", "solto", "citacao", "texto", "lista", "passos", "mensagem"];
@@ -405,8 +452,8 @@ export const widthOf = (c: Card) => {
   return c.w ?? (form && w ? Math.round(w * Math.min(1.5, 100 / (100 - forms[form].inner[1] - forms[form].inner[3]))) : w);
 };
 
-const GAP_X = 96;
-const GAP_Y = 52;
+export const GAP_X = 96;
+export const GAP_Y = 52;
 
 /**
  * Posição de cada cartão. O que tem lugar fixo (arrastado) fica onde está; o resto é disposto pelo
@@ -422,7 +469,7 @@ export function place(ch: DeckChapter, sizes: Record<string, Size>): { rects: Re
   const free = ch.cards.filter((c) => c.x === undefined);
   for (const c of ch.cards) if (c.x !== undefined) put(c, c.x, c.y ?? 0);
 
-  // O que foi posto à mão (imagem, forma…) não conta: ele fica onde está mesmo quando o desenho muda.
+  // Imagem, forma e afins não contam: podem ter lugar fixo sem prender o resto.
   const pinned = ch.cards.some((c) => c.x !== undefined && !byHand(c));
   if (free.length && pinned) {
     // Cartão novo num capítulo já arrumado: entra numa coluna à direita do que existe.
@@ -488,6 +535,21 @@ export function place(ch: DeckChapter, sizes: Record<string, Size>): { rects: Re
     for (const n of notes) ny += put(n, nx, ny).h + 16;
   }
 
+  // Seções: tracejado entre os cartões da mesma área e de uma área para a outra.
+  const areas = ch.layout === "secoes" ? ch.cards.filter((c) => c.kind === "secao" && rects[c.id]) : [];
+  const auto = (a: string, b: string, look?: Look) => {
+    const e = { a, b, ...(look && { look }) };
+    if (![...edges, ...(ch.cut ?? [])].some((l) => samePair(l, e))) edges.push(e);
+  };
+  if (areas.length) {
+    const areaOf = (c: Card) => areas.find((s) => within(rects[s.id], rects[c.id]));
+    const dash = { dash: true };
+    linked.slice(1).forEach((c, i) => areaOf(c) && areaOf(c) === areaOf(linked[i]) && auto(linked[i].id, c.id, dash));
+    if (linked[0] && !areaOf(linked[0])) auto(linked[0].id, areas[0].id, dash);
+    areas.slice(1).forEach((s, i) => auto(areas[i].id, s.id, dash));
+    return { rects, edges: edges.filter((e) => rects[e.a] && rects[e.b]) };
+  }
+
   // Ligações: no mapa e no centro, do título aos vizinhos; nos outros, na ordem das etapas.
   const [head, ...others] = linked;
   others.forEach((c, i) => {
@@ -498,8 +560,7 @@ export function place(ch: DeckChapter, sizes: Record<string, Size>): { rects: Re
       const per = Math.ceil(others.length / cols);
       from = i < per ? head : others[i - per];
     }
-    const auto = { a: from.id, b: c.id };
-    if (![...edges, ...(ch.cut ?? [])].some((e) => samePair(e, auto))) edges.push(auto);
+    auto(from.id, c.id);
   });
   return { rects, edges: edges.filter((e) => rects[e.a] && rects[e.b]) };
 }
@@ -512,7 +573,72 @@ export function bounds(list: Rect[]): Rect {
 }
 
 /** Recebe linha sem ser pelo Conector. */
-export const linkable = (c: Card) => !["anotacao", "forma", "desenho", "icone"].includes(c.kind);
+export const linkable = (c: Card) => !["anotacao", "forma", "desenho", "icone", "secao"].includes(c.kind);
+
+/** Para o desenho do capítulo arrumar tudo de novo. Enfeite solto (ícone, forma, risco, anotação) fica onde o criador pôs; as seções saem, porque os cartões deixam de estar nelas. */
+export const unpin = (cards: Card[]): Card[] => cards.filter((c) => c.kind !== "secao").map((c) => (linkable(c) ? { ...c, x: undefined, y: undefined } : c));
+
+/* ---------- Seções: áreas tracejadas com nome e valor ---------- */
+
+const PAD = 32, TOP = 68;
+/** O cartão está na área quando o centro dele está. */
+export const within = (s: Rect, r: Rect | undefined) => !!r && r.x + r.w / 2 > s.x && r.x + r.w / 2 < s.x + s.w && r.y + r.h / 2 > s.y && r.y + r.h / 2 < s.y + s.h;
+/** A área que envolve estes cartões, com lugar para o nome. */
+export const around = (r: Rect): Rect => ({ x: r.x - PAD, y: r.y - TOP, w: r.w + PAD * 2, h: r.h + TOP + PAD });
+
+const hue = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [hi, lo] = [Math.max(r, g, b), Math.min(r, g, b)];
+  const d = hi - lo || 1;
+  return ((hi === r ? (g - b) / d : hi === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360;
+};
+/** Uma cor por seção: a de destaque e, depois, as que não se confundem com ela. */
+export function sectionColor(i: number, accent: string): string {
+  const far = ["#a37bf0", "#5b8bd9", "#2fbf71", "#f2b233", "#e5709b"].filter((c) => Math.abs(((hue(c) - hue(accent) + 540) % 360) - 180) > 30);
+  const list = ["destaque", ...far];
+  return list[i % list.length];
+}
+
+/** Template "Fluxo com seções": reparte os cartões, na ordem, em áreas empilhadas, na divisão que melhor enche a tela. */
+export function intoSections(ch: DeckChapter, rects: Record<string, Rect>, accent: string): DeckChapter {
+  const old = ch.cards.filter((c) => c.kind === "secao");
+  const title = ch.cards.find((c) => c.kind === "titulo");
+  const cards = ch.cards.filter((c) => c !== title && linkable(c) && rects[c.id]);
+  const split = (n: number) => {
+    const rows: Card[][] = [];
+    for (let i = 0, left = n; left; left--) rows.push(cards.slice(i, (i += Math.ceil((cards.length - i) / left))));
+    const wide = (row: Card[]) => row.reduce((sum, c) => sum + rects[c.id].w, 0) + GAP_X * (row.length - 1);
+    const tall = (row: Card[]) => Math.max(180, ...row.map((c) => rects[c.id].h));
+    const w = Math.max(640, ...rows.map(wide)) + PAD * 2;
+    const h = rows.reduce((sum, r) => sum + tall(r) + TOP + PAD + GAP_Y, 0) + (title ? rects[title.id].h : 0);
+    return { rows, wide, tall, w, k: Math.min(16 / w, 9 / h) };
+  };
+  // Uma seção sozinha não separa nada: com três cartões ou mais, são ao menos duas.
+  const least = cards.length > 2 ? 2 : 1;
+  const best = Array.from({ length: Math.max(1, Math.ceil(cards.length / 2) - least + 1) }, (_, i) => split(least + i)).reduce((a, b) => (b.k > a.k ? b : a));
+  const at: Record<string, { x: number; y: number }> = {};
+  let y = 0;
+  if (title) {
+    at[title.id] = { x: Math.round((best.w - rects[title.id].w) / 2), y };
+    y += rects[title.id].h + GAP_Y;
+  }
+  const areas = best.rows.map((row, i): Card => {
+    const h = best.tall(row);
+    let x = (best.w - best.wide(row)) / 2;
+    for (const c of row) {
+      at[c.id] = { x: Math.round(x), y: Math.round(y + TOP + (h - rects[c.id].h) / 2) };
+      x += rects[c.id].w + GAP_X;
+    }
+    const area: Card = {
+      look: { color: sectionColor(i, accent) }, ...old[i], id: old[i]?.id ?? newId(), kind: "secao", free: true,
+      head: old[i]?.head ?? row.find((c) => c.head)?.head, value: old[i]?.value ?? row.find((c) => c.kind === "numero")?.value,
+      x: 0, y: Math.round(y), w: Math.round(best.w), h: Math.round(h + TOP + PAD),
+    };
+    y += area.h! + GAP_Y;
+    return area;
+  });
+  return { ...ch, layout: "secoes", cards: [...ch.cards.filter((c) => c.kind !== "secao").map((c) => (at[c.id] ? { ...c, ...at[c.id] } : c)), ...areas] };
+}
 
 /** Prende todos os cartões onde estão, antes da primeira mudança à mão no capítulo. */
 export const pin = (ch: DeckChapter, rects: Record<string, Rect>): DeckChapter => ({
@@ -532,6 +658,6 @@ export function newDeck(id: string, origin: Origin, source: Source, patch: Parti
   const now = Date.now();
   return {
     id, origin, source, title: source.title, chapters: blankChapters(source), style: fallbackStyle, styles: [fallbackStyle],
-    opts: { naoRepetir: true, variarLayout: true, variarFontes: true }, bars: "ajustes", bgs: [], ideas: [], createdAt: now, updatedAt: now, ...patch,
+    bars: "ajustes", bgs: [], ideas: [], createdAt: now, updatedAt: now, ...patch,
   };
 }

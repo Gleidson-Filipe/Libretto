@@ -205,3 +205,11 @@ export const research = {
     inTauri ? invoke("research_search", { query, sources, lang, custom, cloud }) : needsApp(),
   testConnector: (connector: Connector, query: string): Promise<Finding[]> =>
     inTauri ? invoke("connector_test", { connector, query }) : needsApp(),};
+
+/** Foto da tela, em pixels do monitor, para o conta-gotas. `x` e `y`: onde o canto da janela cai nela. */
+export type ScreenShot = { w: number; h: number; x: number; y: number; px: Uint8Array };
+export const screenShot = async (): Promise<ScreenShot> => {
+  const buf = await invoke<ArrayBuffer>("screen_shot");
+  const [w, h, x, y] = new Int32Array(buf, 0, 4);
+  return { w, h, x, y, px: new Uint8Array(buf, 16) };
+};

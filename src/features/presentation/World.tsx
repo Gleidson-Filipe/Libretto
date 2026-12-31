@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
 import { CardBody } from "./cards";
 import { CardShape } from "./CardShape";
-import { formOf, lookClass, lookVars, paint, samePair, place, stepsOf, widthOf, type Card, type Crop, type DeckChapter, type Rect, type Size, type Words } from "./deck";
+import { formOf, lookClass, within, lookVars, paint, samePair, place, stepsOf, widthOf, type Card, type Crop, type DeckChapter, type Rect, type Size, type Words } from "./deck";
 import { dents, forms } from "./shapes";
 
 /** Mede os cartões de verdade: a disposição usa o tamanho real, com qualquer texto e qualquer fonte. */
@@ -38,6 +38,14 @@ export function useLayout(ch: DeckChapter) {
     }
     return fn;
   }, []);
+  // Cartão novo é medido antes de a tela ser pintada: esperar o observador escondia todos por um instante, e a tela piscava.
+  useLayoutEffect(() => {
+    const fresh = ch.cards.flatMap((c) => {
+      const el = sizes[c.id] ? undefined : seen.current.get(c.id);
+      return el?.offsetWidth ? [[c.id, { w: el.offsetWidth, h: el.offsetHeight }] as const] : [];
+    });
+    if (fresh.length) setSizes((old) => ({ ...old, ...Object.fromEntries(fresh) }));
+  }, [ch.cards, sizes]);
   const ready = ch.cards.every((c) => sizes[c.id]);
   const placed = useMemo(() => place(ch, sizes), [ch, sizes]);
   return { ...placed, ready, measure };
@@ -58,6 +66,10 @@ type Props = {
   selected?: string | null;
   editing?: string | null;
   linking?: string | null;
+  /** Vários selecionados; `shift` = os cartões que andam juntos no arraste, e quanto. */
+  many?: string[];
+  shift?: { ids: string[]; dx: number; dy: number } | null;
+  copies?: { card: Card; rect: Rect }[];
   /** Cartão sendo arrastado ou esticado agora. */
   moving?: { id: string; rect: Partial<Rect> } | null;
   onCardDown?: (e: RPointerEvent, c: Card) => void;
@@ -73,9 +85,11 @@ type Props = {
   cropping?: { id: string; crop: Crop } | null;
   onCrop?: (r: Crop) => void;
   onCropStart?: (id: string) => void;
+  /** Pôr ou tirar a imagem de dentro de um mockup. */
+  onPicture?: (c: Card) => void;
 };
 
-export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, presenting, order, selected, editing, linking, moving, onCardDown, onEdit, onEditEnd, onChange, onResize, picked, onEdge, cropping, onCrop, onCropStart }: Props) {
+export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, presenting, order, many, shift, copies, selected, editing, linking, moving, onCardDown, onEdit, onEditEnd, onChange, onResize, picked, onEdge, cropping, onCrop, onCropStart, onPicture }: Props) {
   // Ao abrir a edição, o cursor já entra no texto, com ele marcado: é só digitar.
   useEffect(() => {
     if (!editing || !layout.ready) return; // cartão novo ainda sem medida está escondido e não recebe o cursor
@@ -90,12 +104,25 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
   }, [editing, layout.ready]);
   const groups = stepsOf(ch);
   const stepOf = new Map(groups.flatMap((g, i) => g.map((c) => [c.id, i + 1] as const)));
-  const rectOf = (id: string): Rect => ({ ...layout.rects[id], ...(moving?.id === id ? moving.rect : {}) });
-  const dent = (id: string) => {
-    const form = formOf(ch.cards.find((c) => c.id === id)!);
-    const r = rectOf(id);
-    return form && r.w && r.h ? dents(form, r.w, r.h) : undefined;
+  const rectOf = (id: string): Rect => {
+    const r = layout.rects[id];
+    if (shift?.ids.includes(id)) return { ...r, x: r.x + shift.dx, y: r.y + shift.dy };
+    return { ...r, ...(moving?.id === id ? moving.rect : {}) };
   };
+  const dent = (id: string) => {
+    const card = ch.cards.find((c) => c.id === id)!;
+    const form = formOf(card);
+    const r = rectOf(id);
+    return form && r.w && r.h ? dents(form, r.w, r.h, card.look?.corner) : undefined;
+  };
+  // A seção entra com o primeiro cartão dela e só sai de foco depois do último.
+  const lastOf = new Map<string, number>();
+  for (const s of ch.cards) {
+    if (s.kind !== "secao" || !layout.rects[s.id]) continue;
+    const inside = ch.cards.flatMap((c) => (c !== s && within(layout.rects[s.id], layout.rects[c.id]) ? (stepOf.get(c.id) ?? []) : []));
+    stepOf.set(s.id, Math.min(...inside, groups.length || 1));
+    lastOf.set(s.id, inside.length ? Math.max(...inside) : Infinity);
+  }
   const hidden = (id: string) => presenting && (stepOf.get(id) ?? 0) > step;
   return (
     <>
@@ -103,7 +130,7 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
         {layout.edges.map((e, i) => {
           if (presenting && (hidden(e.a) || hidden(e.b))) return null;
           const { d, p, q, dir } = curve(rectOf(e.a), rectOf(e.b), e.look?.route, dent(e.a), dent(e.b));
-          const on = stepOf.get(e.b) === step;
+          const on = presenting && stepOf.get(e.b) === step; // editando, a linha fica sempre na cor dela
           const tint = paint(e.look?.color)?.css;
           const size = e.look?.size ?? 2;
           const dot = Math.max(4, size * 1.4);
@@ -114,7 +141,7 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
           const [bx, by] = [q[0] - ux * tip, q[1] - uy * tip];
           return (
             <g key={`${e.a}-${e.b}-${i}`} className={[on && "on", picked && samePair(picked, e) && "picked"].filter(Boolean).join(" ")}>
-              {onEdge && <path className="hit" d={d} onPointerDown={(ev) => onEdge(ev, e)} />}
+              {onEdge && <path className="hit" data-edge={`${e.a}|${e.b}`} d={d} onPointerDown={(ev) => onEdge(ev, e)} />}
               <path d={d} style={{ stroke: tint, strokeWidth: size, strokeDasharray: e.look?.dash ? `${size * 2 + 4} ${size * 2 + 5}` : undefined }} />
               <circle cx={p[0]} cy={p[1]} r={dot} style={{ fill: tint }} />
               {e.look?.arrow
@@ -128,9 +155,7 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
         if (presenting && c.kind === "anotacao") return null;
         const r = rectOf(c.id);
         const s = stepOf.get(c.id);
-        const cls = ["pv-card", `k-${c.kind}`, s === step && "now", hidden(c.id) && "off", presenting && s !== undefined && s < step && "past", selected === c.id && "sel", linking === c.id && "link", editing === c.id && "edit", cropping?.id === c.id && "cropping", lookClass(c)];
-        const form = c.kind !== "forma" && formOf(c);
-        const inner = form && forms[form].inner;
+        const cls = ["pv-card", `k-${c.kind}`, s !== undefined && s <= step && (lastOf.get(c.id) ?? s) >= step && "now", hidden(c.id) && "off", presenting && s !== undefined && (lastOf.get(c.id) ?? s) < step && "past", (selected === c.id || many?.includes(c.id)) && "sel", linking === c.id && "link", editing === c.id && "edit", cropping?.id === c.id && "cropping", lookClass(c)];
         const w = moving?.id === c.id && moving.rect.w ? moving.rect.w : widthOf(c);
         return (
           <div
@@ -138,7 +163,7 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
             ref={layout.measure(c.id)}
             data-card={c.id}
             className={cls.filter(Boolean).join(" ")}
-            style={{ ...lookVars(c), ...(form && inner ? { "--rows": `${inner[0]}fr ${100 - inner[0] - inner[2]}fr ${inner[2]}fr`, "--cols": `${inner[3]}fr ${100 - inner[1] - inner[3]}fr ${inner[1]}fr`, "--ratio": forms[form].ratio ?? "auto" } : {}), left: r.x, top: r.y, width: c.kind === "solto" && !c.w && !(moving?.id === c.id && moving.rect.w) ? "max-content" : w, maxWidth: c.kind === "solto" && !c.w && moving?.id !== c.id ? w : undefined, visibility: layout.ready ? undefined : "hidden" } as CSSProperties}
+            style={{ ...lookVars(c), ...formVars(c), left: r.x, top: r.y, width: c.kind === "solto" && !c.w && !(moving?.id === c.id && moving.rect.w) ? "max-content" : w, maxWidth: c.kind === "solto" && !c.w && moving?.id !== c.id ? w : undefined, zIndex: cropping?.id === c.id ? undefined : c.kind === "secao" ? (c.z ?? 0) - 1000 : c.z, visibility: layout.ready ? undefined : "hidden" } as CSSProperties}
             onPointerDown={onCardDown && ((e) => onCardDown(e, c))}
             onBlur={editing === c.id ? (e) => {
               const card = e.currentTarget;
@@ -147,15 +172,30 @@ export function World({ ch, n, words, layout, step, sceneStep, onSceneStep, pres
             onDoubleClick={onEdit && (() => onEdit(c.id))}
           >
             <CardShape card={c} w={r.w} h={r.h} />
-            <CardBody card={c} n={n} words={words} editing={editing === c.id} onChange={(p) => onChange?.(c.id, p)} sceneStep={sceneStep} onSceneStep={onSceneStep} live={presenting}
+            <CardBody card={moving?.id === c.id && moving.rect.h ? { ...c, h: moving.rect.h } : c} n={n} words={words} editing={editing === c.id} onPicture={onPicture && (() => onPicture(c))} onChange={(p) => onChange?.(c.id, p)} sceneStep={sceneStep} onSceneStep={onSceneStep} live={presenting}
               draft={cropping?.id === c.id ? cropping.crop : undefined} onCrop={onCrop} onCropStart={c.kind === "imagem" && onCropStart ? () => onCropStart(c.id) : undefined} />
-            {order && !presenting && s !== undefined && !c.with && <span className="ap-badge">{s}</span>}
+            {order && !presenting && s !== undefined && !c.with && c.kind !== "secao" && <span className="ap-badge">{s}</span>}
             {selected === c.id && c.kind !== "desenho" && cropping?.id !== c.id && <span className="pv-resize" onPointerDown={(e) => onResize?.(e, c)} />}
           </div>
         );
       })}
+      {/* Alt + arrastar: a cópia segue o mouse. */}
+      {copies?.map(({ card: c, rect: r }) => (
+        <div key={`copia-${c.id}`} className={`pv-card pv-copy k-${c.kind} sel ${lookClass(c)}`} style={{ ...lookVars(c), ...formVars(c), left: r.x, top: r.y, width: r.w } as CSSProperties}>
+          <CardShape card={c} w={r.w} h={r.h} />
+          <CardBody card={c} n={n} words={words} editing={false} onChange={() => {}} sceneStep={sceneStep} />
+        </div>
+      ))}
     </>
   );
+}
+
+/** Faixas e proporção do formato, para o texto cair na parte de dentro. */
+function formVars(c: Card) {
+  const form = c.kind !== "forma" && formOf(c);
+  if (!form) return {};
+  const [t, r, b, l] = forms[form].inner;
+  return { "--rows": `${t}fr ${100 - t - b}fr ${b}fr`, "--cols": `${l}fr ${100 - r - l}fr ${r}fr`, "--ratio": forms[form].ratio ?? "auto" };
 }
 
 type Dents = { l: number; r: number; t: number; b: number };

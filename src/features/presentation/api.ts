@@ -4,7 +4,7 @@ import { languageCode } from "../../lib/language";
 import { activeProfile } from "../../lib/profile";
 import { listDecks } from "../../lib/presentations";
 import {
-  byHand, fonts, isHex, layouts, newId, pickStyle, ptWords, titleCard, toStyle, wordKeys, type Card, type CardKind, type Deck, type DeckChapter, type Layout, type Scene, type ScenePose,
+  byHand, fonts, isHex, layouts, newId, pickStyle, ptWords, titleCard, toStyle, unpin, wordKeys, type Card, type CardKind, type Deck, type DeckChapter, type Layout, type Scene, type ScenePose,
   type SceneShape, type Source, type Style, type Words,
 } from "./deck";
 import designer from "./skills/designer.md?raw";
@@ -135,11 +135,11 @@ const awayFrom = (past: Style[]) =>
 export type Built = Pick<Deck, "chapters" | "style" | "styles" | "ideas" | "words"> & { source: Source };
 
 /** `spoken`: o material é a fala de um roteiro, e não lembretes. */
-export function buildDeck(source: Source, deckId: string, opts: { spoken: boolean; /** "Não repetir" desligado no Estilo. */ repeat?: boolean }): Task<Built> {
+export function buildDeck(source: Source, deckId: string, opts: { spoken: boolean }): Task<Built> {
   let inner: Task<Built> | null = null;
   let cancelled = false;
   const run = async () => {
-    const past = opts.repeat ? [] : await recent(deckId);
+    const past = await recent(deckId);
     if (cancelled) throw new Error("cancelado");
     const what =
       `Monte os capítulos na ordem do material, um para cada, com o mesmo "id". "title" é o nome que aparece na tela (pode encurtar o do material). ` +
@@ -176,7 +176,7 @@ export function buildDeck(source: Source, deckId: string, opts: { spoken: boolea
 }
 
 export async function styleVariation(deck: Deck): Promise<Style> {
-  const past = deck.opts.naoRepetir ? awayFrom(await recent(deck.id)) : "";
+  const past = awayFrom(await recent(deck.id));
   return ask(
     `Apresentação “${deck.title}”, capítulos: ${deck.chapters.map((c) => c.title).join(" · ")}.\nCrie mais um estilo para ela, bem diferente destes, que ela já tem: ${JSON.stringify(deck.styles)}\n${past}${STYLE_NOTE}\nJSON: ${STYLE}`,
     (raw) => {
@@ -225,7 +225,7 @@ export function reviseDeck(deck: Deck, chapterId: string, cardId: string | null,
         const cards = [...lost.filter((x) => x.kind === "titulo"), ...next, ...lost.filter((x) => x.kind !== "titulo")];
         const layout = layoutOf(c.layout, old.layout);
         const titled = cards.find((x) => x.kind === "titulo")?.text;
-        return [{ ...old, title: titled ?? old.title, layout, cards: layout === old.layout ? cards : cards.map((x) => (byHand(x) ? x : { ...x, x: undefined, y: undefined })) }];
+        return [{ ...old, title: titled ?? old.title, layout, cards: layout === old.layout ? cards : unpin(cards) }];
       });
       const style = toStyle(r.style) ?? undefined;
       return { reply: str(r.reply) ?? (chapters.length || style ? "Feito." : "Não mudei nada."), chapters, style: style && ["bg", "card", "ink", "accent", "font"].some((k) => style[k as keyof Style] !== deck.style[k as keyof Style]) ? style : undefined };

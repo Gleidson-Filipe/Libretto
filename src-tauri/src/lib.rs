@@ -7,6 +7,7 @@ mod google;
 mod proc;
 mod reader;
 mod research;
+mod screen;
 mod secrets;
 mod usage;
 mod ytapi;
@@ -61,6 +62,12 @@ pub fn run() {
             .build(),
         )?;
       }
+      // A janela principal nasce aqui (create: false no tauri.conf) para o "Colar" do app ler a
+      // área de transferência sem o aviso de permissão do navegador.
+      let config = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
+      if let Some(config) = config {
+        tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.enable_clipboard_access().build()?;
+      }
       // Cor de fundo da janela e do webview (o backgroundColor do tauri.conf sozinho não cobre o webview).
       for label in ["main", "splashscreen"] {
         if let Some(w) = app.get_webview_window(label) {
@@ -83,6 +90,7 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![
       finish_loading,
+      screen::screen_shot,
       google::open_video,
       google::open_link,
       db::db_put,

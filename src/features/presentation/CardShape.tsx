@@ -1,26 +1,49 @@
-import { formOf, paint, sizes, type Card } from "./deck";
-import { forms, outline, type FormId } from "./shapes";
+import { useId } from "react";
+import { backOf, cornerStart, formOf, paint, sizes, type Card } from "./deck";
+import { dashOf, dashRun, forms, outline, rounded, type DashId, type FormId } from "./shapes";
 
 const list = (pts: [number, number][], unit = "") => pts.map((p) => p.map((v) => `${v.toFixed(1)}${unit}`).join(unit ? " " : ",")).join(unit ? ", " : " ");
 
-/** O formato atrás do texto: fundo recortado no contorno e a borda seguindo por cima dele. */
+/** Traço que acompanha um contorno fechado. */
+function Edge({ pts, w, h, size, color, dash }: { pts: [number, number][]; w: number; h: number; size: number; color: string; dash?: DashId }) {
+  const mask = useId();
+  const length = pts.reduce((n, p, i) => n + Math.hypot(p[0] - pts[(i + 1) % pts.length][0], p[1] - pts[(i + 1) % pts.length][1]), 0);
+  const points = list(pts);
+  return (
+    <svg width={w} height={h}>
+      {/* Dupla: o miolo do traço fica vazado. */}
+      {dash === "dupla" && (
+        <mask id={mask} maskUnits="userSpaceOnUse" x={-size} y={-size} width={w + size * 2} height={h + size * 2}>
+          <polygon points={points} style={{ stroke: "#fff", strokeWidth: size }} />
+          <polygon points={points} style={{ stroke: "#000", strokeWidth: size / 3 }} />
+        </mask>
+      )}
+      <polygon points={points} mask={dash === "dupla" ? `url(#${mask})` : undefined} style={{ stroke: color, strokeWidth: size, ...dashRun(dash, size, length) }} />
+    </svg>
+  );
+}
+
+/** O formato atrás do texto: fundo recortado no contorno e a borda seguindo por cima dele. No cartão comum, só a borda tracejada. */
 export function CardShape({ card: c, w, h }: { card: Card; w: number; h: number }) {
   const form = formOf(c);
-  if (!form || !w || !h) return null;
-  const l = c.look!;
-  const pts = outline(form, w, h);
+  const l = c.look;
+  if (!l || !w || !h) return null;
   const drawn = c.kind === "forma";
   const own = "var(--l-color, var(--c-accent))";
-  const fill = drawn ? (l.fill ? own : undefined) : c.kind === "solto" || l.color === "nenhum" ? undefined : c.kind === "frase" ? "var(--c-inv)" : "var(--c-card)";
-  const line = drawn ? { size: l.fill ? 0 : (l.size ?? sizes.forma.start), color: own, dash: false } : { size: l.border?.size ?? 0, color: paint(l.border?.color)?.css ?? "var(--c-accent)", dash: !!l.border?.dash };
+  const line = drawn ? { size: l.fill ? 0 : (l.size ?? sizes.forma.start), color: own } : { size: l.border?.size ?? 0, color: paint(l.border?.color)?.css ?? "var(--c-accent)", dash: dashOf(l.border?.dash) };
+  if (!form) {
+    if (drawn || !line.size || !line.dash || line.dash === "dupla") return null;
+    const half = line.size / 2;
+    const r = Math.max(0, Math.min(l.corner ?? cornerStart(c.kind), w / 2, h / 2) - half);
+    const pts = rounded(w - line.size, h - line.size, [r, r, r, r]).map(([x, y]) => [x + half, y + half] as [number, number]);
+    return <div className="pv-frame line" aria-hidden="true"><Edge pts={pts} w={w} h={h} {...line} /></div>;
+  }
+  const pts = outline(form, w, h, l.corner);
+  const fill = drawn ? (l.fill ? own : undefined) : c.kind === "solto" ? backOf(c)?.css : l.color === "nenhum" ? undefined : c.kind === "frase" ? "var(--c-inv)" : "var(--c-card)";
   return (
-    <div className={fill && !drawn && !l.flat ? "pv-frame shade" : "pv-frame"} aria-hidden="true">
+    <div className={fill && !drawn && c.kind !== "solto" && !l.flat ? "pv-frame shade" : "pv-frame"} aria-hidden="true">
       {fill && <div style={{ background: fill, clipPath: `polygon(${list(pts, "px")})` }} />}
-      {line.size > 0 && (
-        <svg width={w} height={h}>
-          <polygon points={list(pts)} style={{ stroke: line.color, strokeWidth: line.size, strokeDasharray: line.dash ? `${line.size * 2 + 3} ${line.size * 1.5 + 4}` : undefined }} />
-        </svg>
-      )}
+      {line.size > 0 && <Edge pts={pts} w={w} h={h} {...line} />}
     </div>
   );
 }

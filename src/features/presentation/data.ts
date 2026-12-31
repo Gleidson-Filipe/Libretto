@@ -57,20 +57,14 @@ export const templates: { id: string; icon: string; title: string }[] = [
   { id: "mockups", icon: "app-window", title: "Mockups de tela" },
 ];
 
-/** Estilo deste vídeo (xRlIO › j9LJB). */
+/** Estilo da apresentação (xRlIO › j9LJB). */
 export type StyleId = "noite" | "grafite" | "papel" | "concreto";
 export const styles: { id: StyleId; name: string; note: string; bg: string; card: string; accent: string }[] = [
-  { id: "noite", name: "Noite + verde", note: "este vídeo", bg: "#191B20", card: "#22252B", accent: "#2FBF71" },
+  { id: "noite", name: "Noite + verde", note: "esta apresentação", bg: "#191B20", card: "#22252B", accent: "#2FBF71" },
   { id: "grafite", name: "Grafite + laranja", note: "usado nos últimos 3", bg: "#2A2E2C", card: "#ECEBE7", accent: "#E8572B" },
   { id: "papel", name: "Papel + tinta", note: "nunca usado", bg: "#EEEAE0", card: "#FFFFFF", accent: "#1F3A93" },
   { id: "concreto", name: "Concreto + azul", note: "nunca usado", bg: "#C9CCCF", card: "#F4F5F6", accent: "#2453FF" },
 ];
-
-export const styleOptions = [
-  { id: "naoRepetir", label: "Não repetir o estilo dos últimos 5 vídeos", on: true },
-  { id: "variarLayout", label: "Variar o layout de cada capítulo", on: true },
-  { id: "variarFontes", label: "Variar fontes", on: false },
-] as const;
 
 export const savedThemes = [
   { name: "Grafite tátil", bg: "#2A2E2C", accent: "#E8572B" },
@@ -79,15 +73,20 @@ export const savedThemes = [
 ];
 
 /** Fundo (yG2mm › o4nWT). */
-export type BackgroundId = "padrao" | "granulado" | "faixas" | "persianas" | "brilho" | "ascii" | "mosaico" | "video";
+export type BackgroundId = "padrao" | "granulado" | "faixas" | "persianas" | "brilho" | "ascii" | "mosaico" | "aurora" | "ondas" | "relevo" | "estrelas" | "bolhas" | "video";
 export const backgrounds: { id: BackgroundId; label: string; animated: boolean }[] = [
   { id: "padrao", label: "Padrão do estilo", animated: false },
-  { id: "granulado", label: "Granulado laranja", animated: true },
-  { id: "faixas", label: "Faixas verdes", animated: true },
-  { id: "persianas", label: "Persianas petróleo", animated: true },
-  { id: "brilho", label: "Brilho azul", animated: true },
+  { id: "granulado", label: "Granulado", animated: true },
+  { id: "faixas", label: "Faixas de luz", animated: true },
+  { id: "persianas", label: "Persianas", animated: true },
+  { id: "brilho", label: "Brilho", animated: true },
   { id: "ascii", label: "ASCII", animated: true },
   { id: "mosaico", label: "Mosaico", animated: true },
+  { id: "aurora", label: "Aurora", animated: true },
+  { id: "ondas", label: "Ondas", animated: true },
+  { id: "relevo", label: "Mapa de relevo", animated: true },
+  { id: "estrelas", label: "Estrelas", animated: true },
+  { id: "bolhas", label: "Bolhas", animated: true },
   { id: "video", label: "Vídeo importado", animated: true },
 ];
 export const backgroundTabs = ["Biblioteca", "Importar", "Pedir ao designer"] as const;

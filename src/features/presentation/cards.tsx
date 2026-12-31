@@ -148,9 +148,11 @@ type Props = {
   draft?: Crop;
   onCrop?: (r: Crop) => void;
   onCropStart?: () => void;
+  /** Pôr ou tirar a imagem de um mockup. */
+  onPicture?: () => void;
 };
 
-export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, onSceneStep, live, draft, onCrop, onCropStart }: Props) {
+export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, onSceneStep, live, draft, onCrop, onCropStart, onPicture }: Props) {
   const items = c.items ?? [];
   const setItem = (i: number, patch: Partial<{ a: string; b: string }>) => {
     const next = items.map((x, k) => (k === i ? { ...x, ...patch } : x)).filter((x) => x.a || x.b);
@@ -171,7 +173,11 @@ export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, 
       <T className="value" v={c.source} on={on} set={(v) => onChange({ source: v || undefined })} hint="de onde veio" />
     </div>
   );
-  const text = (className: string, hint = "texto") => <T className={className} v={c.text} on={on} set={(v) => onChange({ text: v })} hint={hint} />;
+  const text = (className: string, hint?: string) => <T className={className} v={c.text} on={on} set={(v) => onChange({ text: v })} hint={hint} />;
+
+  const picture = on && onPicture && (
+    <button type="button" className="pv-add" onClick={onPicture}>{c.media ? "Tirar a imagem" : "Pôr uma imagem"}</button>
+  );
 
   switch (c.kind) {
     case "titulo":
@@ -294,6 +300,64 @@ export function CardBody({ card: c, n, words, editing: on, onChange, sceneStep, 
               {onCropStart && !draft && <button type="button" className="crop" title="Recortar a imagem" aria-label="Recortar a imagem" onPointerDown={(e) => e.stopPropagation()} onClick={onCropStart}><Icon name="crop" size={15} /></button>}
             </div>
           )}
+        </div>
+      );
+    case "janela":
+      return (
+        <div className="ap-node pv-window">
+          <div className="chrome">
+            <span className="lights"><i /><i /><i /></span>
+            <T className="addr value" v={c.head} on={on} set={(head) => onChange({ head: head || undefined })} hint="endereço ou nome do app" />
+          </div>
+          {c.media ? <Media id={c.media} kind="image" /> : <div className="screen">{text("p", "o que aparece na tela")}</div>}
+          {picture}
+        </div>
+      );
+    case "celular":
+      return (
+        <div className="ap-node pv-phone">
+          <span className="ear" />
+          {c.media ? <Media id={c.media} kind="image" /> : (
+            <>
+              <T className="who value" v={c.who} on={on} set={(who) => onChange({ who: who || undefined })} hint="com quem é a conversa" />
+              {items.map((x, i) => (
+                <div key={i} className={x.b ? "bubble mine" : "bubble"}>
+                  <T className="p" v={x.a} on={on} set={(a) => onChange({ items: items.map((y, k) => (k === i ? { ...y, a } : y)).filter((y) => y.a) })} />
+                  {on && <button type="button" title="Passar para o outro lado" aria-label="Passar para o outro lado" onClick={() => onChange({ items: items.map((y, k) => (k === i ? { a: y.a, ...(y.b ? {} : { b: "eu" }) } : y)) })}><Icon name="arrow-left-right" size={12} /></button>}
+                </div>
+              ))}
+              {on && <button type="button" className="pv-add" onClick={() => onChange({ items: [...items, { a: "Nova mensagem", ...(items.at(-1)?.b ? {} : { b: "eu" }) }] })}>+ mensagem</button>}
+            </>
+          )}
+          {picture}
+        </div>
+      );
+    case "checkout":
+      return (
+        <div className="ap-node pv-checkout">
+          <T className="name" v={c.head} on={on} set={(head) => onChange({ head: head || undefined })} hint="nome da compra" />
+          {items.map((x, i) => (
+            <div key={i} className="line">
+              <T className="what" v={x.a} on={on} set={(a) => setItem(i, { a })} hint="o que é" />
+              <T className="price" v={x.b} on={on} set={(b) => setItem(i, { b })} hint="preço" />
+            </div>
+          ))}
+          {add}
+          <div className="line sum">
+            <T className="what" v={c.label} on={on} set={(label) => onChange({ label })} hint="total" />
+            <T className="price" v={c.value} on={on} set={(value) => onChange({ value })} hint="valor" />
+          </div>
+          {(c.text || on) && <div className="pay">{text("go", "botão")}</div>}
+        </div>
+      );
+    case "secao":
+      return (
+        <div className="pv-section" style={{ height: c.h ?? 300 }}>
+          <div className="top">
+            {!on && !live && !c.head ? <span className="name empty">Nome da seção</span> : <T className="name" v={c.head} on={on} set={(head) => onChange({ head: head || undefined })} hint="nome da seção" />}
+            <T className="val" v={c.value} on={on} set={(value) => onChange({ value: value || undefined })} hint="valor" />
+          </div>
+          <i /><i /><i /><i />
         </div>
       );
     case "icone":

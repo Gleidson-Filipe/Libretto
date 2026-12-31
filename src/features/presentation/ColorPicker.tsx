@@ -1,35 +1,76 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
-import { Ban, ChevronLeft, Pipette } from "lucide-react";
+import { ChevronLeft, Pipette } from "lucide-react";
+import { screenShot, type ScreenShot } from "../../lib/backend";
+import { inTauri } from "../../lib/window";
 import { colors, isHex, paint } from "./deck";
+import { Dropper } from "./Dropper";
 
 /* ---------- Caixinha que abre de um botão da barra ---------- */
 
+/** Opção sob o mouse (`data-try`), para mostrar no canvas antes de escolher; `null` = nenhuma, `undefined` = a caixinha fechou. */
+export type Try<T> = (v: T | null | undefined) => void;
+
 /** Fecha ao clicar fora; abre para baixo ou para cima, sempre inteira dentro do canvas. */
-export function Pick({ label, face, className = "", children }: { label: string; face: ReactNode; className?: string; children: (close: () => void) => ReactNode }) {
+export function Pick({ label, face, className = "", onTry, children }: { label: string; face: ReactNode; className?: string; onTry?: Try<string>; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
   const pop = useRef<HTMLSpanElement>(null);
+  const spot = useRef<[number, number]>([0, 0]);
   useEffect(() => {
     if (!open) return;
-    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.(".pv-dropper") && setOpen(false);
     window.addEventListener("pointerdown", out, true);
     return () => window.removeEventListener("pointerdown", out, true);
   }, [open]);
+  const attempt = useRef(onTry);
+  attempt.current = onTry;
+  useEffect(() => {
+    if (!open) return;
+    attempt.current?.(null);
+    return () => attempt.current?.(undefined);
+  }, [open]);
+  const over = (e: RPointerEvent) => {
+    const el = e.target as HTMLElement;
+    const cell = el.closest<HTMLElement>("[data-try]");
+    if (cell) onTry?.(cell.dataset.try!);
+    // No vão entre duas opções fica a última, para o canvas não piscar.
+    else if (el !== pop.current && !el.matches(".cells")) onTry?.(null);
+  };
   useLayoutEffect(() => {
     if (!open) return setAt(null);
     const b = ref.current!.getBoundingClientRect();
     const p = pop.current!.getBoundingClientRect();
     const area = ref.current!.closest(".ap-canvas")!.getBoundingClientRect();
-    const below = b.bottom + 8;
-    const above = b.top - 8 - p.height;
+    // Acima ou abaixo da barra inteira, que pode ter duas linhas.
+    const bar = ref.current!.closest(".pv-bar")?.getBoundingClientRect() ?? b;
+    const below = bar.bottom + 4;
+    const above = bar.top - 4 - p.height;
     const top = below + p.height <= area.bottom - 8 ? below : above >= area.top + 8 ? above : Math.max(area.top + 8, area.bottom - 8 - p.height);
-    setAt({ left: Math.max(area.left + 8, Math.min(b.left, area.right - 8 - p.width)) - b.left, top: top - b.top });
+    const left = Math.max(area.left + 8, Math.min(b.left, area.right - 8 - p.width));
+    // Com um cartão selecionado, abre onde não o tape: a prévia aparece nele. Sem lado livre, fica embaixo do botão.
+    const card = document.querySelector(".ap-canvas .pv-card.sel")?.getBoundingClientRect();
+    const beside = Math.max(area.top + 8, Math.min(below, area.bottom - 8 - p.height));
+    const spots = card ? [[left, below], [left, above], [card.right + 44, beside], [card.left - 44 - p.width, beside]] : [];
+    const free = spots.find(([x, y]) =>
+      x >= area.left + 8 && y >= area.top + 8 && x + p.width <= area.right - 8 && y + p.height <= area.bottom - 8
+      && (x >= card!.right || x + p.width <= card!.left || y >= card!.bottom || y + p.height <= card!.top));
+    const [x, y] = free ?? [left, top];
+    spot.current = [x, y];
+    setAt({ left: x - b.left, top: y - b.top });
   }, [open]);
+  // A escolha pode mudar o tamanho do cartão e a barra anda com ele; a caixinha fica parada sob o mouse.
+  useLayoutEffect(() => {
+    if (!open || !at) return;
+    const b = ref.current!.getBoundingClientRect();
+    const left = spot.current[0] - b.left;
+    const top = spot.current[1] - b.top;
+    if (Math.abs(left - at.left) > 0.5 || Math.abs(top - at.top) > 0.5) setAt({ left, top });
+  });
   return (
     <span className="pv-pick" ref={ref}>
       <button type="button" title={label} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>{face}</button>
-      {open && <span ref={pop} className={`pv-pop ${className}`} role="group" aria-label={label} style={at ?? { visibility: "hidden" }}>{children(() => setOpen(false))}</span>}
+      {open && <span ref={pop} className={`pv-pop ${className}`} role="group" aria-label={label} style={at ?? { visibility: "hidden" }} onPointerOver={over} onPointerLeave={() => onTry?.(null)}>{children(() => setOpen(false))}</span>}
     </span>
   );
 }
@@ -67,8 +108,8 @@ const readRecent = (): string[] => {
   }
 };
 
-type Dropper = { new (): { open: () => Promise<{ sRGBHex: string }> } };
-const dropper = () => (window as unknown as { EyeDropper?: Dropper }).EyeDropper;
+type Native = { new (): { open: () => Promise<{ sRGBHex: string }> } };
+const native = () => (window as unknown as { EyeDropper?: Native }).EyeDropper;
 
 type Props = {
   label: string;
@@ -78,26 +119,29 @@ type Props = {
   face?: "dot" | "letter" | "ring";
   /** O que vem no alto da caixa, antes das cores. */
   top?: ReactNode;
-  /** Fundo de cartão aceita também degradê e nenhuma cor. */
+  /** Fundo aceita também degradê. */
   fill?: boolean;
+  /** Tem o quadradinho riscado, "sem cor" (id `nenhum`). */
+  clear?: boolean;
   /** Cores do vídeo que não servem aqui. */
   skip?: string[];
   onPick: (id: string | undefined) => void;
+  onTry?: Try<string>;
 };
 
-export function ColorPick({ label, value, none, face = "dot", fill = false, skip = [], top, onPick }: Props) {
+export function ColorPick({ label, value, none, face = "dot", fill = false, clear = false, skip = [], top, onPick, onTry }: Props) {
   const css = paint(value)?.css ?? none;
   return (
     <Pick
-      label={label} className="colors"
-      face={face === "letter" ? <span className="ink">A<i style={{ background: value ? css : "currentColor" }} /></span> : face === "ring" ? <span className="dot ring" style={{ borderColor: css }} /> : <span className={value === "nenhum" ? "dot nothing" : "dot"} style={{ background: css }} />}
+      label={label} className="colors" onTry={onTry}
+      face={face === "letter" ? <span className="ink">A<i style={{ background: value ? css : "currentColor" }} /></span> : face === "ring" ? <span className="dot ring" style={{ borderColor: value === "nenhum" ? "var(--text-3)" : css }} /> : <span className={value === "nenhum" ? "dot nothing" : "dot"} style={{ background: css }} />}
     >
-      {(close) => <>{top}<Palette value={value} none={none} css={css} fill={fill} skip={skip} onPick={onPick} close={close} /></>}
+      {(close) => <>{top}<Palette value={value} none={none} css={css} fill={fill} clear={clear} skip={skip} onPick={onPick} onTry={onTry} close={close} /></>}
     </Pick>
   );
 }
 
-function Palette({ value, none, css, fill, skip, onPick, close }: PaletteProps) {
+function Palette({ value, none, css, fill, clear, skip, onPick, onTry, close }: PaletteProps) {
   const [custom, setCustom] = useState<string | null>(null);
   const [recent] = useState(readRecent);
   const probe = useRef<HTMLSpanElement>(null);
@@ -108,25 +152,37 @@ function Palette({ value, none, css, fill, skip, onPick, close }: PaletteProps) 
     if (done) close();
   };
   const cell = (id: string, name: string, background = paint(id)?.css ?? none) => (
-    <button key={id || "estilo"} type="button" className="cell" title={name} aria-label={`Cor: ${name}`} aria-pressed={value === id} style={{ background }} onClick={() => pick(id)} />
+    <button key={id || "estilo"} type="button" className="cell" data-try={id} title={name} aria-label={`Cor: ${name}`} aria-pressed={value === id} style={{ background }} onClick={() => pick(id)} />
   );
   const more = () => {
     // A cor atual pode vir de uma variável do estilo: quem sabe o valor é a tela.
     const [r, g, b] = (getComputedStyle(probe.current!).backgroundColor.match(/\d+/g) ?? ["128", "128", "128"]).map(Number);
     setCustom(isHex(value) ? value : `#${[r, g, b].map((x) => x.toString(16).padStart(2, "0")).join("")}`);
   };
+  // Enquanto o conta-gotas anda, a caixinha some, para não tapar as cores de trás.
+  const [dropping, setDropping] = useState<"abrindo" | ScreenShot | null>(null);
   const suck = async () => {
+    if (inTauri) {
+      setDropping("abrindo");
+      onTry?.(null);
+      await new Promise((done) => setTimeout(done, 80));
+      try {
+        return setDropping(await screenShot());
+      } catch {
+        setDropping(null); // sem a foto, vale o do navegador, que não tem prévia
+      }
+    }
     try {
-      pick((await new (dropper()!)().open()).sRGBHex.toLowerCase());
+      pick((await new (native()!)().open()).sRGBHex.toLowerCase());
     } catch {
       // Esc no conta-gotas: nada muda.
     }
   };
-  if (custom) return <Custom start={custom} onBack={() => setCustom(null)} onPick={(hex) => pick(hex, false)} />;
+  if (custom) return <Custom start={custom} onBack={() => setCustom(null)} onPick={(hex) => pick(hex, false)} onTry={onTry} />;
   return (
     <>
-      <span className="cap">Do vídeo e básicas</span>
-      <span className="cells">{colors.filter((x) => !skip.includes(x.id)).map((x) => cell(x.id, x.label))}</span>
+      <span className="cap">Da apresentação e básicas</span>
+      <span className="cells">{clear && <button type="button" className="cell nothing" data-try="nenhum" title="Sem cor" aria-label="Sem cor" aria-pressed={value === "nenhum"} onClick={() => pick("nenhum")} />}{colors.filter((x) => !skip.includes(x.id)).map((x) => cell(x.id, x.label))}</span>
       <span className="cells grid">{grid.flat().map((hex) => cell(hex, hex))}</span>
       {recent.some((x) => fill || isHex(x)) && (
         <>
@@ -142,17 +198,18 @@ function Palette({ value, none, css, fill, skip, onPick, close }: PaletteProps) 
       )}
       <span className="foot">
         <span ref={probe} style={{ background: css }} hidden />
-        {dropper() && <button type="button" title="Pegar uma cor da tela" onClick={() => void suck()}><Pipette size={14} />Conta-gotas</button>}
+        {(inTauri || native()) && <button type="button" title="Pegar uma cor da tela" onClick={() => void suck()}><Pipette size={14} />Conta-gotas</button>}
+        {dropping && <span className="dropping" hidden />}
+        {dropping && dropping !== "abrindo" && <Dropper shot={dropping} onMove={(hex) => onTry?.(hex)} onPick={pick} onCancel={() => { setDropping(null); onTry?.(null); }} />}
         <button type="button" onClick={more}><span className="wheel" />Mais cores</button>
-        {fill && <button type="button" aria-pressed={value === "nenhum"} onClick={() => pick("nenhum")}><Ban size={14} />Sem fundo</button>}
       </span>
     </>
   );
 }
-type PaletteProps = Required<Omit<Props, "label" | "face" | "top">> & { css: string; close: () => void };
+type PaletteProps = Required<Omit<Props, "label" | "face" | "top" | "onTry">> & { onTry?: Try<string>;  css: string; close: () => void };
 
 /** Qualquer cor: tom na faixa, claridade no quadro, ou o código. Grava ao soltar, para um arraste ser um Desfazer só. */
-function Custom({ start, onBack, onPick }: { start: string; onBack: () => void; onPick: (hex: string) => void }) {
+function Custom({ start, onBack, onPick, onTry }: { start: string; onBack: () => void; onPick: (hex: string) => void; onTry?: Try<string> }) {
   const [hsv, setHsv] = useState(() => toHsv(start));
   const [typed, setTyped] = useState<string | null>(null);
   const hex = toHex(...hsv);
@@ -165,12 +222,14 @@ function Custom({ start, onBack, onPick }: { start: string; onBack: () => void; 
       last = to(part((ev.clientX - r.left) / r.width), part((ev.clientY - r.top) / r.height));
       setHsv(last);
       setTyped(null);
+      onTry?.(toHex(...last));
     };
     const stop = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
       window.removeEventListener("pointercancel", stop);
       onPick(toHex(...last));
+      onTry?.(null);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);

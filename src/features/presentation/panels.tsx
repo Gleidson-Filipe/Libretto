@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Icon } from "./icons";
 import { Background } from "./canvases";
 import {
-  applyOptions, backgroundTabs, backgrounds, designer, libraryTabs, motionOptions, savedThemes, styleOptions, styles,
+  applyOptions, backgroundTabs, backgrounds, designer, libraryTabs, motionOptions, savedThemes, styles,
   templates, type BackgroundId, type LibraryTab, type StyleId,
 } from "./data";
 
@@ -49,16 +49,7 @@ export function LibraryPanel({ applied, onApply }: { applied: string; onApply: (
   );
 }
 
-/* ---------- Estilo deste vídeo (xRlIO › j9LJB) ---------- */
-
-function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="ap-opt" role="switch" aria-checked={on} onClick={onClick}>
-      <span className="t">{label}</span>
-      <span className={on ? "ap-switch on" : "ap-switch"}><i /></span>
-    </button>
-  );
-}
+/* ---------- Estilo da apresentação (xRlIO › j9LJB) ---------- */
 
 /** Tema salvo → estilo que ele aplica (os do pen apontam para o estilo de mesma cor de fundo). */
 type SavedTheme = { name: string; bg: string; accent: string; style: StyleId };
@@ -68,14 +59,13 @@ const seedThemes: SavedTheme[] = savedThemes.map((t) => ({
 }));
 
 export function StylePanel({ style, setStyle }: { style: StyleId; setStyle: (s: StyleId) => void }) {
-  const [opts, setOpts] = useState<Record<string, boolean>>(() => Object.fromEntries(styleOptions.map((o) => [o.id, o.on])));
   const [themes, setThemes] = useState<SavedTheme[]>(seedThemes);
   const current = styles.find((s) => s.id === style)!;
   const alreadySaved = themes.some((t) => t.style === style && t.bg === current.bg && t.accent === current.accent);
   return (
-    <aside className="ap-panel ap-style" aria-label="Estilo deste vídeo">
-      <h2>Estilo deste vídeo</h2>
-      <p className="lead">Cada vídeo sai com um visual próprio. O designer varia cores, fontes, cartões e layout.</p>
+    <aside className="ap-panel ap-style" aria-label="Estilo da apresentação">
+      <h2>Estilo da apresentação</h2>
+      <p className="lead">Cada apresentação sai com um visual próprio. O designer varia cores, fontes, cartões e layout.</p>
       <div className="ap-variations">
         {styles.map((s) => {
           const on = s.id === style;
@@ -93,15 +83,12 @@ export function StylePanel({ style, setStyle }: { style: StyleId; setStyle: (s: 
               </span>
               <span className="text">
                 <span className="t">{s.name}</span>
-                <span className="s">{on ? "este vídeo" : s.note === "este vídeo" ? "" : s.note}</span>
+                <span className="s">{on ? "esta apresentação" : s.note === "esta apresentação" ? "" : s.note}</span>
               </span>
             </button>
           );
         })}
       </div>
-      {styleOptions.map((o) => (
-        <Toggle key={o.id} on={opts[o.id]} label={o.label} onClick={() => setOpts((v) => ({ ...v, [o.id]: !v[o.id] }))} />
-      ))}
       <div className="ap-themes">
         <div className="head">
           <span>Meus temas salvos</span>
