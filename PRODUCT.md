@@ -50,7 +50,7 @@ O diferencial não é "gerar texto com IA". O roteiro nasce de **evidência de d
   - Estilo neumórfico, como diferencial frente aos visuais padrão.
   - Temas claro e escuro, ambos com a mesma prioridade (P0) e equilibrados.
   - Imagens e links de referência mostram **conceitos**, não visuais a copiar.
-- **Apresentação (modo Guia):** sem estilo fixo e sem visual de quadro branco padrão.
+- **Apresentação (modo Guia, ou Long-form convertido):** sem estilo fixo e sem visual de quadro branco padrão.
 
 ## Evidence on Hand
 
